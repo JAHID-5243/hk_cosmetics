@@ -1,0 +1,2866 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>HK Cosmetics</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      :root{
+        --bg:#fdf6ec;
+        --surface:#ffffff;
+        --surface2:#fff3df;
+        --ink:#1c2b26;
+        --ink-soft:#4c5d56;
+        --line:#ecd9bd;
+        --teal:#0b5fa5;
+        --teal-dark:#083d6b;
+        --teal-soft:#e1eef8;
+        --amber:#f59e0b;
+        --amber-soft:#fef3d8;
+        --coral:#e4572e;
+        --coral-soft:#fdeae3;
+        --sky:#1d7fa8;
+        --sky-soft:#e3f2f8;
+        --rose:#c2437e;
+        --rose-soft:#fae8f1;
+        --nav-bg:#ffffff;
+        --shadow:0 6px 22px rgba(90,60,10,.10);
+        color-scheme:light;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0f1a16;
+          --surface:#182420;
+          --surface2:#1e2c26;
+          --ink:#eef5f1;
+          --ink-soft:#a9bcb3;
+          --line:#2e4239;
+          --teal:#3f97d6;
+          --teal-dark:#3f97d6;
+          --teal-soft:#16324a;
+          --amber:#f5b73f;
+          --amber-soft:#3a2f14;
+          --coral:#f07a52;
+          --coral-soft:#40231a;
+          --sky:#4db2dd;
+          --sky-soft:#17303d;
+          --rose:#e07bab;
+          --rose-soft:#3a2230;
+          --nav-bg:#14211c;
+          --shadow:0 6px 22px rgba(0,0,0,.35);
+          color-scheme:dark;
+        }
+      }
+      *{box-sizing:border-box;}
+      html{font-size:17px;}
+      body{
+        margin:0;
+        font-family:"Noto Sans Arabic","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+        background:var(--bg);
+        color:var(--ink);
+        -webkit-font-smoothing:antialiased;
+      }
+      button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem;}
+      button{font-family:inherit;cursor:pointer;}
+      .wrap{max-width:620px;margin:0 auto;padding:0 14px;}
+      @media (min-width:900px){
+        body{background-image:radial-gradient(circle at 12% 20%, var(--teal-soft) 0 130px, transparent 131px),radial-gradient(circle at 88% 78%, var(--amber-soft) 0 160px, transparent 161px);}
+      }
+
+      /* ---------- LANGUAGE BAR ---------- */
+      .lang-box{
+        background:var(--surface);border:1px solid var(--line);border-radius:18px;
+        box-shadow:var(--shadow);padding:14px 16px;margin-top:14px;
+      }
+      .lang-box .lang-label{font-weight:700;font-size:1.02rem;margin-bottom:10px;}
+      .lang-bar{display:flex;flex-wrap:wrap;gap:8px;}
+      .lang-btn{
+        border:2px solid var(--line);background:var(--surface);color:var(--ink);
+        border-radius:999px;padding:8px 16px;min-height:46px;
+        font-size:1.02rem;font-weight:700;font-family:inherit;
+      }
+      .lang-btn.sel{border-color:var(--teal);background:var(--teal-soft);color:var(--teal-dark);}
+      @media (prefers-color-scheme: dark){.lang-btn.sel{color:var(--teal);}}
+
+      /* ---------- LOGIN ---------- */
+      #loginView{padding:18px 0 40px;}
+      .login-band{
+        background:var(--teal);
+        border-radius:22px;
+        padding:30px 24px 26px;
+        color:#fff;
+        box-shadow:var(--shadow);
+      }
+      .login-band .brand-logo{width:78px;height:78px;border-radius:19px;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(0,0,0,.25);display:block;}
+      .topbar .brand-logo-sm{width:42px;height:42px;border-radius:12px;flex-shrink:0;}
+      .login-band h1{font-size:2rem;margin:10px 0 4px;line-height:1.2;}
+      .login-band p{margin:0;font-size:1.05rem;opacity:.92;}
+      .login-card{
+        background:var(--surface);
+        border:1px solid var(--line);
+        border-radius:22px;
+        box-shadow:var(--shadow);
+        padding:24px 20px 22px;
+        margin-top:18px;
+      }
+      .login-card label{display:block;font-weight:600;font-size:1.05rem;margin:14px 0 6px;}
+      .login-card label:first-child{margin-top:0;}
+      .login-card input{
+        width:100%;font-size:1.15rem;font-family:inherit;
+        padding:14px 16px;min-height:56px;
+        border:2px solid var(--line);border-radius:14px;
+        background:var(--surface);color:var(--ink);
+      }
+      .login-card input:focus{outline:none;border-color:var(--teal);}
+      .btn-big{
+        width:100%;margin-top:22px;min-height:58px;
+        font-size:1.25rem;font-weight:700;
+        background:var(--teal);color:#fff;border:none;border-radius:16px;
+      }
+      .btn-big:active{background:var(--teal-dark);}
+      .login-feats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;}
+      .login-feats div{
+        background:var(--surface);border:1px solid var(--line);border-radius:16px;
+        padding:14px;font-size:1rem;font-weight:600;line-height:1.35;
+      }
+      .login-feats span{display:block;font-size:1.5rem;margin-bottom:4px;}
+      .login-note{text-align:center;color:var(--ink-soft);margin-top:16px;font-size:.98rem;}
+
+      /* ---------- APP SHELL ---------- */
+      #appView{display:none;padding-bottom:96px;}
+      .topbar{
+        display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+        padding:16px 0 10px;
+      }
+      .topbar h2{font-size:1.45rem;margin:0;line-height:1.25;}
+      .topbar .sub{color:var(--ink-soft);font-size:1rem;margin-top:2px;}
+      .corner-btns{display:flex;gap:8px;flex-shrink:0;}
+      .corner-btn{
+        display:flex;flex-direction:column;align-items:center;gap:1px;
+        min-width:58px;min-height:52px;padding:6px 4px;
+        background:var(--surface);border:1px solid var(--line);border-radius:14px;
+        font-size:.78rem;font-weight:600;color:var(--ink);
+      }
+      .corner-btn .ic{font-size:1.3rem;line-height:1.1;}
+      /* ---------- SECTIONS / CARDS ---------- */
+      .page{display:none;}
+      .page.active{display:block;}
+      .sec-title{font-size:1.35rem;margin:22px 0 10px;line-height:1.3;}
+      .card{
+        background:var(--surface);border:1px solid var(--line);border-radius:18px;
+        padding:16px;box-shadow:var(--shadow);margin-bottom:12px;
+      }
+      .card h4{margin:0 0 6px;font-size:1.12rem;}
+      .card p{margin:0;color:var(--ink-soft);line-height:1.5;}
+      .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+      .quick{
+        display:flex;align-items:center;gap:12px;text-align:left;
+        background:var(--surface);border:1px solid var(--line);border-radius:18px;
+        padding:14px;min-height:64px;font-size:1.05rem;font-weight:600;color:var(--ink);
+        box-shadow:var(--shadow);width:100%;
+      }
+      [dir="rtl"] .quick{text-align:right;}
+      .quick .ic{
+        width:44px;height:44px;border-radius:12px;flex-shrink:0;
+        display:flex;align-items:center;justify-content:center;font-size:1.4rem;
+      }
+      .ic-teal{background:var(--teal-soft);} .ic-amber{background:var(--amber-soft);}
+      .ic-sky{background:var(--sky-soft);} .ic-rose{background:var(--rose-soft);}
+      .ic-coral{background:var(--coral-soft);}
+
+      /* route options */
+      .route-opt{
+        width:100%;display:flex;align-items:center;gap:12px;text-align:left;
+        background:var(--surface);border:2px solid var(--line);border-radius:16px;
+        padding:14px 16px;margin-bottom:10px;color:var(--ink);min-height:64px;
+      }
+      [dir="rtl"] .route-opt{text-align:right;}
+      .route-opt.sel{border-color:var(--teal);background:var(--teal-soft);}
+      .route-opt .rn{font-weight:700;font-size:1.1rem;}
+      .route-opt .rd{color:var(--ink-soft);font-size:.95rem;}
+      .route-opt .rm{margin-left:auto;font-weight:700;font-size:1.3rem;white-space:nowrap;}
+      [dir="rtl"] .route-opt .rm{margin-left:0;margin-right:auto;}
+      .badge{
+        display:inline-block;font-size:.82rem;font-weight:700;
+        padding:3px 10px;border-radius:999px;vertical-align:middle;
+      }
+      .badge-best{background:var(--teal);color:#fff;}
+      .badge-jam{background:var(--coral);color:#fff;}
+
+      /* switch */
+      .switch-row{display:flex;align-items:center;gap:14px;}
+      .switch{
+        width:64px;height:38px;border-radius:999px;border:none;flex-shrink:0;
+        background:#cbd5d1;position:relative;padding:0;min-height:38px;
+      }
+      .switch::after{
+        content:"";position:absolute;top:4px;left:4px;width:30px;height:30px;
+        border-radius:50%;background:#fff;transition:left .18s ease;
+        box-shadow:0 2px 6px rgba(0,0,0,.25);
+      }
+      .switch[aria-checked="true"]{background:var(--teal);}
+      .switch[aria-checked="true"]::after{left:30px;}
+
+      /* chart */
+      .chart-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);margin-bottom:12px;}
+      .chart-box h4{margin:0 0 4px;font-size:1.12rem;}
+      .chart-box .cap{color:var(--ink-soft);font-size:.95rem;margin-bottom:8px;}
+
+      /* forms in pages */
+      .fld label{display:block;font-weight:600;margin:10px 0 5px;}
+      .fld select,.fld input{
+        width:100%;font-size:1.08rem;font-family:inherit;padding:12px 14px;min-height:52px;
+        border:2px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);
+      }
+      .btn-primary{
+        width:100%;min-height:54px;margin-top:14px;border:none;border-radius:14px;
+        background:var(--teal);color:#fff;font-size:1.12rem;font-weight:700;
+      }
+      .trip-item{
+        display:flex;justify-content:space-between;gap:10px;align-items:center;
+        background:var(--surface2);border-radius:12px;padding:12px 14px;margin-top:10px;
+      }
+      .trip-item .tt{font-weight:700;}
+      .trip-item .ts{color:var(--ink-soft);font-size:.92rem;}
+
+      .link-btn{
+        background:none;border:none;color:var(--teal-dark);font-weight:700;
+        font-size:1rem;font-family:inherit;padding:8px 2px;min-height:44px;text-align:left;
+      }
+      @media (prefers-color-scheme: dark){.link-btn{color:var(--teal);}}
+      .empty{
+        border:2px dashed var(--line);border-radius:16px;padding:20px 16px;
+        text-align:center;color:var(--ink-soft);line-height:1.5;background:var(--surface);
+      }
+
+      /* list rows (more/news) */
+      .row-item{
+        display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+        background:var(--surface);border:1px solid var(--line);border-radius:16px;
+        padding:14px 16px;margin-bottom:10px;min-height:58px;color:var(--ink);
+        font-size:1.05rem;font-weight:600;box-shadow:var(--shadow);
+      }
+      [dir="rtl"] .row-item{text-align:right;}
+      .row-item .ic{font-size:1.35rem;}
+      .row-item .val{margin-left:auto;color:var(--ink-soft);font-weight:500;font-size:.98rem;text-align:right;}
+      [dir="rtl"] .row-item .val{margin-left:0;margin-right:auto;text-align:left;}
+
+      /* ---------- BOTTOM NAV ---------- */
+      .bottomnav{
+        position:fixed;left:0;right:0;bottom:0;z-index:50;
+        background:var(--nav-bg);border-top:1px solid var(--line);
+        padding-bottom:env(safe-area-inset-bottom,0px);
+        display:none;
+      }
+      body.in-app .bottomnav{display:block;}
+      .bottomnav .inner{max-width:620px;margin:0 auto;display:grid;grid-template-columns:repeat(2,1fr);}
+      .nav-btn{
+        background:none;border:none;color:var(--ink-soft);
+        display:flex;flex-direction:column;align-items:center;gap:1px;
+        padding:8px 2px 7px;min-height:60px;font-size:.8rem;font-weight:600;font-family:inherit;
+      }
+      .nav-btn .ic{font-size:1.45rem;line-height:1.15;}
+      .nav-btn.active{color:var(--teal);}
+
+      /* ---------- MAP (OpenStreetMap) ---------- */
+      .map-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden;}
+      .map-head{padding:14px 16px 10px;}
+      .map-head h4{margin:0 0 4px;font-size:1.12rem;}
+      .map-head p{margin:0;color:var(--ink-soft);line-height:1.5;font-size:.98rem;}
+      #osmMap{width:100%;height:380px;background:var(--surface2);}
+      #mapFallback{display:none;}
+      #mapFallback img{width:100%;height:auto;display:block;}
+      .map-credit{padding:8px 12px;font-size:.82rem;color:var(--ink-soft);background:var(--surface2);border-top:1px solid var(--line);}
+      .map-credit a{color:var(--teal-dark);font-weight:600;}
+      .place-list{padding:10px 12px 12px;display:grid;gap:8px;}
+      .place-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);min-height:58px;}
+      [dir="rtl"] .place-row{text-align:right;}
+      .place-row .pnum{width:30px;height:30px;border-radius:50%;background:var(--coral);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:.95rem;}
+      .place-row .pt{font-weight:700;line-height:1.25;}
+      .place-row .ps{color:var(--ink-soft);font-size:.92rem;line-height:1.3;}
+      .place-row .dir{margin-left:auto;flex-shrink:0;font-weight:700;color:var(--teal-dark);text-decoration:none;font-size:.95rem;white-space:nowrap;}
+      [dir="rtl"] .place-row .dir{margin-left:0;margin-right:auto;}
+      .place-row.map-selected{border-color:var(--teal);background:var(--teal-soft);}
+      .pin-wrap{background:none;border:none;}
+      .pin{width:30px;height:30px;border-radius:50%;background:#e4572e;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.95rem;}
+      .car-badge{width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
+      /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
+      #placeSearchInput{width:100%;box-sizing:border-box;padding:13px 14px;border:2px solid var(--line);border-radius:12px;font-size:1.05rem;font-family:inherit;background:var(--surface);color:var(--ink);}
+      #placeSearchInput:focus{outline:none;border-color:var(--teal);}
+      #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
+      .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
+      [dir="rtl"] .search-result{text-align:right;}
+      .search-result .sr-t{font-weight:700;font-size:1rem;}
+      .search-result .sr-s{font-size:.88rem;color:var(--ink-soft);}
+      #liveLocNote{display:none;background:var(--amber-soft);color:var(--ink);border-radius:10px;padding:9px 12px;margin:10px 14px 0;font-size:.95rem;line-height:1.45;}
+      .trip-item.del-sel{outline:2px solid var(--teal);background:var(--teal-soft);}
+      .del-big-btn{flex:1;padding:13px;border:none;border-radius:12px;font-weight:700;font-family:inherit;font-size:1.05rem;cursor:pointer;min-height:52px;}
+      /* ---------- LIVE LOCATION SHARING (v4.1) ---------- */
+      #liveLinkText{width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:.95rem;font-family:inherit;background:transparent;color:var(--ink);}
+      .live-on-btn{background:#c62828 !important;color:#fff !important;}
+      .cust-link-btn{display:inline-block;margin-top:6px;font-weight:700;text-decoration:none;}
+      #liveDelMsg{color:#b03a2e;font-weight:600;}
+      .pin--on{background:var(--teal);transform:scale(1.15);}
+      .osm-note{background:var(--amber-soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px;line-height:1.55;}
+      .osm-note strong{color:var(--ink);}
+      .map-legend{padding:12px 14px;border-top:1px solid var(--line);display:grid;gap:8px;}
+      .map-legend .lg-title{font-weight:700;font-size:1rem;}
+      .map-legend .lg-row{display:flex;align-items:center;gap:10px;font-size:.98rem;line-height:1.4;}
+      .map-legend .sw{width:34px;height:8px;border-radius:99px;flex-shrink:0;}
+      .sw-base{background:repeating-linear-gradient(90deg,#9aa5a0 0 6px,#d8dcd9 6px 12px);height:8px;border:1px solid var(--line);}
+      .sw-e11{background:#0b5fa5;} .sw-e311{background:#d97706;} .sw-e611{background:#e4572e;}
+      .map-legend .lg-note{color:var(--ink-soft);font-size:.92rem;line-height:1.45;}
+      /* ---------- HK additions ---------- */
+      .login-band{background:var(--teal);}
+      .login-band .moon{font-size:2.2rem;}
+      .login-card select{
+        width:100%;font-size:1.15rem;font-family:inherit;
+        padding:14px 16px;min-height:56px;
+        border:2px solid var(--line);border-radius:14px;
+        background:var(--surface);color:var(--ink);
+      }
+      .track-pill{
+        display:inline-flex;align-items:center;gap:7px;
+        background:var(--teal-soft);color:var(--teal-dark);
+        font-weight:700;font-size:.95rem;border-radius:999px;padding:5px 12px;margin-top:4px;
+      }
+      .track-pill .dot{width:10px;height:10px;border-radius:50%;background:#22c55e;flex-shrink:0;}
+      @media (prefers-color-scheme: dark){.track-pill{color:var(--teal);}}
+      #agentCard{background:var(--teal-soft);border-color:var(--teal);}
+      #agentLine{font-weight:600;color:var(--ink);}
+      #mapFallback{display:none;padding:14px 16px;color:var(--ink-soft);line-height:1.5;}
+
+    </style>
+  </head>
+
+  <body>
+
+    <!-- ================= LOGIN / SETUP ================= -->
+    <div id="loginView">
+      <div class="wrap">
+        <div class="login-band">
+          <img class="brand-logo" src="logo.png" alt="HK Cosmetics" />
+          <h1>Hongkong Cosmetics</h1>
+          <p data-i18n="appTagline">Live location &amp; delivery — Hongkong Cosmetics.</p>
+        </div>
+
+        <div class="lang-box">
+          <div class="lang-label">🌐 <span data-i18n="langLabel">Choose your language</span></div>
+          <div class="lang-bar" role="group" aria-label="Language">
+            <button class="lang-btn sel" type="button" data-lang="en">English</button>
+            <button class="lang-btn" type="button" data-lang="ar">العربية</button>
+          </div>
+        </div>
+
+        <form class="login-card" id="loginForm">
+          <div id="setupFields">
+            <label for="loginName" data-i18n="yourName">Your name</label>
+            <input id="loginName" type="text" autocomplete="name" />
+            <label for="loginPhone" data-i18n="phoneLabel">Phone number</label>
+            <input id="loginPhone" type="tel" autocomplete="tel" />
+            <label for="loginRole" data-i18n="roleLabel">Your job</label>
+            <select id="loginRole">
+              <option value="driver" id="roleOptDriver">Driver</option>
+              <option value="salesman" id="roleOptSalesman">Salesman</option>
+            </select>
+          </div>
+          <label for="loginPin" data-i18n="pinLabel">PIN number</label>
+          <input id="loginPin" type="password" inputmode="numeric" placeholder="••••" autocomplete="current-password" />
+          <p id="loginModeNote" style="margin-top:10px;color:var(--ink-soft);line-height:1.45;"></p>
+          <button class="btn-big" type="submit" id="loginBtn" data-i18n="enterBtn">Enter →</button>
+          <p id="pinError" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
+          <button class="link-btn" type="button" id="pinResetLink" data-i18n="pinForgot">Forgot PIN? Set a new one</button>
+        </form>
+
+        <div class="login-feats">
+          <div><span aria-hidden="true">📍</span><span data-i18n="featTrack">Live GPS tracking</span></div>
+          <div><span aria-hidden="true">🚚</span><span data-i18n="featDelivery">Smart delivery routes</span></div>
+          <div><span aria-hidden="true">🖥️</span><span data-i18n="featFleet">One panel for the whole team</span></div>
+          <div><span aria-hidden="true">📦</span><span data-i18n="featCustomer">Customers follow their delivery</span></div>
+        </div>
+        <p class="login-note" data-i18n="pinNote">Forgot your PIN? You can set a new one from this phone.</p>
+      </div>
+    </div>
+
+    <!-- ================= APP ================= -->
+    <div id="appView">
+      <div class="wrap">
+
+        <div class="topbar">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <img class="brand-logo-sm" src="logo.png" alt="" aria-hidden="true" />
+            <div>
+            <h2 id="greetTitle">Hello</h2>
+            <div class="track-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="trackingOn">Tracking ON</span></div>
+            </div>
+          </div>
+          <div class="corner-btns">
+            <button class="corner-btn" type="button" data-goto="more"><span class="ic" aria-hidden="true">☰</span><span data-i18n="moreBtn">More</span></button>
+          </div>
+        </div>
+
+        <!-- ===== MAP ===== -->
+        <section class="page active" id="page-map">
+          <h3 class="sec-title" data-i18n="mapTitle">🗺️ Map &amp; delivery</h3>
+
+          <div class="card" id="agentCard">
+            <h4 data-i18n="agentTitle">🤖 Agent</h4>
+            <p id="agentLine" data-i18n="agentIdle">Watching. A location shared to this app is saved as a pin by itself — no typing.</p>
+          </div>
+
+          <div class="card" id="placeSearchCard">
+            <input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Type a place name…" autocomplete="off" />
+            <p id="searchMsg" style="display:none;"></p>
+            <div id="searchResults"></div>
+          </div>
+
+          <div class="map-card">
+            <div class="map-head">
+              <h4 data-i18n="mapHeadH">📍 Full OpenStreetMap — every road</h4>
+              <p data-i18n-html="mapHeadP">This is the full OpenStreetMap — every road, street and area. Drag to explore, zoom in for the small streets. Tap any place to drop a pin.</p>
+            </div>
+            <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+            <div id="routePanel" style="display:none;padding:10px 12px 4px;">
+              <div class="card" id="navCard" style="display:none;">
+                <h4 data-i18n="navTitle">🧭 Route — how to go</h4>
+                <div id="navBanner" style="display:none;background:#1a73e8;color:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+                  <div id="navBannerText" style="font-weight:700;"></div>
+                  <div id="navSpeedLine" style="font-weight:600;font-size:.92rem;margin-top:2px;"></div>
+                </div>
+                <p id="navSummary" style="font-weight:700;"></p>
+                <p id="navAlt" style="color:#666;"></p>
+                <p id="navMsg"></p>
+                <div id="navSteps"></div>
+                <p class="jam-nohours" data-i18n="navNoTraffic">This route is chosen by distance and time — it has no live traffic information.</p>
+                <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn-amber" id="navStartBtn" data-i18n="navStart" style="display:none;">▶ Start navigation</button>
+                  <button type="button" class="btn-amber" id="navStopBtn" data-i18n="navStop" style="display:none;">⏹ Stop</button>
+                  <button type="button" class="btn-amber" id="navSpeakBtn" data-i18n="speakBtn">🔊 Hear it</button>
+                  <button type="button" class="link-btn" id="navCloseBtn" data-i18n="navClose">✖ Close route</button>
+                </div>
+              </div>
+            </div>
+            <p id="liveLocNote"></p>
+            <div style="padding:10px 14px 4px;">
+              <button type="button" class="btn-amber" id="myLocBtn" data-i18n="myLocBtn" style="padding:11px 16px;border:none;border-radius:10px;font-weight:700;font-family:inherit;font-size:1rem;cursor:pointer;">📍 My location</button>
+              <button type="button" class="btn-amber" id="sharePlaceBtn" data-i18n="sharePlaceBtn" style="padding:11px 16px;border:none;border-radius:10px;font-weight:700;font-family:inherit;font-size:1rem;cursor:pointer;margin-inline-start:8px;">📤 Send my place</button>
+            </div>
+            <div id="sharePanel" style="display:none;padding:2px 14px 10px;">
+              <input type="text" id="shareLinkText" readonly dir="ltr" value="" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:.95rem;font-family:inherit;background:transparent;color:var(--ink);" />
+              <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                <a id="shareWaBtn" href="#" target="_blank" rel="noopener" data-i18n="shareWa" style="display:inline-block;background:#25d366;color:#fff;padding:11px 16px;border-radius:10px;font-weight:700;font-size:1rem;text-decoration:none;">Send on WhatsApp</a>
+                <button type="button" class="btn-amber" id="shareCopyBtn" data-i18n="shareCopy" style="padding:11px 16px;border:none;border-radius:10px;font-weight:700;font-family:inherit;font-size:1rem;cursor:pointer;">📋 Copy</button>
+              </div>
+              <p id="shareMsg" style="margin:8px 0 0;font-size:.95rem;font-weight:600;"></p>
+              <p data-i18n="shareNote" style="margin:6px 0 0;font-size:.9rem;line-height:1.45;color:var(--ink-soft);">This link shows the place at the moment you send it — it does not keep moving with you.</p>
+            </div>
+            <div id="mapFallback">
+              <p data-i18n="fbText">The live map could not load. Check the internet connection and reopen the app.</p>
+            </div>
+            <div class="map-credit" id="mapCredit">
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+              <span data-i18n="creditNote"> — the map is completely free; this name is the only credit.</span>
+            </div>
+          </div>
+
+          <div class="card" id="savedPinsCard">
+            <h4 data-i18n="pinTitle">📌 My saved places (pins)</h4>
+            <p data-i18n="pinHint">Tap anywhere on the map and a pin drops there. With internet, the app tries to find the road name itself; you can edit the name or type your own.</p>
+            <p id="pinsEmpty" data-i18n="pinEmpty">No pin saved yet. Tap the map to place the first one.</p>
+            <div id="pinsList"></div>
+          </div>
+
+          <div class="card" id="deliveryCard">
+            <h4 data-i18n="delTitle">🚚 Today's delivery</h4>
+            <p data-i18n="delHint">Choose today's delivery places from your saved pins below. Then press "Start delivery" and the app arranges them in the closest order and tells you which place comes after which.</p>
+            <p id="delNoPins" data-i18n="delNoPins" style="display:none;">No pins saved yet — first tap the map or search to save a place.</p>
+            <div id="delPickList"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+              <button type="button" class="link-btn" id="delAddAllBtn" data-i18n="delAddAll">Take all</button>
+              <button type="button" class="btn-amber del-big-btn" id="delStartBtn" data-i18n="delStart">▶ Start delivery</button>
+            </div>
+            <p id="delMsg" style="font-weight:600;"></p>
+            <p id="liveDelMsg" style="display:none;"></p>
+            <div id="delPlanBox" style="display:none;">
+              <div style="font-weight:700;margin:8px 0 4px;" data-i18n="delPlanTitle">Today's order:</div>
+              <p id="delTotalLine" style="font-weight:700;"></p>
+              <p id="delEstLine" style="color:#b03a2e;display:none;"></p>
+              <div id="delPlanList"></div>
+            </div>
+            <div id="delRunBox" style="display:none;margin-top:10px;background:var(--teal-soft);border-radius:12px;padding:12px;">
+              <div id="delNextText" style="font-weight:700;font-size:1.12rem;"></div>
+              <div id="delAutoNote" style="display:none;margin-top:6px;font-weight:600;color:#0b5fa5;"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                <button type="button" class="btn-amber del-big-btn" id="delNavBtn" data-i18n="delNavigate">🧭 Navigate</button>
+                <button type="button" class="del-big-btn" id="delDoneBtn" data-i18n="delDone" style="background:#0b5fa5;color:#fff;">✓ Done</button>
+              </div>
+              <button type="button" class="link-btn" id="delStopBtn" data-i18n="delStopRun" style="margin-top:6px;">✖ Stop delivery</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== MORE ===== -->
+        <section class="page" id="page-more">
+          <h3 class="sec-title" data-i18n="moreTitle">☰ More</h3>
+
+          <div class="card">
+            <h4 data-i18n="profileTitle">My profile</h4>
+            <div class="row-item"><span class="ic" aria-hidden="true">👤</span><span data-i18n="nameLabel">Name</span><span class="val" id="profileName">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
+          </div>
+
+          <div class="card">
+            <h4 data-i18n="todayTitle">📋 Today's work</h4>
+            <p id="todayDoneLine" style="font-weight:700;"></p>
+            <div style="font-weight:700;margin:10px 0 2px;" data-i18n="legsTitle">Today's delivery trips</div>
+            <p id="legsEmpty" data-i18n="legsEmpty">No delivery trips recorded yet today.</p>
+            <div id="todayLegs"></div>
+          </div>
+
+          <div class="card">
+            <h4 data-i18n="trackingTitle">Location tracking</h4>
+            <p id="trackStateLine" data-i18n="trackingStateOn">Your live location is shared with the company panel.</p>
+            <p data-i18n="batteryNote" style="margin-top:8px;">If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.</p>
+          </div>
+
+          <div class="lang-box" style="margin:0 0 12px;">
+            <div class="lang-label">🌐 <span data-i18n="langLabel">Choose your language</span></div>
+            <div class="lang-bar" role="group" aria-label="Language">
+              <button class="lang-btn sel" type="button" data-lang="en">English</button>
+              <button class="lang-btn" type="button" data-lang="ar">العربية</button>
+            </div>
+          </div>
+          <p style="text-align:center;color:var(--ink-soft);font-size:.9rem;">HK Cosmetics · Hongkong Cosmetics Trading</p>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- bottom navigation -->
+    <nav class="bottomnav" aria-label="Main menu">
+      <div class="inner">
+        <button class="nav-btn active" type="button" data-goto="map"><span class="ic" aria-hidden="true">🗺️</span><span data-i18n="navMap">Map</span></button>
+        <button class="nav-btn" type="button" data-goto="more"><span class="ic" aria-hidden="true">☰</span><span data-i18n="moreBtn">More</span></button>
+      </div>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      /* HK CONFIG — the ONE place the company server addresses live
+         in this page. Swap both at go-live (see README). */
+      var HK_FIREBASE_BASE = 'https://hk-cosmetics-live-default-rtdb.firebaseio.com';
+      var HK_VIEWER_BASE = 'https://jahid-5243.github.io/hk-live/?id=';
+      var I18N = {
+        en: {
+        speech: 'en-US',
+        greeting: 'Hello, ',
+        appTagline: 'Map, chat and traffic — all in one app, even without internet.',
+        langLabel: 'Choose your language',
+        yourName: 'Your name',
+        pinLabel: 'PIN number',
+        enterBtn: 'Enter →',
+        pinNote: 'Forgot your PIN? You can set a new one from this phone.',
+        moreBtn: 'More',
+        speakBtn: '🔊 Listen',
+        mapTitle: '🗺️ Map & navigation',
+        mapHeadH: '📍 The full OpenStreetMap — every road',
+        mapHeadP: 'This is the full OpenStreetMap — every road, street and area. Drag to explore, zoom in for the small streets. Tap any place to drop a pin.',
+        creditNote: ' — the map is completely free; this name is the only credit.',
+        speakFail: '🔊 Voice is not available right now — please read the advice on screen.',
+        tripsRec: '{n} trips recorded',
+        avg: 'Average {m} minutes',
+        moreTitle: '☰ More',
+        nameLabel: 'Name',
+        navMap: 'Map',
+        pinForgot: 'Forgot your PIN? Set a new one',
+        pinResetConfirm: 'This removes the old PIN. You will set a new PIN at the next login. Continue?',
+        pinTitle: '📌 My saved pins',
+        pinHint: 'Tap anywhere on the map to drop a pin — with internet the app tries to find the road name by itself; you can edit the name, or type your own and save.',
+        pinEmpty: 'No pins saved yet. Tap the map to drop your first pin.',
+        pinNewTitle: '📍 New pin',
+        pinNamePlaceholder: 'Type the road / place name',
+        pinSave: '💾 Save',
+        pinAutoName: 'Pin {n}',
+        pinCancel: 'Cancel',
+        pinShow: 'Show →',
+        pinDelete: 'Delete',
+        pinLookingUp: '🔍 Looking up the road name…',
+        pinFoundRoad: '🛣️ Road: {name}',
+        pinLookupFail: 'The road name could not be found automatically (that needs internet) — type the name yourself and save.',
+        pinNavigate: '🧭 Navigate here',
+        navTitle: '🧭 Route — how to go',
+        navLoading: '🔍 Finding the route…',
+        navSummary: 'Distance {d} — about {m} minutes',
+        navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
+        navClose: '✖ Close route',
+        navError: 'Could not get the route — internet is needed. Try again.',
+        navGeoError: 'Your current location is not available — turn location on and try again.',
+        navStepsTitle: 'Step by step:',
+        navDirDepart: 'Start driving',
+        navDirStraight: 'Go straight',
+        navDirLeft: 'Turn left',
+        navDirRight: 'Turn right',
+        navDirSlightLeft: 'Keep slightly left',
+        navDirSlightRight: 'Keep slightly right',
+        navDirSharpLeft: 'Turn sharp left',
+        navDirSharpRight: 'Turn sharp right',
+        navDirUturn: 'Make a U-turn',
+        navDirRoundabout: 'Go through the roundabout',
+        navDirArrive: 'You have arrived',
+        navDirTurn: 'Turn',
+        navStart: '▶ Start navigation',
+        navStop: '⏹ Stop',
+        navAltRoute: 'Another road: {m} min',
+        navArrived: 'You have arrived 🎉',
+        navRecalc: 'You went off route — a new route has been calculated',
+        navSpeed: 'Speed',
+        navFollowing: 'You are driving — the map follows you',
+        searchPh: "Type a place name…",
+        searching: "🔍 Searching…",
+        searchNone: "No place found — check the name and try again.",
+        searchError: "Search failed — this needs internet.",
+        myLocBtn: "📍 My location",
+        sharePlaceBtn: "📤 Share my place",
+        shareText: "I am here right now: {link}",
+        shareWa: "Send on WhatsApp",
+        shareCopy: "📋 Copy",
+        shareCopied: "Copied ✓",
+        shareNote: "This link shows the place at the moment you send it — it does not keep updating as you move.",
+        shareNoPos: "Your position is not available yet — turn on GPS, wait a moment, then tap again.",
+        liveLocFail: "Your live location is not available — check that GPS and the location permission are on.",
+        delTitle: "🚚 Today's Delivery",
+        delHint: "Pick today's delivery places from your saved pins below. Then tap \"Start delivery\" and the app will arrange them in the best order — it will tell you which place comes after which.",
+        delNoPins: "No saved pins yet — tap the map or search to save a place first.",
+        delAdd: "➕ Add",
+        delAdded: "✓ Added",
+        delAddAll: "Take all",
+        delStart: "▶ Start delivery",
+        delNeedStops: "Pick at least one place first.",
+        delPlanning: "🔍 Working out the best order…",
+        delEstNote: "The best-route service was not available — the order was estimated with straight-line distances.",
+        delTotal: "{n} stops in total · {d} · about {m} min",
+        delLeg: "{d} · about {m} min",
+        delLegApprox: "straight-line about {d}",
+        delNext: "Next delivery: {name} (Stop {i}/{n})",
+        delNavigate: "🧭 Navigate",
+        delDone: "✓ Done",
+        delStopRun: "✖ End delivery",
+        delNextIs: "Next: {name}",
+        delAllDone: "All deliveries done 🎉",
+        delArrivedAt: "You've arrived — {name}",
+        delAutoNote: "✓ {name} — completed automatically when you arrived",
+        delPlanTitle: "Today's order:",
+        delCustLink: "🔗 Send customer link",
+        delCustText: "Your delivery is coming — see live where the driver is: {link}",
+        liveNoServer: "⚠️ The customer links could not be created on the server — that needs internet. The delivery itself runs fine; only the live links will not go.",
+        phoneLabel: 'Phone number',
+        roleLabel: 'Your job',
+        roleDriver: 'Driver',
+        roleSalesman: 'Salesman',
+        personIdLabel: 'Device ID',
+        loginSetupNote: 'First time here: fill in your details and choose a PIN. Location tracking starts the moment you log in and stays on while you are signed in.',
+        loginPinNote: 'Enter your PIN to continue. Location tracking is on while you are signed in.',
+        nameRequired: 'Please enter your name',
+        phoneRequired: 'Please enter your phone number',
+        trackingOn: 'Tracking ON',
+        trackingTitle: 'Location tracking',
+        trackingStateOn: 'Your live location is shared with the company panel.',
+        batteryNote: 'If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.',
+        agentTitle: '🤖 Agent',
+        agentIdle: 'Watching. A location shared to this app is saved as a pin by itself — no typing.',
+        agentPinSaved: 'Agent: pin saved — {name}',
+        agentPinDup: 'Agent: already saved — {name}',
+        agentPlanned: 'Agent: route planned — {n} stops. Next: {name}',
+        agentReplanned: 'Agent: order updated — next: {name}',
+        agentArrived: 'Agent: delivery completed — {name}',
+        agentLinksReady: 'Agent: customer tracking links are ready',
+        featTrack: 'Live GPS tracking',
+        featDelivery: 'Smart delivery routes',
+        featFleet: 'One panel for the whole team',
+        featCustomer: 'Customers follow their delivery',
+        todayTitle: '📋 Today\'s work',
+        todayDone: 'Deliveries done today: {n}',
+        legsTitle: 'Today\'s delivery trips',
+        legsEmpty: 'No delivery trips recorded yet today.',
+        profileTitle: 'My profile',
+        fbText: 'The live map could not load. Check the internet connection and reopen the app.'
+      },
+        ar: {
+        speech: 'ar-AE',
+        greeting: 'مرحبًا، ',
+        appTagline: 'الخريطة والدردشة وحركة المرور — كل شيء في تطبيق واحد، حتى بدون إنترنت.',
+        langLabel: 'اختر لغتك',
+        yourName: 'اسمك',
+        pinLabel: 'رقم PIN',
+        enterBtn: 'ادخل ←',
+        pinNote: 'نسيت رقم PIN؟ يمكنك تعيين واحد جديد من هذا الهاتف.',
+        moreBtn: 'المزيد',
+        speakBtn: '🔊 استمع',
+        mapTitle: '🗺️ الخريطة والملاحة',
+        mapHeadH: '📍 خريطة OpenStreetMap الكاملة — كل الطرق',
+        mapHeadP: 'هذه خريطة OpenStreetMap الكاملة — كل الطرق والشوارع والمناطق. اسحب للاستكشاف وكبّر للشوارع الصغيرة. اضغط أي مكان لإسقاط دبوس.',
+        creditNote: ' — الخريطة مجانية تمامًا، وهذا الاسم هو الحق الوحيد المطلوب.',
+        speakFail: '🔊 الصوت غير متاح الآن — اقرأ النصيحة على الشاشة.',
+        tripsRec: 'سُجّلت {n} رحلات',
+        avg: 'المتوسط {m} دقيقة',
+        moreTitle: '☰ المزيد',
+        nameLabel: 'الاسم',
+        navMap: 'الخريطة',
+        pinForgot: 'نسيت رقم PIN؟ عيّن رقمًا جديدًا',
+        pinResetConfirm: 'سيؤدي هذا إلى حذف رقم PIN القديم. ستعيّن رقمًا جديدًا عند تسجيل الدخول التالي. متابعة؟',
+        pinTitle: '📌 الأماكن المحفوظة',
+        pinHint: 'انقر في أي مكان على الخريطة لوضع دبوس — ومع الإنترنت يحاول التطبيق العثور على اسم الطريق بنفسه؛ ويمكنك تعديل الاسم أو كتابة اسمك بنفسك وحفظه.',
+        pinEmpty: 'لا توجد دبابيس محفوظة بعد. انقر على الخريطة لوضع أول دبوس.',
+        pinNewTitle: '📍 دبوس جديد',
+        pinNamePlaceholder: 'اكتب اسم الطريق / المكان',
+        pinSave: '💾 حفظ',
+        pinAutoName: 'دبوس {n}',
+        pinCancel: 'إلغاء',
+        pinShow: 'عرض ←',
+        pinDelete: 'حذف',
+        pinLookingUp: '🔍 جارٍ البحث عن اسم الطريق…',
+        pinFoundRoad: '🛣️ الطريق: {name}',
+        pinLookupFail: 'تعذّر العثور على اسم الطريق تلقائيًا (يحتاج ذلك إلى إنترنت) — اكتب الاسم بنفسك واحفظه.',
+        pinNavigate: '🧭 اذهب إلى هنا',
+        navTitle: '🧭 الطريق — كيف تذهب',
+        navLoading: '🔍 جارٍ البحث عن الطريق…',
+        navSummary: 'المسافة {d} — حوالي {m} دقيقة',
+        navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
+        navClose: '✖ إغلاق الطريق',
+        navError: 'تعذّر جلب الطريق — يلزم اتصال بالإنترنت. حاول مرة أخرى.',
+        navGeoError: 'موقعك الحالي غير متاح — فعّل الموقع وحاول مرة أخرى.',
+        navStepsTitle: 'خطوة بخطوة:',
+        navDirDepart: 'ابدأ القيادة',
+        navDirStraight: 'تابع مستقيمًا',
+        navDirLeft: 'انعطف يسارًا',
+        navDirRight: 'انعطف يمينًا',
+        navDirSlightLeft: 'اتجه قليلًا إلى اليسار',
+        navDirSlightRight: 'اتجه قليلًا إلى اليمين',
+        navDirSharpLeft: 'انعطف بحدة إلى اليسار',
+        navDirSharpRight: 'انعطف بحدة إلى اليمين',
+        navDirUturn: 'قم بالدوران للخلف',
+        navDirRoundabout: 'اعبر الدوّار',
+        navDirArrive: 'لقد وصلت',
+        navDirTurn: 'انعطف',
+        navStart: '▶ بدء التنقّل',
+        navStop: '⏹ إيقاف',
+        navAltRoute: 'طريق آخر: {m} دقيقة',
+        navArrived: 'لقد وصلت 🎉',
+        navRecalc: 'خرجت عن الطريق — تم حساب طريق جديد',
+        navSpeed: 'السرعة',
+        navFollowing: 'أنت تقود — الخريطة تتبعك',
+        searchPh: "اكتب اسم المكان…",
+        searching: "🔍 جارٍ البحث…",
+        searchNone: "لم يتم العثور على مكان — تحقق من الاسم وحاول مرة أخرى.",
+        searchError: "فشل البحث — يحتاج إلى الإنترنت.",
+        myLocBtn: "📍 موقعي",
+        sharePlaceBtn: "📤 أرسل مكاني",
+        shareText: "أنا هنا الآن: {link}",
+        shareWa: "الإرسال عبر واتساب",
+        shareCopy: "📋 نسخ",
+        shareCopied: "تم النسخ ✓",
+        shareNote: "يُظهر هذا الرابط المكان في لحظة الإرسال — ولا يتحدّث تلقائيًا أثناء تحركك.",
+        shareNoPos: "موقعك غير متاح بعد — شغّل GPS وانتظر قليلًا ثم اضغط مرة أخرى.",
+        liveLocFail: "موقعك المباشر غير متاح — تحقق من تشغيل GPS وإذن الموقع.",
+        delTitle: "🚚 توصيل اليوم",
+        delHint: "اختر أماكن توصيل اليوم من دبابيسك المحفوظة أدناه. ثم اضغط \"بدء التوصيل\" وسيرتبها التطبيق بأفضل ترتيب — وسيخبرك أي مكان يأتي بعد أي مكان.",
+        delNoPins: "لا توجد أماكن محفوظة بعد — اضغط على الخريطة أو ابحث لحفظ مكان أولاً.",
+        delAdd: "➕ أضف",
+        delAdded: "✓ تمت الإضافة",
+        delAddAll: "خذ الكل",
+        delStart: "▶ بدء التوصيل",
+        delNeedStops: "اختر مكانًا واحدًا على الأقل أولاً.",
+        delPlanning: "🔍 جارٍ حساب أفضل ترتيب…",
+        delEstNote: "خدمة أفضل طريق غير متاحة — تم تقدير الترتيب بمسافات خط مستقيم.",
+        delTotal: "المجموع {n} محطات · {d} · حوالي {m} دقيقة",
+        delLeg: "{d} · حوالي {m} دقيقة",
+        delLegApprox: "خط مستقيم حوالي {d}",
+        delNext: "التوصيل التالي: {name} (محطة {i}/{n})",
+        delNavigate: "🧭 انتقل",
+        delDone: "✓ تم",
+        delStopRun: "✖ إنهاء التوصيل",
+        delNextIs: "التالي: {name}",
+        delAllDone: "اكتملت كل التوصيلات 🎉",
+        delArrivedAt: "لقد وصلت — {name}",
+        delAutoNote: "✓ {name} — اكتمل تلقائيًا عند وصولك",
+        delPlanTitle: "ترتيب اليوم:",
+        delCustLink: "🔗 إرسال رابط العميل",
+        delCustText: "طلبك في الطريق — شاهد مباشرة أين السائق: {link}",
+        liveNoServer: "⚠️ تعذّر إنشاء روابط العملاء على الخادم — يحتاج ذلك إلى إنترنت. التسليم نفسه يعمل بشكل طبيعي؛ فقط الروابط المباشرة لن تصل.",
+        phoneLabel: 'رقم الهاتف',
+        roleLabel: 'وظيفتك',
+        roleDriver: 'سائق',
+        roleSalesman: 'مندوب مبيعات',
+        personIdLabel: 'معرّف الجهاز',
+        loginSetupNote: 'أول مرة هنا: املأ بياناتك واختر رقم PIN. يبدأ تتبّع الموقع لحظة تسجيل الدخول ويبقى يعمل طوال بقائك مسجّلًا.',
+        loginPinNote: 'أدخل رقم PIN للمتابعة. تتبّع الموقع يعمل طوال بقائك مسجّلًا.',
+        nameRequired: 'يرجى إدخال اسمك',
+        phoneRequired: 'يرجى إدخال رقم هاتفك',
+        trackingOn: 'التتبّع يعمل',
+        trackingTitle: 'تتبّع الموقع',
+        trackingStateOn: 'تتمّ مشاركة موقعك المباشر مع لوحة الشركة.',
+        batteryNote: 'إذا توقّف التتبّع يومًا، اسمح لهذا التطبيق بالعمل في الخلفية من إعدادات بطارية الهاتف. سأل التطبيق عن ذلك مرة عند الإعداد.',
+        agentTitle: '🤖 الوكيل',
+        agentIdle: 'يراقب. أي موقع يُشارك إلى هذا التطبيق يُحفظ كدبوس تلقائيًا — دون كتابة.',
+        agentPinSaved: 'الوكيل: تم حفظ الدبوس — {name}',
+        agentPinDup: 'الوكيل: محفوظ من قبل — {name}',
+        agentPlanned: 'الوكيل: تم تخطيط المسار — {n} محطات. التالي: {name}',
+        agentReplanned: 'الوكيل: تم تحديث الترتيب — التالي: {name}',
+        agentArrived: 'الوكيل: اكتمل التوصيل — {name}',
+        agentLinksReady: 'الوكيل: روابط تتبّع العملاء جاهزة',
+        featTrack: 'تتبّع GPS مباشر',
+        featDelivery: 'مسارات توصيل ذكية',
+        featFleet: 'لوحة واحدة لكل الفريق',
+        featCustomer: 'العملاء يتابعون توصيلهم',
+        todayTitle: '📋 عمل اليوم',
+        todayDone: 'التوصيلات المنجزة اليوم: {n}',
+        legsTitle: 'رحلات توصيل اليوم',
+        legsEmpty: 'لا رحلات توصيل مسجّلة بعد اليوم.',
+        profileTitle: 'ملفي الشخصي',
+        fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.'
+      }
+      };
+      var curLang = 'en';
+      function T(key){
+        var d = I18N[curLang];
+        return (d && d[key] != null) ? d[key] : (I18N.en[key] || key);
+      }
+      function fmt(tpl, vals){
+        var s = tpl;
+        for(var k in vals){ s = s.split('{' + k + '}').join(vals[k]); }
+        return s;
+      }
+
+    </script>
+    <script>
+    (function(){
+      var loginView = document.getElementById('loginView');
+      var appView = document.getElementById('appView');
+      var currentName = 'Driver';
+      var inApp = false;
+      var pages = document.querySelectorAll('.page');
+      var navBtns = document.querySelectorAll('.nav-btn');
+      function renderGreeting(){
+        var gt = document.getElementById('greetTitle');
+        if(gt) gt.textContent = T('greeting') + currentName;
+      }
+
+      /* ---------- language switching ---------- */
+      function setLang(lang){
+        if(!I18N[lang]) lang = 'en';
+        curLang = lang;
+        try{ localStorage.setItem('hk_lang_v1', lang); }catch(e){}
+        document.documentElement.lang = lang;
+        document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+        document.querySelectorAll('[data-i18n]').forEach(function(el){ el.textContent = T(el.getAttribute('data-i18n')); });
+        document.querySelectorAll('[data-i18n-html]').forEach(function(el){ el.innerHTML = T(el.getAttribute('data-i18n-html')); });
+        document.querySelectorAll('[data-i18n-ph]').forEach(function(el){ el.setAttribute('placeholder', T(el.getAttribute('data-i18n-ph'))); });
+        document.querySelectorAll('.lang-btn').forEach(function(b){ b.classList.toggle('sel', b.getAttribute('data-lang') === lang); });
+        var rd = document.getElementById('roleOptDriver'); if(rd) rd.textContent = T('roleDriver');
+        var rs = document.getElementById('roleOptSalesman'); if(rs) rs.textContent = T('roleSalesman');
+        if(inApp) renderGreeting();
+        renderSavedPinsList();
+        if(typeof renderDelivery === 'function') renderDelivery();
+        if(typeof refreshSharePanel === 'function') refreshSharePanel();
+        if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        renderToday();
+        renderProfile();
+        renderLoginMode();
+      }
+      document.querySelectorAll('.lang-btn').forEach(function(b){
+        b.addEventListener('click', function(){ setLang(b.getAttribute('data-lang')); });
+      });
+
+      /* ---------- HK stores: identity, legs, agent, fleet state ----------
+         The identity (name/phone/role/device id) is created once at
+         setup and kept in localStorage hk_identity_v1; the PIN hash
+         lives inside it. Delivery legs go to hk_legs_v1 (the leg
+         store the delivery engine writes), the delivered-today
+         counter to hk_delivered_v1. The fleet node itself is written
+         by the NATIVE service (it must keep moving with the page
+         dead); the page only hands over identity + delivery state
+         through the HKNative bridge. */
+      var HK_IDENTITY_KEY = 'hk_identity_v1';
+      var hkIdentity = null;
+      try{ hkIdentity = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null'); if(!hkIdentity || typeof hkIdentity !== 'object') hkIdentity = null; }catch(e){ hkIdentity = null; }
+      function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
+      function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
+      var legArr = [];
+      try{ legArr = JSON.parse(localStorage.getItem('hk_legs_v1') || '[]'); if(!Array.isArray(legArr)) legArr = []; }catch(e){ legArr = []; }
+      function saveLegs(){ try{ localStorage.setItem('hk_legs_v1', JSON.stringify(legArr)); }catch(e){} }
+      function hkTodayStr(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+      var hkDelivered = { date: '', count: 0 };
+      try{ var _hd = JSON.parse(localStorage.getItem('hk_delivered_v1') || 'null'); if(_hd && typeof _hd === 'object') hkDelivered = _hd; }catch(e){}
+      function hkDeliveredToday(){ return (hkDelivered.date === hkTodayStr()) ? (hkDelivered.count || 0) : 0; }
+      function hkMarkDelivered(){
+        var t = hkTodayStr();
+        if(hkDelivered.date !== t) hkDelivered = { date: t, count: 0 };
+        hkDelivered.count = (hkDelivered.count || 0) + 1;
+        try{ localStorage.setItem('hk_delivered_v1', JSON.stringify(hkDelivered)); }catch(e){}
+        renderToday();
+        hkSyncFleetState();
+      }
+      function renderToday(){
+        var dl = document.getElementById('todayDoneLine');
+        if(dl) dl.textContent = fmt(T('todayDone'), { n: hkDeliveredToday() });
+        var box = document.getElementById('todayLegs'); if(!box) return;
+        var today = hkTodayStr();
+        var legs = legArr.filter(function(l){ return (l.day || (l.when || '').slice(0, 10)) === today; });
+        var emp = document.getElementById('legsEmpty');
+        if(emp) emp.style.display = legs.length ? 'none' : '';
+        box.innerHTML = '';
+        legs.slice().reverse().forEach(function(l){
+          var row = document.createElement('div'); row.className = 'trip-item';
+          var left = document.createElement('span');
+          var tt = document.createElement('span'); tt.className = 'tt'; tt.textContent = (l.from || 'Start') + ' \u2192 ' + (l.to || '');
+          var ts = document.createElement('span'); ts.className = 'ts';
+          ts.textContent = (l.road ? l.road + ' \u00b7 ' : '') + (l.time || (l.when || '').slice(11, 16));
+          left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
+          var rt = document.createElement('span'); rt.className = 'tt'; rt.textContent = (l.mins || 0) + ' min';
+          row.appendChild(left); row.appendChild(rt);
+          box.appendChild(row);
+        });
+      }
+      /* The automation agent's voice on the Map page: one line that
+         says what the agent just did (pin saved, order changed,
+         delivery completed, customer links ready). */
+      function agentNote(key, vals){
+        var el = document.getElementById('agentLine');
+        if(el) el.textContent = fmt(T(key), vals || {});
+      }
+      function hkNativeSetIdentity(){
+        try{
+          if(window.HKNative && typeof window.HKNative.setIdentity === 'function' && hkIdentity){
+            window.HKNative.setIdentity(JSON.stringify({
+              name: hkIdentity.name || '', phone: hkIdentity.phone || '',
+              role: hkIdentity.role || 'driver', personId: hkIdentity.personId || '',
+              pinHash: hkIdentity.pinHash || ''
+            }));
+          }
+        }catch(e){}
+      }
+      function hkNativeStartTracking(){
+        try{
+          if(window.HKNative && typeof window.HKNative.startTracking === 'function') window.HKNative.startTracking();
+        }catch(e){}
+      }
+      /* The delivery picture the native fleet writer merges into
+         every fleet node: whether a run is active, the next stop,
+         how many remain, and today's delivered count. Called from
+         renderDelivery (so every run change re-syncs) and from the
+         delivered counter. */
+      function hkSyncFleetState(){
+        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday() };
+        if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && delRun.orderIds.length){
+          var idx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
+          var p = (typeof pinById === 'function') ? pinById(delRun.orderIds[idx]) : null;
+          st.delivering = true;
+          st.nextName = p ? p.name : '';
+          st.remaining = delRun.orderIds.length - idx;
+        }
+        try{
+          if(window.HKNative && typeof window.HKNative.setFleetState === 'function') window.HKNative.setFleetState(JSON.stringify(st));
+        }catch(e){}
+      }
+      function renderProfile(){
+        if(!hkIdentity) return;
+        var n = document.getElementById('profileName'); if(n) n.textContent = hkIdentity.name || '\u2014';
+        var ph = document.getElementById('profilePhone'); if(ph) ph.textContent = hkIdentity.phone || '\u2014';
+        var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
+        var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
+      }
+
+        function showMapFallback(){
+          var live = document.getElementById('osmMap');
+          var fb = document.getElementById('mapFallback');
+          if(live) live.style.display = 'none';
+          if(fb) fb.style.display = 'block';
+        }
+        var leafletMap = null;
+        var pinArr = [];
+        try{ pinArr = JSON.parse(localStorage.getItem('hk_pins_v1') || '[]'); if(!Array.isArray(pinArr)) pinArr = []; }catch(e){ pinArr = []; }
+        function savePins(){ try{ localStorage.setItem('hk_pins_v1', JSON.stringify(pinArr)); }catch(e){} }
+        var savedPinMarkers = {};
+        /* v4.2: saved pins live in their OWN Leaflet layer group. The
+           route lines, live-nav dot and delivery markers are added and
+           removed on the map itself, never through this group — so no
+           other feature can ever wipe a saved pin off the map. */
+        var savedPinsLayer = null;
+        function savedPinsGroup(){
+          if(!leafletMap || typeof L === 'undefined') return null;
+          if(!savedPinsLayer){ savedPinsLayer = L.layerGroup().addTo(leafletMap); }
+          return savedPinsLayer;
+        }
+        var draftMarker = null, draftLatLng = null;
+        function escHtml(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function drawSavedPinMarkers(){
+          if(!leafletMap) return;
+          pinArr.forEach(function(p){ addSavedPinMarker(p); });
+        }
+        function addSavedPinMarker(p){
+          if(!leafletMap || savedPinMarkers[p.id]) return;
+          var grp = savedPinsGroup(); if(!grp) return;
+          var m = L.marker([p.lat, p.lng]).addTo(grp);
+          m.bindPopup('<strong>' + escHtml(p.name) + '</strong><br />' +
+            '<button type="button" class="pin-nav-btn" data-pin-id="' + p.id + '" style="margin:6px 0;padding:8px 12px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button><br />' +
+            '<button type="button" class="pin-del-btn" data-pin-id="' + p.id + '">' + T('pinDelete') + '</button>');
+          savedPinMarkers[p.id] = m;
+        }
+        function openPinDraft(latlng, opts){
+          if(!leafletMap) return;
+          draftLatLng = latlng;
+          var fallbackLabel = (opts && opts.fallbackLabel) || '';
+          if(!draftMarker){ draftMarker = L.marker(latlng).addTo(leafletMap); }
+          else { draftMarker.setLatLng(latlng); }
+          var html = '<div style="min-width:180px;">' +
+            '<div style="font-weight:700;margin-bottom:6px;">' + T('pinNewTitle') + '</div>' +
+            '<div id="pinLookupMsg" style="font-size:.88rem;color:#555;margin-bottom:6px;">' + T('pinLookingUp') + '</div>' +
+            '<input id="pinNameInput" type="text" placeholder="' + T('pinNamePlaceholder') + '" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:8px;font-size:1rem;" />' +
+            '<div id="pinFormMsg" style="color:#b03a2e;font-size:.85rem;margin-top:4px;"></div>' +
+            '<div style="margin-top:8px;display:flex;gap:8px;">' +
+            '<button type="button" id="pinSaveBtn" style="flex:1;padding:9px;border:none;border-radius:8px;background:#0b5fa5;color:#fff;font-weight:700;">' + T('pinSave') + '</button>' +
+            '<button type="button" id="pinCancelBtn" style="flex:1;padding:9px;border:1px solid #bbb;border-radius:8px;background:#fff;">' + T('pinCancel') + '</button>' +
+            '</div>' +
+            '<div style="margin-top:8px;">' +
+            '<button type="button" id="pinNavBtn" style="width:100%;padding:9px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button>' +
+            '</div></div>';
+          draftMarker.bindPopup(html).openPopup();
+          lookupRoadForDraft(latlng, fallbackLabel);
+        }
+        /* v3.9: reverse-geocode the tapped point (Nominatim) and pre-fill
+           the road name; also show this road's own Jam Records stats when
+           the found name matches a recorded road. Fully guarded: any
+           failure leaves the manual type-and-save flow untouched. */
+        var pinLookupSeq = 0;
+        function roadStatsFor(name){
+          if(!name || typeof tripArr === 'undefined' || !tripArr.length) return '';
+          var want = String(name).trim().toLowerCase();
+          var count = 0, total = 0;
+          tripArr.forEach(function(tr){
+            var key = tr.routeName || routeName(tr.routeKey || tr.route);
+            if(key && String(key).trim().toLowerCase() === want){
+              count++; total += parseInt(tr.mins, 10) || 0;
+            }
+          });
+          if(!count) return '';
+          return fmt(T('tripsRec'), { n: count }) + ' · ' + fmt(T('avg'), { m: Math.round(total / count) });
+        }
+        function lookupRoadForDraft(latlng, fallbackLabel){
+          var seq = ++pinLookupSeq;
+          var msg = document.getElementById('pinLookupMsg');
+          if(msg) msg.textContent = T('pinLookingUp');
+          function applyFallback(){
+            /* Shared locations (FIX C): when no road name is found, still
+               pre-fill a sensible name so the pin can be saved/navigated
+               at once. Manual taps pass no fallback — unchanged. */
+            if(!fallbackLabel) return;
+            var input = document.getElementById('pinNameInput');
+            if(input && !input.value.trim()) input.value = fallbackLabel;
+          }
+          if(typeof fetch !== 'function'){
+            if(msg) msg.textContent = T('pinLookupFail');
+            applyFallback();
+            return;
+          }
+          var lang = (typeof curLang === 'string' && curLang) ? curLang : 'en';
+          var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+            encodeURIComponent(latlng.lat) + '&lon=' + encodeURIComponent(latlng.lng) +
+            '&zoom=17&addressdetails=1&accept-language=' + encodeURIComponent(lang);
+          fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function(j){
+              if(seq !== pinLookupSeq) return; /* a newer tap superseded this lookup */
+              var msgEl = document.getElementById('pinLookupMsg');
+              var input = document.getElementById('pinNameInput');
+              var addr = (j && j.address) || {};
+              var road = addr.road || addr.pedestrian || addr.footway || addr.path || '';
+              if(!road && j && j.display_name){ road = String(j.display_name).split(',')[0].trim(); }
+              if(road){
+                if(input && !input.value.trim()) input.value = road;
+                if(msgEl){
+                  var stats = roadStatsFor(road);
+                  msgEl.textContent = fmt(T('pinFoundRoad'), { name: road }) + (stats ? ' · ' + stats : '');
+                  msgEl.style.color = '#0b5fa5';
+                }
+              } else {
+                if(msgEl) msgEl.textContent = T('pinLookupFail');
+                applyFallback();
+              }
+            })
+            .catch(function(){
+              if(seq !== pinLookupSeq) return;
+              var msgEl = document.getElementById('pinLookupMsg');
+              if(msgEl) msgEl.textContent = T('pinLookupFail');
+              applyFallback();
+            });
+        }
+        function closePinDraft(){
+          if(draftMarker && leafletMap){ leafletMap.removeLayer(draftMarker); }
+          draftMarker = null; draftLatLng = null;
+        }
+        function wirePinPopup(){
+          var saveBtn = document.getElementById('pinSaveBtn');
+          if(saveBtn){
+            saveBtn.addEventListener('click', function(){
+              var input = document.getElementById('pinNameInput');
+              var msg = document.getElementById('pinFormMsg');
+              var name = input ? input.value.trim() : '';
+              /* v4.2: an empty name must never silently eat the pin.
+                 If the road lookup has not pre-filled the box yet (slow
+                 or no internet) or the user simply taps Save, fall back
+                 to an automatic name — the pin is ALWAYS saved, so a
+                 tap can never leave him with just the moving draft. */
+              if(!name) name = fmt(T('pinAutoName'), { n: pinArr.length + 1 });
+              if(!draftLatLng) return;
+              var p = { id: Date.now(), name: name,
+                        lat: Math.round(draftLatLng.lat * 1e6) / 1e6,
+                        lng: Math.round(draftLatLng.lng * 1e6) / 1e6 };
+              pinArr.push(p);
+              savePins();
+              addSavedPinMarker(p);
+              closePinDraft();
+              if(leafletMap) leafletMap.closePopup();
+              renderSavedPinsList();
+            });
+          }
+          var cancelBtn = document.getElementById('pinCancelBtn');
+          if(cancelBtn){
+            cancelBtn.addEventListener('click', function(){
+              closePinDraft();
+              if(leafletMap) leafletMap.closePopup();
+            });
+          }
+          document.querySelectorAll('.pin-del-btn').forEach(function(btn){
+            btn.addEventListener('click', function(){ deletePin(btn.getAttribute('data-pin-id')); });
+          });
+          var draftNavBtn = document.getElementById('pinNavBtn');
+          if(draftNavBtn){
+            draftNavBtn.addEventListener('click', function(){
+              if(draftLatLng) navigateTo({ lat: draftLatLng.lat, lng: draftLatLng.lng });
+            });
+          }
+          document.querySelectorAll('.pin-nav-btn').forEach(function(btn){
+            btn.addEventListener('click', function(){
+              var id = Number(btn.getAttribute('data-pin-id'));
+              for(var i = 0; i < pinArr.length; i++){
+                if(pinArr[i].id === id){ navigateTo({ lat: pinArr[i].lat, lng: pinArr[i].lng }); break; }
+              }
+            });
+          });
+        }
+        function deletePin(id){
+          var numId = Number(id);
+          pinArr = pinArr.filter(function(p){ return p.id !== numId; });
+          savePins();
+          var m = savedPinMarkers[numId];
+          if(m){
+            if(savedPinsLayer){ savedPinsLayer.removeLayer(m); }
+            else if(leafletMap){ leafletMap.removeLayer(m); }
+          }
+          delete savedPinMarkers[numId];
+          if(leafletMap) leafletMap.closePopup();
+          renderSavedPinsList();
+          if(typeof renderDelivery === 'function') renderDelivery();
+        }
+        /* v4.8: marker clutter — while a delivery run is active, a
+           stop that is IN the run shows ONLY its purple number; its
+           blue saved-pin is hidden (the marker object is kept, just
+           taken out of the pins layer) and comes back when the run
+           ends or the stop leaves the run. A completed stop's pin is
+           deleted outright by the run itself, as before. */
+        function refreshPinMarkerVisibility(){
+          if(!savedPinsLayer) return;
+          var inRun = {};
+          if(typeof delRun !== 'undefined' && delRun && delRun.orderIds){
+            delRun.orderIds.forEach(function(id){ inRun[id] = true; });
+          }
+          pinArr.forEach(function(p){
+            var m = savedPinMarkers[p.id];
+            if(!m) return;
+            var has = false;
+            try{ has = savedPinsLayer.hasLayer(m); }catch(e){ has = false; }
+            if(inRun[p.id]){ if(has){ try{ savedPinsLayer.removeLayer(m); }catch(e){} } }
+            else if(!has){ try{ savedPinsLayer.addLayer(m); }catch(e){} }
+          });
+        }
+        function renderSavedPinsList(){
+          var list = document.getElementById('pinsList');
+          var emptyEl = document.getElementById('pinsEmpty');
+          if(!list) return;
+          if(emptyEl) emptyEl.style.display = pinArr.length ? 'none' : '';
+          list.innerHTML = '';
+          pinArr.forEach(function(p){
+            var row = document.createElement('div');
+            row.className = 'trip-item';
+            var left = document.createElement('span');
+            var tt = document.createElement('span'); tt.className = 'tt'; tt.textContent = '📌 ' + p.name;
+            var ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = p.lat.toFixed(4) + ', ' + p.lng.toFixed(4);
+            left.appendChild(tt);
+            left.appendChild(document.createElement('br'));
+            left.appendChild(ts);
+            var btns = document.createElement('span');
+            var showBtn = document.createElement('button');
+            showBtn.type = 'button'; showBtn.className = 'link-btn'; showBtn.textContent = T('pinShow');
+            showBtn.addEventListener('click', function(){
+              gotoPage('map');
+              setTimeout(function(){
+                if(leafletMap){
+                  leafletMap.flyTo([p.lat, p.lng], 15, { duration: 0.6 });
+                  var mk = savedPinMarkers[p.id];
+                  if(mk) mk.openPopup();
+                }
+              }, 400);
+            });
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button'; delBtn.className = 'link-btn'; delBtn.textContent = T('pinDelete');
+            delBtn.addEventListener('click', function(){ deletePin(p.id); });
+            btns.appendChild(showBtn);
+            btns.appendChild(delBtn);
+            row.appendChild(left);
+            row.appendChild(btns);
+            list.appendChild(row);
+          });
+        }
+        renderSavedPinsList();
+        var routeLine = null, altRouteLine = null;
+        var navDest = null, navSteps = [], navRouteLatLngs = [];
+        var navLive = false, navWatchId = null, navMarker = null;
+        var navStepIdx = 0, navSpokenFor = -1, navOffRouteCount = 0, navLastFix = null;
+
+        function navDistM(a, b){
+          var R = 6371000, rad = Math.PI / 180;
+          var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+          var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(a.lat * rad) * Math.cos(b.lat * rad) *
+                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
+          return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+        }
+        function fmtDist(m){
+          if(m == null || isNaN(m)) return '';
+          if(m < 1000) return Math.round(m) + ' m';
+          return (Math.round(m / 100) / 10) + ' km';
+        }
+        function navDirText(stp){
+          var man = (stp && stp.maneuver) || {};
+          var type = man.type || '', mod = man.modifier || '';
+          if(type === 'arrive') return T('navDirArrive');
+          if(type === 'depart') return T('navDirDepart');
+          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout') return T('navDirRoundabout');
+          switch(mod){
+            case 'uturn': return T('navDirUturn');
+            case 'sharp left': return T('navDirSharpLeft');
+            case 'left': return T('navDirLeft');
+            case 'slight left': return T('navDirSlightLeft');
+            case 'straight': return T('navDirStraight');
+            case 'slight right': return T('navDirSlightRight');
+            case 'right': return T('navDirRight');
+            case 'sharp right': return T('navDirSharpRight');
+          }
+          if(type === 'continue' || type === 'new name') return T('navDirStraight');
+          return T('navDirTurn');
+        }
+        function navStepLabel(stp){
+          var name = ((stp && stp.name) || '').trim();
+          return navDirText(stp) + (name ? ' · ' + name : '');
+        }
+        function showNavCard(){
+          var p = document.getElementById('routePanel'); if(p) p.style.display = '';
+          var c = document.getElementById('navCard'); if(c) c.style.display = '';
+          revealRoutePanel();
+        }
+        /* v4.2: the route panel sits directly under the map; when a
+           route is requested/drawn, pull it into view so the Start
+           button is impossible to miss (in v4.1 the card appeared far
+           down the page and the user never saw it). */
+        function revealRoutePanel(){
+          var p = document.getElementById('routePanel');
+          if(!p) return;
+          try{ p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+          catch(e){ try{ p.scrollIntoView(); }catch(e2){} }
+        }
+        function setNavMsg(t){ var m = document.getElementById('navMsg'); if(m) m.textContent = t || ''; }
+        function setNavBanner(t){
+          var b = document.getElementById('navBanner'), bt = document.getElementById('navBannerText');
+          if(bt) bt.textContent = t || '';
+          if(b) b.style.display = t ? '' : 'none';
+        }
+        function clearRouteLines(){
+          if(routeLine && leafletMap){ leafletMap.removeLayer(routeLine); }
+          if(altRouteLine && leafletMap){ leafletMap.removeLayer(altRouteLine); }
+          routeLine = null; altRouteLine = null;
+        }
+        function navigateTo(dest){
+          stopLiveNav();
+          clearRouteLines();
+          navDest = dest; navSteps = []; navRouteLatLngs = [];
+          if(leafletMap) leafletMap.closePopup();
+          showNavCard();
+          setNavMsg(T('navLoading'));
+          var sum = document.getElementById('navSummary'); if(sum) sum.textContent = '';
+          var alt = document.getElementById('navAlt'); if(alt) alt.textContent = '';
+          var st = document.getElementById('navSteps'); if(st) st.innerHTML = '';
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          if(!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function'){
+            setNavMsg(T('navGeoError'));
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(function(pos){
+            fetchRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, dest, false);
+          }, function(){ setNavMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
+        }
+        function fetchRoute(from, to, isRecalc){
+          var url = 'https://router.project-osrm.org/route/v1/driving/' +
+            from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
+            '?overview=full&geometries=geojson&steps=true&alternatives=1';
+          fetch(url)
+            .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function(j){
+              if(!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error('no route');
+              renderRoute(j.routes);
+              if(isRecalc) setNavBanner(T('navRecalc'));
+            })
+            .catch(function(){ if(!isRecalc) setNavMsg(T('navError')); });
+        }
+        function renderRoute(routes){
+          var route = routes[0], altRoute = routes[1] || null;
+          clearRouteLines();
+          if(leafletMap){
+            if(altRoute && altRoute.geometry){
+              var altLatLngs = (altRoute.geometry.coordinates || []).map(function(c){ return [c[1], c[0]]; });
+              if(altLatLngs.length) altRouteLine = L.polyline(altLatLngs, { color: '#8a8a8a', weight: 5, opacity: 0.7 }).addTo(leafletMap);
+            }
+            var coords = (route.geometry && route.geometry.coordinates) || [];
+            navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
+            var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
+            if(latlngs.length){
+              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 6, opacity: 0.9 }).addTo(leafletMap);
+              if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
+            }
+          }
+          var mins = Math.max(1, Math.round(route.duration / 60));
+          var sum = document.getElementById('navSummary');
+          if(sum) sum.textContent = fmt(T('navSummary'), { d: fmtDist(route.distance), m: mins });
+          var altEl = document.getElementById('navAlt');
+          if(altEl) altEl.textContent = altRoute ? fmt(T('navAltRoute'), { m: Math.max(1, Math.round(altRoute.duration / 60)) }) : '';
+          setNavMsg('');
+          navSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
+          navStepIdx = navSteps.length > 1 ? 1 : 0;
+          navSpokenFor = -1; navOffRouteCount = 0;
+          var box = document.getElementById('navSteps');
+          if(box){
+            box.innerHTML = '';
+            var h = document.createElement('div');
+            h.style.fontWeight = '700'; h.style.margin = '8px 0 4px';
+            h.textContent = T('navStepsTitle');
+            box.appendChild(h);
+            navSteps.forEach(function(stp){
+              var row = document.createElement('div');
+              row.className = 'trip-item';
+              var left = document.createElement('span'); left.textContent = navStepLabel(stp);
+              var right = document.createElement('span'); right.className = 'tt'; right.textContent = fmtDist(stp.distance);
+              row.appendChild(left); row.appendChild(right);
+              box.appendChild(row);
+            });
+          }
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.style.display = navLive ? 'none' : '';
+          /* v4.2: a successfully drawn route always surfaces the panel
+             under the map; while already driving (off-route recalc) it
+             just stays put — no scrolling mid-drive. */
+          var rp = document.getElementById('routePanel'); if(rp) rp.style.display = '';
+          var nc = document.getElementById('navCard'); if(nc) nc.style.display = '';
+          if(!navLive) revealRoutePanel();
+        }
+        function speakNav(){
+          if(!navSteps.length) return;
+          var parts = [];
+          var sum = document.getElementById('navSummary');
+          if(sum && sum.textContent) parts.push(sum.textContent);
+          navSteps.slice(0, 4).forEach(function(stp){
+            parts.push(navStepLabel(stp) + ' · ' + fmtDist(stp.distance));
+          });
+          speakOutText(parts.join('. '));
+        }
+        function closeRoute(){
+          stopLiveNav();
+          clearRouteLines();
+          navDest = null; navSteps = []; navRouteLatLngs = [];
+          var rp = document.getElementById('routePanel'); if(rp) rp.style.display = 'none';
+          var c = document.getElementById('navCard'); if(c) c.style.display = 'none';
+          var s = document.getElementById('navSteps'); if(s) s.innerHTML = '';
+          var sum = document.getElementById('navSummary'); if(sum) sum.textContent = '';
+          var alt = document.getElementById('navAlt'); if(alt) alt.textContent = '';
+          setNavMsg('');
+        }
+
+        /* ----- live navigation: follow the driver ----- */
+        function distToRouteM(p){
+          if(!navRouteLatLngs.length) return Infinity;
+          var best = Infinity;
+          for(var i = 0; i < navRouteLatLngs.length; i++){
+            var d = navDistM(p, navRouteLatLngs[i]);
+            if(d < best) best = d;
+          }
+          return best;
+        }
+        function updateNavSpeed(pos){
+          var now = Date.now();
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var kmh = null;
+          if(pos.coords && typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed)){
+            kmh = Math.max(0, Math.round(pos.coords.speed * 3.6));
+          } else if(navLastFix){
+            var dt = (now - navLastFix.t) / 1000;
+            if(dt > 0.5){
+              var d = navDistM(me, navLastFix);
+              kmh = d < 2 ? 0 : Math.round((d / dt) * 3.6);
+            }
+          }
+          navLastFix = { lat: me.lat, lng: me.lng, t: now };
+          if(kmh == null) kmh = 0;
+          var el = document.getElementById('navSpeedLine');
+          if(el) el.textContent = T('navSpeed') + ': ' + kmh + ' km/h';
+        }
+        function updateNavBanner(me){
+          if(navStepIdx >= navSteps.length) return;
+          var stp = navSteps[navStepIdx];
+          var loc = (stp.maneuver && stp.maneuver.location)
+            ? { lng: stp.maneuver.location[0], lat: stp.maneuver.location[1] } : navDest;
+          if(!loc) return;
+          var d = navDistM(me, loc);
+          setNavBanner(navStepLabel(stp) + ' — ' + fmtDist(d));
+          var sl = document.getElementById('navSpeedLine');
+          if(sl && !sl.textContent) sl.textContent = T('navSpeed') + ': 0 km/h';
+          if(d <= 300 && navSpokenFor !== navStepIdx){
+            navSpokenFor = navStepIdx;
+            speakOutText(navStepLabel(stp));
+          }
+          if(d <= 40 && navStepIdx < navSteps.length - 1) navStepIdx++;
+        }
+        var navIconCar = false;
+        function onNavPosition(pos){
+          if(!navLive) return;
+          if(typeof liveFeedFix === 'function') liveFeedFix(pos);
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          if(leafletMap){
+            if(!navMarker){
+              navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
+              navIconCar = (typeof delRun !== 'undefined' && !!delRun);
+            } else {
+              navMarker.setLatLng([me.lat, me.lng]);
+              var wantCar = (typeof delRun !== 'undefined' && !!delRun);
+              if(wantCar !== navIconCar){
+                navIconCar = wantCar;
+                try{ navMarker.setIcon(posMarkerIcon()); }catch(e){}
+              }
+            }
+            var z = 15;
+            try{ z = Math.max(leafletMap.getZoom() || 15, 15); }catch(e){}
+            leafletMap.setView([me.lat, me.lng], z);
+          }
+          updateNavSpeed(pos);
+          if(navDest && navDistM(me, navDest) <= 40){
+            finishArrival();
+            return;
+          }
+          if(distToRouteM(me) > 60){
+            navOffRouteCount++;
+            if(navOffRouteCount >= 3 && navDest){
+              navOffRouteCount = 0;
+              fetchRoute(me, navDest, true);
+            }
+          } else {
+            navOffRouteCount = 0;
+          }
+          updateNavBanner(me);
+        }
+        function finishArrival(){
+          if(navWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
+          }
+          navWatchId = null; navLive = false;
+          setNavBanner(T('navArrived'));
+          speakOutText(T('navArrived'));
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = 'none';
+          if(typeof onDelNavArrival === 'function') onDelNavArrival();
+        }
+        function startLiveNav(){
+          if(!navDest || !navSteps.length) return;
+          stopLiveLoc(); /* the nav follow-me watch takes over the dot */
+          if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function'){
+            setNavMsg(T('navGeoError'));
+            return;
+          }
+          navLive = true;
+          navStepIdx = navSteps.length > 1 ? 1 : 0;
+          navSpokenFor = -1; navOffRouteCount = 0; navLastFix = null;
+          setNavBanner(T('navFollowing'));
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = '';
+          var first = navSteps[navStepIdx];
+          if(first){
+            var parts = [];
+            var sum = document.getElementById('navSummary');
+            if(sum && sum.textContent) parts.push(sum.textContent);
+            parts.push(navStepLabel(first));
+            speakOutText(parts.join('. '));
+            navSpokenFor = navStepIdx;
+          }
+          navWatchId = navigator.geolocation.watchPosition(onNavPosition,
+            function(){ setNavMsg(T('navGeoError')); },
+            { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+        }
+        function stopLiveNav(){
+          if(navWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
+          }
+          navWatchId = null; navLive = false;
+          if(navMarker && leafletMap){ leafletMap.removeLayer(navMarker); }
+          navMarker = null;
+          setNavBanner('');
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = 'none';
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.style.display = navSteps.length ? '' : 'none';
+        }
+        (function(){
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.addEventListener('click', startLiveNav);
+          var pb = document.getElementById('navStopBtn');
+          if(pb) pb.addEventListener('click', function(){ stopLiveNav(); closeRoute(); });
+          var sp = document.getElementById('navSpeakBtn');
+          if(sp) sp.addEventListener('click', speakNav);
+          var cb = document.getElementById('navCloseBtn');
+          if(cb) cb.addEventListener('click', closeRoute);
+        })();
+      /* ---------- shared locations: the agent auto-saves ----------
+         A location opened in / shared to this app (geo: link, Google
+         Maps link, Waze link — the native side resolves short links
+         and hands over {lat, lng, label?}) is saved as a delivery
+         pin BY ITSELF: no typing, no extra tap. The pin joins
+         Today's Delivery at once, a run in progress re-plans around
+         it, and the agent line says what happened. The name comes
+         from the shared label when there is one, else the
+         reverse-geocoded road/area (filled in when the lookup
+         returns), else the automatic "Delivery N" name. */
+      function parseSharedLoc(json){
+        try{
+          var o = (typeof json === 'string') ? JSON.parse(json) : json;
+          if(o && isFinite(o.lat) && isFinite(o.lng) &&
+             o.lat >= -90 && o.lat <= 90 && o.lng >= -180 && o.lng <= 180){
+            return { lat: Number(o.lat), lng: Number(o.lng), label: (typeof o.label === 'string') ? o.label : '' };
+          }
+        }catch(e){}
+        return null;
+      }
+      var hkPendingShared = null;
+      function processSharedLocation(p){
+        if(!p) return;
+        for(var i = 0; i < pinArr.length; i++){
+          if(navDistM(p, pinArr[i]) <= 25){
+            agentNote('agentPinDup', { name: pinArr[i].name });
+            gotoPage('map');
+            if(leafletMap){ try{ leafletMap.flyTo([pinArr[i].lat, pinArr[i].lng], 16, { duration: 0.6 }); }catch(e){} }
+            return;
+          }
+        }
+        var autoNamed = !(p.label && p.label.trim());
+        var pin = { id: Date.now(),
+                    name: autoNamed ? fmt(T('pinAutoName'), { n: pinArr.length + 1 }) : p.label.trim(),
+                    lat: Math.round(p.lat * 1e6) / 1e6,
+                    lng: Math.round(p.lng * 1e6) / 1e6 };
+        pinArr.push(pin);
+        savePins();
+        addSavedPinMarker(pin);
+        renderSavedPinsList();
+        if(delStopIds.indexOf(pin.id) === -1){ delStopIds.push(pin.id); saveDelStops(); }
+        renderDelivery();
+        agentNote('agentPinSaved', { name: pin.name });
+        gotoPage('map');
+        var tries = 0;
+        var iv = setInterval(function(){
+          tries++;
+          if(leafletMap){ clearInterval(iv); try{ leafletMap.flyTo([pin.lat, pin.lng], 16, { duration: 0.6 }); }catch(e){} }
+          else if(tries > 40) clearInterval(iv);
+        }, 150);
+        if(delRun){ var pos = delCurrentPos(); if(pos) delReplan(pos); }
+        if(autoNamed && typeof fetch === 'function'){
+          var lang = curLang || 'en';
+          fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + pin.lat +
+            '&lon=' + pin.lng + '&zoom=17&addressdetails=1&accept-language=' + encodeURIComponent(lang),
+            { headers: { 'Accept': 'application/json' } })
+            .then(function(r){ return r.json(); })
+            .then(function(j){
+              var addr = (j && j.address) || {};
+              var road = addr.road || addr.pedestrian || addr.footway || addr.path || '';
+              if(!road && j && j.display_name) road = String(j.display_name).split(',')[0].trim();
+              if(!road) return;
+              pin.name = road;
+              savePins();
+              renderSavedPinsList();
+              renderDelivery();
+              var mk = savedPinMarkers[pin.id];
+              if(mk){
+                if(savedPinsLayer){ try{ savedPinsLayer.removeLayer(mk); }catch(e){} }
+                delete savedPinMarkers[pin.id];
+                addSavedPinMarker(pin);
+                refreshPinMarkerVisibility();
+              }
+              agentNote('agentPinSaved', { name: pin.name });
+            })
+            .catch(function(){});
+        }
+      }
+      function handleSharedLocation(p){
+        if(!p) return;
+        if(!inApp){ hkPendingShared = p; return; }
+        processSharedLocation(p);
+      }
+      window.HKOnSharedLocation = function(json){
+        var p = parseSharedLoc(json);
+        if(p) handleSharedLocation(p);
+      };
+      function checkSharedLocationOnLoad(){
+        try{
+          if(window.HKNative && typeof window.HKNative.getSharedLocation === 'function'){
+            var s = window.HKNative.getSharedLocation();
+            if(s){ var p = parseSharedLoc(s); if(p) handleSharedLocation(p); }
+          }
+        }catch(e){}
+      }
+
+        var searchTimer = null, searchSeq = 0;
+        function setSearchMsg(key){
+          var m = document.getElementById('searchMsg');
+          if(!m) return;
+          if(key){ m.textContent = T(key); m.style.display = ''; }
+          else { m.textContent = ''; m.style.display = 'none'; }
+        }
+        function clearSearchResults(){
+          var box = document.getElementById('searchResults');
+          if(box) box.innerHTML = '';
+        }
+        function doPlaceSearch(q){
+          var seq = ++searchSeq;
+          setSearchMsg('searching');
+          clearSearchResults();
+          if(typeof fetch !== 'function'){ setSearchMsg('searchError'); return; }
+          var lang = (typeof curLang === 'string' && curLang) ? curLang : 'en';
+          var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&q=' +
+            encodeURIComponent(q) + '&countrycodes=ae&limit=6&addressdetails=1&accept-language=' +
+            encodeURIComponent(lang);
+          fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function(arr){
+              if(seq !== searchSeq) return;
+              if(!arr || !arr.length){ setSearchMsg('searchNone'); return; }
+              setSearchMsg('');
+              renderSearchResults(arr);
+            })
+            .catch(function(){ if(seq === searchSeq) setSearchMsg('searchError'); });
+        }
+        function renderSearchResults(arr){
+          var box = document.getElementById('searchResults');
+          if(!box) return;
+          box.innerHTML = '';
+          arr.forEach(function(it){
+            var parts = String(it.display_name || '').split(',');
+            var title = String(it.name || parts[0] || '').trim();
+            var sub = parts.slice(1).join(',').trim();
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'search-result';
+            var t = document.createElement('span'); t.className = 'sr-t'; t.textContent = '📍 ' + title;
+            var sn = document.createElement('span'); sn.className = 'sr-s'; sn.textContent = sub;
+            b.appendChild(t); b.appendChild(sn);
+            b.addEventListener('click', function(){ selectSearchResult(it); });
+            box.appendChild(b);
+          });
+        }
+        function selectSearchResult(it){
+          var lat = parseFloat(it.lat), lng = parseFloat(it.lon);
+          if(!isFinite(lat) || !isFinite(lng)) return;
+          clearSearchResults(); setSearchMsg('');
+          var inp = document.getElementById('placeSearchInput');
+          if(inp){ try{ inp.blur(); }catch(e){} }
+          gotoPage('map');
+          var tries = 0;
+          var iv = setInterval(function(){
+            tries++;
+            if(leafletMap){
+              clearInterval(iv);
+              try{ leafletMap.flyTo([lat, lng], 16, { duration: 0.7 }); }
+              catch(e){ try{ leafletMap.setView([lat, lng], 16); }catch(e2){} }
+              openPinDraft({ lat: lat, lng: lng });
+            } else if(tries > 40){ clearInterval(iv); }
+          }, 150);
+        }
+        (function(){
+          var inp = document.getElementById('placeSearchInput');
+          if(!inp) return;
+          inp.addEventListener('input', function(){
+            var q = inp.value.trim();
+            if(searchTimer){ clearTimeout(searchTimer); searchTimer = null; }
+            if(q.length < 3){ searchSeq++; clearSearchResults(); setSearchMsg(''); return; }
+            searchTimer = setTimeout(function(){ doPlaceSearch(q); }, 400);
+          });
+        })();
+        var liveLocWatchId = null, liveLocMarker = null, liveLocCentered = false, liveLocPos = null;
+        function onMapPage(){
+          var p = document.getElementById('page-map');
+          return !!(p && p.classList.contains('active'));
+        }
+        function showLiveLocNote(){
+          var n = document.getElementById('liveLocNote');
+          if(n){ n.textContent = T('liveLocFail'); n.style.display = 'block'; }
+        }
+        function hideLiveLocNote(){
+          var n = document.getElementById('liveLocNote');
+          if(n) n.style.display = 'none';
+        }
+        function blueDotIcon(){
+          return L.divIcon({
+            className: 'nav-dot-wrap',
+            html: '<div style="width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5);"></div>',
+            iconSize: [24, 24], iconAnchor: [12, 12]
+          });
+        }
+        /* v4.8: during a delivery run his position marker IS a
+           delivery car, not a dot — the swap happens on the next fix
+           after the run starts/ends, on both position markers (the
+           map-page dot and the live-navigation dot). */
+        function carIcon(){
+          return L.divIcon({
+            className: 'nav-dot-wrap',
+            html: '<div class="car-badge">🚚</div>',
+            iconSize: [36, 36], iconAnchor: [18, 18]
+          });
+        }
+        function posMarkerIcon(){
+          return (typeof delRun !== 'undefined' && delRun) ? carIcon() : blueDotIcon();
+        }
+        var liveLocIconCar = false;
+        function onLiveLocFix(pos){
+          if(!pos || !pos.coords) return;
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          liveLocPos = me;
+          hideLiveLocNote();
+          if(typeof liveFeedFix === 'function') liveFeedFix(pos);
+          if(navLive) return; /* live navigation's own follow wins */
+          if(!leafletMap || typeof L === 'undefined') return;
+          if(!liveLocMarker){
+            liveLocMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
+            liveLocIconCar = !!delRun;
+          } else {
+            liveLocMarker.setLatLng([me.lat, me.lng]);
+            var wantCar = !!delRun;
+            if(wantCar !== liveLocIconCar){
+              liveLocIconCar = wantCar;
+              try{ liveLocMarker.setIcon(posMarkerIcon()); }catch(e){}
+            }
+          }
+          if(!liveLocCentered && !navDest){
+            liveLocCentered = true;
+            try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15, 15)); }catch(e){}
+          }
+        }
+        function onLiveLocErr(){
+          if(!liveLocPos) showLiveLocNote();
+        }
+        function startLiveLoc(){
+          if(navLive) return;
+          if(liveLocWatchId != null) return;
+          if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function'){ showLiveLocNote(); return; }
+          liveLocCentered = false;
+          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { timeout: 10000, maximumAge: 60000 }); }catch(e){}
+          try{ liveLocWatchId = navigator.geolocation.watchPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); }
+          catch(e){ liveLocWatchId = null; }
+        }
+        function stopLiveLoc(){
+          if(liveLocWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(liveLocWatchId); }catch(e){}
+          }
+          liveLocWatchId = null;
+          if(liveLocMarker && leafletMap){ try{ leafletMap.removeLayer(liveLocMarker); }catch(e){} }
+          liveLocMarker = null;
+        }
+        (function(){
+          var b = document.getElementById('myLocBtn');
+          if(b) b.addEventListener('click', function(){
+            if(!navLive && liveLocWatchId == null) startLiveLoc(); /* resume the live watch if it is idle */
+            var p = (navLive && navLastFix) ? navLastFix : liveLocPos;
+            if(p && leafletMap){ try{ leafletMap.flyTo([p.lat, p.lng], 16, { duration: 0.6 }); }catch(e){} }
+          });
+        })();
+        var shareLinkBuilt = '';
+        function refreshSharePanel(){
+          if(!shareLinkBuilt) return;
+          var wa = document.getElementById('shareWaBtn');
+          if(wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent(fmt(T('shareText'), { link: shareLinkBuilt }));
+        }
+        function showSharePanel(link){
+          shareLinkBuilt = link || '';
+          var lt = document.getElementById('shareLinkText');
+          if(lt) lt.value = link || '';
+          refreshSharePanel();
+          var m = document.getElementById('shareMsg');
+          if(m) m.textContent = link ? '' : T('shareNoPos');
+          var p = document.getElementById('sharePanel');
+          if(p) p.style.display = 'block';
+        }
+        function shareMyPlace(){
+          var p = (navLive && navLastFix) ? navLastFix : liveLocPos;
+          if(p){ showSharePanel('https://www.google.com/maps?q=' + p.lat + ',' + p.lng); return; }
+          if(!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function'){ showSharePanel(''); return; }
+          try{
+            navigator.geolocation.getCurrentPosition(function(pos){
+              if(pos && pos.coords){
+                try{ onLiveLocFix(pos); }catch(e){}
+                showSharePanel('https://www.google.com/maps?q=' + pos.coords.latitude + ',' + pos.coords.longitude);
+              } else showSharePanel('');
+            }, function(){ showSharePanel(''); }, { timeout: 10000, maximumAge: 60000 });
+          }catch(e){ showSharePanel(''); }
+        }
+        function fallbackCopyShare(done){
+          var lt = document.getElementById('shareLinkText');
+          if(!lt) return;
+          try{ lt.focus(); lt.select(); if(document.execCommand('copy')) done(); }catch(e){}
+        }
+        (function(){
+          var b = document.getElementById('sharePlaceBtn');
+          if(b) b.addEventListener('click', shareMyPlace);
+          var c = document.getElementById('shareCopyBtn');
+          if(c) c.addEventListener('click', function(){
+            if(!shareLinkBuilt) return;
+            var done = function(){ var m = document.getElementById('shareMsg'); if(m) m.textContent = T('shareCopied'); };
+            if(navigator.clipboard && typeof navigator.clipboard.writeText === 'function'){
+              try{ navigator.clipboard.writeText(shareLinkBuilt).then(done, function(){ fallbackCopyShare(done); }); }
+              catch(e){ fallbackCopyShare(done); }
+            } else fallbackCopyShare(done);
+          });
+        })();
+        var delStopIds = [];
+        try{ delStopIds = JSON.parse(localStorage.getItem('hk_delivery_v1') || '[]'); if(!Array.isArray(delStopIds)) delStopIds = []; }catch(e){ delStopIds = []; }
+        delStopIds = delStopIds.filter(function(id){ return typeof id === 'number'; });
+        function saveDelStops(){ try{ localStorage.setItem('hk_delivery_v1', JSON.stringify(delStopIds)); }catch(e){} }
+        function pinById(id){ for(var i = 0; i < pinArr.length; i++){ if(pinArr[i].id === id) return pinArr[i]; } return null; }
+        var delRun = null; /* { orderIds, legs, totalDistance, totalDuration, totalStops, idx, fallback, startPos, geometry } */
+        var delRouteLine = null, delNumMarkers = [];
+
+        function setDelMsg(t){
+          var m = document.getElementById('delMsg');
+          if(m) m.textContent = t || '';
+        }
+        function clearDelRoute(){
+          if(delRouteLine && leafletMap){ try{ leafletMap.removeLayer(delRouteLine); }catch(e){} }
+          delRouteLine = null;
+          if(leafletMap){ delNumMarkers.forEach(function(mk){ try{ leafletMap.removeLayer(mk); }catch(e){} }); }
+          delNumMarkers = [];
+        }
+        function drawDelRoute(noFit){
+          if(!delRun || !leafletMap || typeof L === 'undefined') return;
+          clearDelRoute();
+          var pts = [];
+          if(delRun.geometry && delRun.geometry.length > 1){ pts = delRun.geometry; }
+          else if(delRun.startPos){
+            /* v4.8: the straight fallback also starts at the CURRENT
+               position (startPos is moved by every re-plan) and runs
+               only through the stops still ahead. */
+            pts = [delRun.startPos].concat(delRun.orderIds.slice(delRun.idx).map(function(id){ return pinById(id); }).filter(Boolean));
+          }
+          if(pts.length > 1){
+            var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
+            delRouteLine = L.polyline(latlngs, delRun.fallback
+              ? { color: '#9333ea', weight: 5, opacity: 0.85, dashArray: '8 8' }
+              : { color: '#9333ea', weight: 6, opacity: 0.9 }).addTo(leafletMap);
+            if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
+          }
+          delRun.orderIds.forEach(function(id, i){
+            var p = pinById(id); if(!p) return;
+            var icon = L.divIcon({ className: 'pin-wrap', html: '<div class="pin" style="background:#9333ea;">' + (i + 1) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+            var mk = L.marker([p.lat, p.lng], { icon: icon, zIndexOffset: 950 }).addTo(leafletMap);
+            delNumMarkers.push(mk);
+          });
+          refreshPinMarkerVisibility();
+        }
+        function pruneDelRun(){
+          if(!delRun) return;
+          var curId = delRun.orderIds[delRun.idx];
+          var keep = [];
+          delRun.orderIds.forEach(function(id, i){ if(pinById(id)) keep.push(i); });
+          if(keep.length === delRun.orderIds.length) return;
+          delRun.orderIds = keep.map(function(i){ return delRun.orderIds[i]; });
+          delRun.legs = keep.map(function(i){ return delRun.legs[i]; });
+          if(!delRun.orderIds.length){ delRun = null; clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
+          var ni = delRun.orderIds.indexOf(curId);
+          delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: keep the personal link's next/remaining honest after a prune */
+          drawDelRoute();
+          if(typeof livePruneTokens === 'function') livePruneTokens();
+        }
+        function renderDelPlan(){
+          var box = document.getElementById('delPlanBox');
+          var list = document.getElementById('delPlanList');
+          var runBox = document.getElementById('delRunBox');
+          if(!box || !list) return;
+          if(!delRun){ box.style.display = 'none'; if(runBox) runBox.style.display = 'none'; return; }
+          box.style.display = '';
+          var tot = document.getElementById('delTotalLine');
+          if(tot) tot.textContent = fmt(T('delTotal'), { n: delRun.totalStops, d: fmtDist(delRun.totalDistance), m: Math.max(1, Math.round(delRun.totalDuration / 60)) });
+          var est = document.getElementById('delEstLine');
+          if(est){ est.style.display = delRun.fallback ? '' : 'none'; if(delRun.fallback) est.textContent = T('delEstNote'); }
+          list.innerHTML = '';
+          delRun.orderIds.forEach(function(id, i){
+            var p = pinById(id); if(!p) return;
+            var leg = delRun.legs[i] || { distance: 0, duration: 0 };
+            var row = document.createElement('div');
+            row.className = 'trip-item' + (i === delRun.idx ? ' del-sel' : '');
+            var left = document.createElement('span');
+            var tt = document.createElement('span'); tt.className = 'tt'; tt.textContent = (i + 1) + '. ' + p.name;
+            var ts = document.createElement('span'); ts.className = 'ts';
+            ts.textContent = delRun.fallback
+              ? fmt(T('delLegApprox'), { d: fmtDist(leg.distance) })
+              : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
+            left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
+            row.appendChild(left);
+            if(typeof delLiveTokens !== 'undefined' && delLiveTokens && delLiveTokens[id]){
+              var cb = document.createElement('a');
+              cb.className = 'link-btn cust-link-btn';
+              cb.target = '_blank'; cb.rel = 'noopener';
+              cb.textContent = T('delCustLink');
+              cb.href = 'https://wa.me/?text=' + encodeURIComponent(fmt(T('delCustText'), { link: VIEWER_BASE + delLiveTokens[id] }));
+              cb.addEventListener('click', function(e){ e.stopPropagation(); });
+              row.appendChild(cb);
+            }
+            list.appendChild(row);
+          });
+          if(runBox){
+            runBox.style.display = '';
+            var nt = document.getElementById('delNextText');
+            var cur = pinById(delRun.orderIds[delRun.idx]);
+            if(nt) nt.textContent = cur ? fmt(T('delNext'), { name: cur.name, i: (delRun.doneCount || 0) + delRun.idx + 1, n: delRun.totalStops }) : '';
+            var an = document.getElementById('delAutoNote');
+            if(an){
+              if(delRun.autoNote){ an.textContent = fmt(T('delAutoNote'), { name: delRun.autoNote }); an.style.display = ''; }
+              else { an.textContent = ''; an.style.display = 'none'; }
+            }
+          }
+        }
+        function renderDelivery(){
+          var pickBox = document.getElementById('delPickList');
+          if(!pickBox) return;
+          var noPins = document.getElementById('delNoPins');
+          var startBtn = document.getElementById('delStartBtn');
+          var addAllBtn = document.getElementById('delAddAllBtn');
+          var pruned = delStopIds.filter(function(id){ return !!pinById(id); });
+          if(pruned.length !== delStopIds.length){ delStopIds = pruned; saveDelStops(); }
+          if(delRun) pruneDelRun();
+          if(noPins) noPins.style.display = pinArr.length ? 'none' : '';
+          pickBox.innerHTML = '';
+          pinArr.forEach(function(p){
+            var chosen = delStopIds.indexOf(p.id) !== -1;
+            var row = document.createElement('div');
+            row.className = 'trip-item' + (chosen ? ' del-sel' : '');
+            var left = document.createElement('span');
+            var tt = document.createElement('span'); tt.className = 'tt'; tt.textContent = '📌 ' + p.name;
+            var ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = p.lat.toFixed(4) + ', ' + p.lng.toFixed(4);
+            left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
+            var btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'link-btn';
+            btn.textContent = chosen ? T('delAdded') : T('delAdd');
+            if(delRun) btn.disabled = true;
+            btn.addEventListener('click', function(){
+              var ix = delStopIds.indexOf(p.id);
+              if(ix === -1) delStopIds.push(p.id); else delStopIds.splice(ix, 1);
+              saveDelStops(); renderDelivery();
+            });
+            row.appendChild(left); row.appendChild(btn);
+            pickBox.appendChild(row);
+          });
+          if(startBtn) startBtn.style.display = delRun ? 'none' : '';
+          if(addAllBtn) addAllBtn.style.display = delRun ? 'none' : '';
+          renderDelPlan();
+          refreshPinMarkerVisibility();
+          hkSyncFleetState();
+        }
+        function nnOrder(start, stops){
+          var remaining = stops.slice();
+          var legs = [], order = [], totalD = 0, totalT = 0, cur = start;
+          while(remaining.length){
+            var bi = 0, bd = Infinity;
+            remaining.forEach(function(p, i){ var d = navDistM(cur, p); if(d < bd){ bd = d; bi = i; } });
+            var nxt = remaining.splice(bi, 1)[0];
+            var dur = bd / 8.33; /* straight-line estimate at ~30 km/h */
+            legs.push({ distance: bd, duration: dur });
+            totalD += bd; totalT += dur;
+            order.push(nxt); cur = nxt;
+          }
+          return { order: order, legs: legs, totalDistance: totalD, totalDuration: totalT };
+        }
+        function applyDelPlan(start, plan){
+          delRun = {
+            orderIds: plan.order.map(function(p){ return p.id; }),
+            legs: plan.legs,
+            totalDistance: plan.totalDistance,
+            totalDuration: plan.totalDuration,
+            totalStops: plan.order.length,
+            doneCount: 0,
+            idx: 0,
+            fallback: !!plan.fallback,
+            startPos: start,
+            geometry: plan.geometry || null,
+            legStartTs: null,
+            legStartIdx: -1,
+            legFromName: 'Start',
+            prevName: '',
+            recordedForId: null,
+            /* v4.8 live re-planning: where the current order/line was
+               computed from, and when the last re-plan ran. */
+            planAnchor: { lat: start.lat, lng: start.lng },
+            lastReplanTs: Date.now(),
+            autoNote: ''
+          };
+          delNearId = null; delNearCount = 0;
+          setDelMsg('');
+          if(typeof liveStartRunNodes === 'function') liveStartRunNodes(start);
+          drawDelRoute();
+          renderDelivery();
+          agentNote('agentPlanned', { n: delRun.totalStops, name: (pinById(delRun.orderIds[0]) || {}).name || '' });
+        }
+        /* v4.8: one planning engine for the first plan AND every live
+           re-plan — OSRM Trip from a given start over a given stop
+           set, nearest-neighbour on straight lines when the service
+           is unreachable (the caller labels that honestly, as before).
+           Resolves with { order, legs, totalDistance, totalDuration,
+           fallback, geometry }; never rejects. */
+        function osrmTripPlan(start, stops){
+          return new Promise(function(resolve){
+            if(typeof fetch !== 'function'){
+              var nn0 = nnOrder(start, stops);
+              resolve({ order: nn0.order, legs: nn0.legs, totalDistance: nn0.totalDistance, totalDuration: nn0.totalDuration, fallback: true, geometry: null });
+              return;
+            }
+            var coords = [start].concat(stops).map(function(p){ return p.lng + ',' + p.lat; }).join(';');
+            var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
+              '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=false';
+            fetch(url)
+              .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+              .then(function(j){
+                if(!j || j.code !== 'Ok' || !j.trips || !j.trips.length || !j.waypoints) throw new Error('no trip');
+                var trip = j.trips[0];
+                var order = stops.map(function(p, k){
+                  var wp = j.waypoints[k + 1] || {};
+                  return { pin: p, pos: (typeof wp.waypoint_index === 'number') ? wp.waypoint_index : k + 1 };
+                }).sort(function(a, b){ return a.pos - b.pos; }).map(function(o){ return o.pin; });
+                var legs = (trip.legs || []).map(function(l){ return { distance: l.distance || 0, duration: l.duration || 0 }; });
+                while(legs.length < order.length) legs.push({ distance: 0, duration: 0 });
+                var geom = ((trip.geometry && trip.geometry.coordinates) || []).map(function(c){ return { lat: c[1], lng: c[0] }; });
+                resolve({ order: order, legs: legs, totalDistance: trip.distance || 0, totalDuration: trip.duration || 0, fallback: false, geometry: geom });
+              })
+              .catch(function(){
+                var nn = nnOrder(start, stops);
+                resolve({ order: nn.order, legs: nn.legs, totalDistance: nn.totalDistance, totalDuration: nn.totalDuration, fallback: true, geometry: null });
+              });
+          });
+        }
+        function planDeliveryRoute(start, stops){
+          osrmTripPlan(start, stops).then(function(plan){ applyDelPlan(start, plan); });
+        }
+        /* ----- v4.8: live re-planning + auto-arrival -----
+           The plan is no longer made once and left behind. While a
+           run is active, every GPS fix flows through delOnFix (fed
+           from liveFeedFix, the one funnel every watcher uses):
+           - MOVEMENT: more than 300 m from the position the current
+             order/line was computed from (and at most once per 45 s)
+             re-plans the REMAINING stops by road from where he IS —
+             the nearest / easiest stop becomes next, the purple line
+             is redrawn from his current position, and the native
+             live targets are re-synced so customer pages follow the
+             new order. Live navigation (▶ Start) suppresses the
+             movement trigger: it recalculates its own route already.
+           - ARRIVAL: two consecutive fixes within 75 m of the NEXT
+             stop complete it through the exact manual-✓ path. Only
+             the next stop can auto-complete — passing near a later
+             stop completes nothing. */
+        var delReplanSeq = 0, delReplanning = false, delReplanQueued = false;
+        var delNearId = null, delNearCount = 0, delFixTsSeen = 0;
+        function delCurrentPos(){
+          if(navLive && navLastFix) return { lat: navLastFix.lat, lng: navLastFix.lng };
+          if(liveLocPos) return { lat: liveLocPos.lat, lng: liveLocPos.lng };
+          if(liveLastFix) return { lat: liveLastFix.lat, lng: liveLastFix.lng };
+          if(delRun && delRun.startPos) return { lat: delRun.startPos.lat, lng: delRun.startPos.lng };
+          return null;
+        }
+        function delRemainingIds(){
+          if(!delRun || !delRun.orderIds) return [];
+          return delRun.orderIds.slice(delRun.idx);
+        }
+        function delReplan(pos){
+          if(!delRun || !pos) return;
+          var ids = delRemainingIds();
+          if(!ids.length) return;
+          var stops = ids.map(pinById).filter(Boolean);
+          if(!stops.length) return;
+          if(delReplanning){ delReplanQueued = true; return; }
+          delReplanning = true;
+          var seq = ++delReplanSeq;
+          var idsKey = ids.join(',');
+          var fromIdx = delRun.idx;
+          delRun.lastReplanTs = Date.now();
+          osrmTripPlan(pos, stops).then(function(plan){
+            delReplanning = false;
+            var fresh = (seq === delReplanSeq && delRun && delRun.idx === fromIdx &&
+              delRemainingIds().join(',') === idsKey);
+            if(!fresh){
+              /* The run moved on while this plan was being made —
+                 if a newer re-plan was requested in the meantime
+                 (e.g. a completion), honour it now from the
+                 freshest position instead of dropping it. */
+              if(delReplanQueued){
+                delReplanQueued = false;
+                var qp = delCurrentPos();
+                if(qp && delRun) delReplan(qp);
+              }
+              return;
+            }
+            var prefixIds = delRun.orderIds.slice(0, delRun.idx);
+            var prefixLegs = delRun.legs.slice(0, delRun.idx);
+            delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
+            delRun.legs = prefixLegs.concat(plan.legs);
+            delRun.totalDistance = delRun.legs.reduce(function(s, l){ return s + (l.distance || 0); }, 0);
+            delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
+            delRun.fallback = plan.fallback;
+            delRun.startPos = { lat: pos.lat, lng: pos.lng };
+            delRun.geometry = plan.geometry;
+            delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
+            delRun.lastReplanTs = Date.now();
+            drawDelRoute(true);
+            renderDelivery();
+            agentNote('agentReplanned', { name: (pinById(delRun.orderIds[delRun.idx]) || {}).name || '' });
+            if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+            if(delReplanQueued){
+              delReplanQueued = false;
+              var qp = delCurrentPos();
+              if(qp && delRun) delReplan(qp);
+            }
+          });
+        }
+        function delOnFix(pos){
+          if(!pos || !pos.coords) return;
+          /* The same GPS sample can arrive through two watchers at
+             once (map watch + live watch both feed liveFeedFix) —
+             count each sample once. */
+          var ts = (typeof pos.timestamp === 'number') ? pos.timestamp : 0;
+          if(ts){ if(ts === delFixTsSeen) return; delFixTsSeen = ts; }
+          if(!delRun) return;
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var cur = pinById(delRun.orderIds[delRun.idx]);
+          if(cur){
+            if(navDistM(me, cur) <= 75){
+              if(delNearId === cur.id) delNearCount++;
+              else { delNearId = cur.id; delNearCount = 1; }
+              if(delNearCount >= 2){
+                delNearId = null; delNearCount = 0;
+                delDoneCurrent(true);
+                return; /* the completion path re-plans itself */
+              }
+            } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
+          }
+          if(!navLive && delRun.planAnchor){
+            if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
+              delReplan(me);
+            }
+          }
+        }
+        function startDelivery(){
+          var stops = delStopIds.map(pinById).filter(Boolean);
+          if(!stops.length){ setDelMsg(T('delNeedStops')); return; }
+          if(!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function'){ setDelMsg(T('navGeoError')); return; }
+          closeRoute();
+          setDelMsg(T('delPlanning'));
+          navigator.geolocation.getCurrentPosition(function(pos){
+            planDeliveryRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, stops);
+          }, function(){ setDelMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
+        }
+        function navigateAndStart(dest){
+          navigateTo(dest);
+          var tries = 0;
+          var iv = setInterval(function(){
+            tries++;
+            if(!navDest || Math.abs(navDest.lat - dest.lat) > 1e-7 || Math.abs(navDest.lng - dest.lng) > 1e-7){ clearInterval(iv); return; }
+            if(navSteps.length && !navLive){ startLiveNav(); clearInterval(iv); return; }
+            if(tries > 25) clearInterval(iv);
+          }, 400);
+        }
+        function delNavigateCurrent(){
+          if(!delRun) return;
+          var p = pinById(delRun.orderIds[delRun.idx]);
+          if(!p) return;
+          delRun.legStartTs = Date.now();
+          delRun.legStartIdx = delRun.idx;
+          delRun.legFromName = delRun.prevName || 'Start';
+          navigateAndStart({ lat: p.lat, lng: p.lng });
+          var nc = document.getElementById('navCard');
+          if(nc){ try{ nc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }catch(e){} }
+        }
+        function delDoneCurrent(autoArg){
+          if(!delRun) return;
+          /* The ✓ button passes its click event here — only the
+             literal true from the auto-arrival watcher counts. */
+          var isAuto = (autoArg === true);
+          var curId = delRun.orderIds[delRun.idx];
+          var donePinRef = pinById(curId);
+          recordDeliveryLeg(donePinRef);
+          hkMarkDelivered();
+          if(typeof liveCompleteStop === 'function') liveCompleteStop(curId);
+          if(navLive || navDest){ closeRoute(); }
+          delStopIds = delStopIds.filter(function(id){ return id !== curId; });
+          saveDelStops();
+          delRun.doneCount = (delRun.doneCount || 0) + 1;
+          delRun.orderIds.splice(delRun.idx, 1);
+          delRun.legs.splice(delRun.idx, 1);
+          delRun.autoNote = isAuto ? (donePinRef ? donePinRef.name : '') : '';
+          if(isAuto) agentNote('agentArrived', { name: donePinRef ? donePinRef.name : '' });
+          delNearId = null; delNearCount = 0;
+          deletePin(curId); /* auto-delete: pin, its marker and its saved-list row all go */
+          if(!delRun) return;
+          if(!delRun.orderIds.length){
+            clearDelRoute();
+            delRun = null;
+            if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
+            if(isAuto && donePinRef){
+              var arrTxt = fmt(T('delArrivedAt'), { name: donePinRef.name });
+              setDelMsg(arrTxt + ' · ' + T('delAllDone'));
+              speakOutText(arrTxt);
+            } else {
+              setDelMsg(T('delAllDone'));
+              speakOutText(T('delAllDone'));
+            }
+            renderDelivery();
+            return;
+          }
+          if(delRun.idx >= delRun.orderIds.length) delRun.idx = delRun.orderIds.length - 1;
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: the personal link's next/remaining move on with the run */
+          delRun.prevName = donePinRef ? donePinRef.name : (delRun.prevName || '');
+          delRun.legStartTs = Date.now();
+          delRun.legStartIdx = delRun.idx;
+          delRun.legFromName = delRun.prevName || 'Start';
+          /* v4.8: a completion re-plans what is left from where he
+             IS — until the fresh plan lands, the line is redrawn
+             straight from his current position, not the old start. */
+          var cpos = delCurrentPos();
+          if(cpos){ delRun.geometry = null; delRun.startPos = { lat: cpos.lat, lng: cpos.lng }; }
+          drawDelRoute();
+          renderDelivery();
+          if(cpos) delReplan(cpos);
+          if(isAuto){
+            speakOutText(fmt(T('delArrivedAt'), { name: donePinRef ? donePinRef.name : '' }));
+          } else {
+            var nxt = pinById(delRun.orderIds[delRun.idx]);
+            if(nxt) speakOutText(fmt(T('delNextIs'), { name: nxt.name }));
+          }
+        }
+        /* Automatic delivery trip records: when a delivery leg ends
+           (the done button, or live navigation auto-arriving at the
+           current stop during a run), the leg is saved into the SAME
+           hk_legs_v1 store the Trip Log / Jam Records use — no prompt,
+           no manual step. The leg clock starts when navigation to the
+           stop starts, or when the previous stop was completed. If the
+           leg time is unknown (no start time, or under a minute), NO
+           record is written — minutes are never invented. */
+        function recordDeliveryLeg(pin){
+          if(!delRun || !pin) return;
+          if(delRun.recordedForId === pin.id) return;
+          if(delRun.legStartTs == null || delRun.legStartIdx !== delRun.idx) return;
+          var mins = Math.round((Date.now() - delRun.legStartTs) / 60000);
+          if(!mins || mins < 1) return;
+          var fromName = delRun.legFromName || 'Start';
+          var roadName = ((pin.road || '') + '').trim();
+          var fl = fromName.toLowerCase(), tl = (pin.name || '').toLowerCase();
+          var dir = 'DS';
+          if(fl.indexOf('sharjah') >= 0) dir = 'SD';
+          else if(fl.indexOf('dubai') >= 0) dir = 'DS';
+          else if(tl.indexOf('sharjah') >= 0) dir = 'DS';
+          else if(tl.indexOf('dubai') >= 0) dir = 'SD';
+          legArr.push({
+            road: roadName || pin.name, from: fromName, to: pin.name,
+            when: new Date().toISOString(), day: hkTodayStr(),
+            time: ('0' + new Date().getHours()).slice(-2) + ':' + ('0' + new Date().getMinutes()).slice(-2),
+            mins: mins, source: 'auto'
+          });
+          delRun.recordedForId = pin.id;
+          saveLegs();
+        }
+        function onDelNavArrival(){
+          if(!delRun || !navDest) return;
+          var cur = pinById(delRun.orderIds[delRun.idx]);
+          if(!cur) return;
+          if(Math.abs(navDest.lat - cur.lat) > 1e-7 || Math.abs(navDest.lng - cur.lng) > 1e-7) return;
+          recordDeliveryLeg(cur);
+          if(typeof liveCompleteStop === 'function') liveCompleteStop(cur.id);
+        }
+        function delStopRun(){
+          if(navLive || navDest){ closeRoute(); }
+          delRun = null;
+          delNearId = null; delNearCount = 0;
+          if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
+          clearDelRoute();
+          setDelMsg('');
+          renderDelivery();
+        }
+        (function(){
+          var sb = document.getElementById('delStartBtn');
+          if(sb) sb.addEventListener('click', startDelivery);
+          var ab = document.getElementById('delAddAllBtn');
+          if(ab) ab.addEventListener('click', function(){
+            delStopIds = pinArr.map(function(p){ return p.id; });
+            saveDelStops(); renderDelivery();
+          });
+          var nb = document.getElementById('delNavBtn');
+          if(nb) nb.addEventListener('click', delNavigateCurrent);
+          var db = document.getElementById('delDoneBtn');
+          if(db) db.addEventListener('click', delDoneCurrent);
+          var xb = document.getElementById('delStopBtn');
+          if(xb) xb.addEventListener('click', delStopRun);
+        })();
+        renderDelivery();
+        var FB_BASE = HK_FIREBASE_BASE;
+        var VIEWER_BASE = 'https://the customer viewer/?id=';
+        var liveMeOn = false;
+        var liveMeToken = null;
+        try{ liveMeToken = localStorage.getItem('hk_live_id') || null; }catch(e){ liveMeToken = null; }
+        var liveWatchId = null;
+        var liveLastFix = null;   /* {lat,lng,t} — last fix seen */
+        var liveLastWrite = null; /* {lat,lng,t} — last fix published */
+        var liveMeFail = false;
+        var liveDelFailShown = false;
+        var delLiveTokens = {};   /* pinId -> viewer token, active run only */
+        try{
+          var _dlt = JSON.parse(localStorage.getItem('hk_live_run_v1') || '{}');
+          if(_dlt && typeof _dlt === 'object' && !Array.isArray(_dlt)) delLiveTokens = _dlt;
+        }catch(e){ delLiveTokens = {}; }
+        function saveDelLiveTokens(){ try{ localStorage.setItem('hk_live_run_v1', JSON.stringify(delLiveTokens)); }catch(e){} }
+        function liveHasRunTokens(){
+          for(var k in delLiveTokens){ if(Object.prototype.hasOwnProperty.call(delLiveTokens, k)) return true; }
+          return false;
+        }
+        function liveNewToken(){
+          var chars = 'abcdefghijklmnopqrstuvwxyz0123456789', out = '', rnd = [], i;
+          if(window.crypto && typeof window.crypto.getRandomValues === 'function'){
+            var b = new Uint8Array(24); window.crypto.getRandomValues(b);
+            for(i = 0; i < 24; i++) rnd.push(b[i]);
+          } else { for(i = 0; i < 24; i++) rnd.push(Math.floor(Math.random() * 256)); }
+          for(i = 0; i < 24; i++) out += chars[rnd[i] % 36];
+          return out;
+        }
+        function fbPut(token, payload){
+          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+          return fetch(FB_BASE + '/live/' + token + '.json', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+          }).then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
+        }
+        function fbDelete(token){
+          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+          return fetch(FB_BASE + '/live/' + token + '.json', { method: 'DELETE' })
+            .then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
+        }
+        /* ----- v4.6: native live targets -----
+           The page hands the native foreground service the TARGET
+           LIST on every lifecycle change (personal live on/off, run
+           start, stop completed, run end, language change); the
+           service's own GPS then writes the nodes (see LiveShare.kt).
+           "ahead" counts only stops that still have a live token, in
+           run order — so right after a completion, before the run
+           array itself is spliced, the remaining stops already get
+           their shifted-up counts. liveNativeActive flips true only
+           after a successful hand-over; while it is true, liveFeedFix
+           below does NOT publish (the service does). On an old APK
+           the bridge methods are absent, liveNativeActive stays
+           false, and the v4.1 page-side writes run unchanged. */
+        var liveNativeActive = false;
+        function liveNativeAvailable(){
+          return !!(window.HKNative && typeof HKNative.setLiveTargets === 'function' &&
+            typeof HKNative.clearLiveTarget === 'function');
+        }
+        /* v4.7: the delivery picture for the PERSONAL target — while
+           a run is active, the "me" target also carries where he is
+           headed (the next stop), how much of the run is left
+           ("remaining" counts the stops still in the run FROM the
+           next one on — the next one included) and the planner's
+           leg ETA for that next stop, so his personal link shows
+           the same delivery details as a customer link. No run (or
+           the next stop's pin is gone) → null, and the target keeps
+           exactly the v4.6 shape. */
+        function liveMeRunFields(){
+          if(!delRun || !delRun.orderIds || !delRun.orderIds.length) return null;
+          var idx = (typeof delRun.idx === 'number' && delRun.idx >= 0 && delRun.idx < delRun.orderIds.length) ? delRun.idx : 0;
+          var p = pinById(delRun.orderIds[idx]); if(!p) return null;
+          var leg = (delRun.legs && delRun.legs[idx]) || {};
+          return {
+            nextName: p.name, nextLat: p.lat, nextLng: p.lng,
+            remaining: delRun.orderIds.length - idx,
+            etaMin: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null
+          };
+        }
+        function liveBuildTargets(){
+          var list = [];
+          if(liveMeOn && liveMeToken){
+            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), lang: curLang };
+            var rf = liveMeRunFields();
+            if(rf){
+              meT.nextName = rf.nextName; meT.nextLat = rf.nextLat; meT.nextLng = rf.nextLng;
+              meT.remaining = rf.remaining; meT.etaMin = rf.etaMin;
+            }
+            list.push(meT);
+          }
+          if(delRun){
+            var aheadCount = 0;
+            delRun.orderIds.forEach(function(id, i){
+              var tok = delLiveTokens[id]; if(!tok) return;
+              var p = pinById(id); if(!p) return;
+              var leg = delRun.legs[i] || {};
+              list.push({
+                id: tok, kind: 'stop', name: p.name, stopLat: p.lat, stopLng: p.lng,
+                ahead: aheadCount++,
+                etaMin: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+                lang: curLang
+              });
+            });
+          }
+          return list;
+        }
+        function liveSyncNativeTargets(){
+          if(!liveNativeAvailable()){ liveNativeActive = false; return false; }
+          try{
+            HKNative.setLiveTargets(JSON.stringify(liveBuildTargets()));
+            liveNativeActive = true;
+            return true;
+          }catch(e){ liveNativeActive = false; return false; }
+        }
+        function liveClearNativeTarget(token){
+          if(!liveNativeAvailable() || !token) return;
+          try{ HKNative.clearLiveTarget(token); }catch(e){}
+        }
+        function liveSpeedKmh(pos){
+          if(pos && pos.coords && typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed))
+            return Math.max(0, Math.round(pos.coords.speed * 3.6));
+          if(liveLastFix){
+            var dt = (Date.now() - liveLastFix.t) / 1000;
+            if(dt > 0.5){
+              var d = navDistM({ lat: pos.coords.latitude, lng: pos.coords.longitude }, liveLastFix);
+              return d < 2 ? 0 : Math.round((d / dt) * 3.6);
+            }
+          }
+          return null;
+        }
+        function liveFeedFix(pos){
+          if(!pos || !pos.coords) return;
+          /* v4.8: every GPS fix in the app flows through here exactly
+             once per watcher — the delivery run's live re-planning
+             and auto-arrival watcher rides on the same funnel. */
+          if(typeof delOnFix === 'function') delOnFix(pos);
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var kmh = liveSpeedKmh(pos);
+          liveLastFix = { lat: me.lat, lng: me.lng, t: Date.now() };
+          if(!liveMeOn && !liveHasRunTokens()) return;
+          if(liveNativeActive) return; /* v4.6: the native service publishes from its own GPS now */
+          var now = Date.now();
+          if(liveLastWrite && (now - liveLastWrite.t) < 5000 && navDistM(me, liveLastWrite) <= 25) return;
+          liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
+          livePublish(me, kmh);
+        }
+        function livePublish(me, kmh){
+          var ts = Date.now();
+          if(liveMeOn && liveMeToken){
+            fbPut(liveMeToken, { kind: 'me', name: hkMyName(), lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts })
+              .then(function(){ liveMeFail = false; })
+              .catch(function(){ liveMeFail = true; });
+          }
+          if(delRun && liveHasRunTokens()){
+            delRun.orderIds.forEach(function(id, i){
+              var tok = delLiveTokens[id]; if(!tok) return;
+              var p = pinById(id); if(!p) return;
+              var leg = delRun.legs[i] || {};
+              fbPut(tok, {
+                kind: 'delivery', driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts,
+                stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
+                etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+                lang: curLang, done: false
+              }).catch(function(){});
+            });
+          }
+        }
+        function ensureLiveWatch(){
+          if(liveWatchId != null) return;
+          if(!liveMeOn && !liveHasRunTokens()) return;
+          if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function') return;
+          try{ liveWatchId = navigator.geolocation.watchPosition(liveFeedFix, function(){}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); }
+          catch(e){ liveWatchId = null; }
+        }
+        function maybeStopLiveWatch(){
+          if(liveMeOn || liveHasRunTokens()) return;
+          if(liveWatchId != null && navigator.geolocation){ try{ navigator.geolocation.clearWatch(liveWatchId); }catch(e){} }
+          liveWatchId = null;
+        }
+
+        /* ----- feature 2: per-customer delivery tracking ----- */
+        function liveDelNote(show){
+          var m = document.getElementById('liveDelMsg'); if(!m) return;
+          if(show){ m.textContent = T('liveNoServer'); m.style.display = 'block'; }
+          else { m.textContent = ''; m.style.display = 'none'; }
+        }
+        function liveStartRunNodes(startPos){
+          delLiveTokens = {}; saveDelLiveTokens();
+          liveDelFailShown = false; liveDelNote(false);
+          if(!delRun || !delRun.orderIds.length) return;
+          var anyFail = false, jobs = [];
+          delRun.orderIds.forEach(function(id, i){
+            var p = pinById(id); if(!p) return;
+            var tok = liveNewToken();
+            delLiveTokens[id] = tok;
+            var leg = delRun.legs[i] || {};
+            jobs.push(fbPut(tok, {
+              kind: 'delivery', driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: Date.now(),
+              stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
+              etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+              lang: curLang, done: false
+            }).then(function(){}, function(){ anyFail = true; }));
+          });
+          saveDelLiveTokens();
+          ensureLiveWatch();
+          if(jobs.length){
+            Promise.all(jobs).then(function(){
+              if(anyFail && !liveDelFailShown){ liveDelFailShown = true; liveDelNote(true); }
+            });
+          }
+          /* v4.6: initial nodes are created (above); position updates
+             from here are the native service's job. */
+          liveSyncNativeTargets();
+          renderDelivery(); /* plan rows gain their customer-link buttons */
+          agentNote('agentLinksReady');
+        }
+        function liveCompleteStop(pinId){
+          var tok = delLiveTokens[pinId]; if(!tok) return;
+          delete delLiveTokens[pinId]; saveDelLiveTokens();
+          var p = pinById(pinId);
+          /* The terminal "done" payload is still written by the page
+             itself — the driver position is gone from it, so this
+             customer can no longer see him. */
+          fbPut(tok, { kind: 'delivery', done: true, stopName: p ? p.name : '', ts: Date.now() }).catch(function(){});
+          /* v4.6: then clear the target natively (no service fix may
+             overwrite the done node) and re-sync the rest, so the
+             remaining stops' ahead counts shift up. */
+          liveClearNativeTarget(tok);
+          liveSyncNativeTargets();
+          maybeStopLiveWatch();
+        }
+        function liveEndRunNodes(){
+          var toks = delLiveTokens;
+          delLiveTokens = {}; saveDelLiveTokens();
+          for(var id in toks){
+            if(Object.prototype.hasOwnProperty.call(toks, id)) fbDelete(toks[id]).catch(function(){});
+          }
+          /* v4.6: the service keeps only what is still live (the
+             personal target, if on) — usually nothing at all. */
+          liveSyncNativeTargets();
+          maybeStopLiveWatch();
+        }
+        function livePruneTokens(){
+          if(!delRun){ liveEndRunNodes(); return; }
+          var changed = false;
+          for(var id in delLiveTokens){
+            if(Object.prototype.hasOwnProperty.call(delLiveTokens, id) && delRun.orderIds.indexOf(Number(id)) === -1){
+              fbDelete(delLiveTokens[id]).catch(function(){});
+              delete delLiveTokens[id]; changed = true;
+            }
+          }
+          if(changed){ saveDelLiveTokens(); liveSyncNativeTargets(); }
+          maybeStopLiveWatch();
+        }
+      var mapInited = false;
+      function initMap(){
+        if(mapInited) return;
+        mapInited = true;
+        try{
+          if(!window.L){ showMapFallback(); return; }
+          var map = L.map('osmMap', { scrollWheelZoom: true });
+          var tileErrors = 0, tilesLoaded = 0;
+          var tiles = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+          });
+          tiles.on('tileload', function(){ tilesLoaded++; });
+          tiles.on('tileerror', function(){
+            tileErrors++;
+            if(tilesLoaded === 0 && tileErrors >= 6){ showMapFallback(); }
+          });
+          tiles.addTo(map);
+          leafletMap = map;
+          drawSavedPinMarkers();
+          map.on('click', function(e){ openPinDraft(e.latlng); });
+          map.on('popupopen', function(){ wirePinPopup(); });
+          map.setView([25.27, 55.35], 10);
+          setTimeout(function(){ map.invalidateSize(); }, 60);
+        }catch(err){ showMapFallback(); }
+      }
+
+      function gotoPage(name){
+        pages.forEach(function(p){ p.classList.toggle('active', p.id === 'page-' + name); });
+        navBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-goto') === name); });
+        if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); }, 30); }
+        else { stopLiveLoc(); }
+        if(name === 'more'){ renderToday(); renderProfile(); }
+        window.scrollTo(0, 0);
+      }
+      document.querySelectorAll('[data-goto]').forEach(function(el){
+        el.addEventListener('click', function(){ gotoPage(el.getAttribute('data-goto')); });
+      });
+
+      /* ---------- PIN login + first-time setup ----------
+         First open on this phone: name + phone + role + a chosen PIN
+         (4-6 digits, stored hashed on this phone only — an app lock,
+         not account security). That login IS the tracking switch: the
+         native side receives the identity and starts the always-on
+         fleet service. Later cold starts ask the PIN once per app
+         start; the fleet service itself keeps running regardless
+         (boot receiver + watchdog), like a GPS tracker. "Forgot PIN"
+         clears only the hash, so a new PIN can be set — the identity
+         (and tracking) stay. */
+      function pinHash(pin){
+        var h = 0;
+        for(var i = 0; i < pin.length; i++){ h = ((h << 5) - h + pin.charCodeAt(i)) | 0; }
+        return 'h' + h;
+      }
+      function loginMode(){
+        if(!hkIdentity) return 'setup';
+        if(!hkIdentity.pinHash) return 'pinset';
+        return 'login';
+      }
+      function showPinMsg(key, ok){
+        var el = document.getElementById('pinError');
+        if(!el) return;
+        el.textContent = T(key);
+        el.style.color = ok ? 'var(--teal)' : '#b03a2e';
+        el.style.display = 'block';
+      }
+      function hidePinMsg(){
+        var el = document.getElementById('pinError');
+        if(el) el.style.display = 'none';
+      }
+      function renderLoginMode(){
+        var mode = loginMode();
+        var sf = document.getElementById('setupFields');
+        if(sf) sf.style.display = (mode === 'setup') ? '' : 'none';
+        var note = document.getElementById('loginModeNote');
+        if(note) note.textContent = (mode === 'login') ? T('loginPinNote') : T('loginSetupNote');
+        var rl = document.getElementById('pinResetLink');
+        if(rl) rl.style.display = (mode === 'login') ? '' : 'none';
+        if(mode !== 'setup' && hkIdentity){
+          var nm = document.getElementById('loginName');
+          if(nm && !nm.value) nm.value = hkIdentity.name || '';
+        }
+      }
+      function enterApp(){
+        hidePinMsg();
+        if(hkIdentity && hkIdentity.name) currentName = hkIdentity.name;
+        renderGreeting();
+        loginView.style.display = 'none';
+        appView.style.display = 'block';
+        document.body.classList.add('in-app');
+        inApp = true;
+        hkNativeSetIdentity();
+        hkNativeStartTracking();
+        hkSyncFleetState();
+        renderProfile();
+        renderToday();
+        gotoPage('map');
+        if(hkPendingShared){
+          var p = hkPendingShared;
+          hkPendingShared = null;
+          processSharedLocation(p);
+        }
+      }
+      document.getElementById('loginForm').addEventListener('submit', function(e){
+        e.preventDefault();
+        var pin = document.getElementById('loginPin').value.trim();
+        var mode = loginMode();
+        if(mode === 'setup'){
+          var name = document.getElementById('loginName').value.trim();
+          var phone = document.getElementById('loginPhone').value.trim();
+          var role = document.getElementById('loginRole').value;
+          if(!name){ showPinMsg('nameRequired', false); return; }
+          if(!phone){ showPinMsg('phoneRequired', false); return; }
+          if(!/^\d{4,6}$/.test(pin)){ showPinMsg('pinShort', false); return; }
+          hkIdentity = { name: name, phone: phone, role: role, pinHash: pinHash(pin), personId: 'hk-' + liveNewToken().slice(0, 12) };
+          saveIdentity();
+        } else if(mode === 'pinset'){
+          if(!/^\d{4,6}$/.test(pin)){ showPinMsg('pinShort', false); return; }
+          hkIdentity.pinHash = pinHash(pin);
+          saveIdentity();
+        } else {
+          if(!/^\d{4,6}$/.test(pin)){ showPinMsg('pinShort', false); return; }
+          if(pinHash(pin) !== hkIdentity.pinHash){
+            document.getElementById('loginPin').value = '';
+            showPinMsg('pinWrong', false);
+            return;
+          }
+        }
+        enterApp();
+      });
+      document.getElementById('pinResetLink').addEventListener('click', function(){
+        if(!hkIdentity) return;
+        if(!window.confirm(T('pinResetConfirm'))) return;
+        hkIdentity.pinHash = null;
+        saveIdentity();
+        document.getElementById('loginPin').value = '';
+        renderLoginMode();
+        showPinMsg('pinResetDone', true);
+      });
+
+        var speakRestoreTimer = null;
+        function showSpeakFail(){
+          try{
+            var b = document.getElementById('speakBtn');
+            if(!b) return;
+            b.textContent = T('speakFail');
+            if(speakRestoreTimer) clearTimeout(speakRestoreTimer);
+            speakRestoreTimer = setTimeout(function(){
+              try{ b.textContent = T('speakBtn'); }catch(e){}
+            }, 2600);
+          }catch(e){}
+        }
+        function refreshVoices(){
+          try{
+            if('speechSynthesis' in window && window.speechSynthesis){
+              var v = window.speechSynthesis.getVoices();
+              return v || [];
+            }
+          }catch(e){}
+          return [];
+        }
+        function pickVoice(lang, allowAny){
+          var voices = refreshVoices();
+          if(!voices.length) return null;
+          var want = (lang || '').toLowerCase();
+          var i, v;
+          for(i = 0; i < voices.length; i++){           /* exact language match */
+            v = voices[i];
+            if(v && v.lang && v.lang.toLowerCase() === want) return v;
+          }
+          var fam = want.split('-')[0];
+          if(fam){
+            for(i = 0; i < voices.length; i++){         /* same language family */
+              v = voices[i];
+              if(v && v.lang && v.lang.toLowerCase().split('-')[0] === fam) return v;
+            }
+          }
+          for(i = 0; i < voices.length; i++){           /* the engine's default voice */
+            if(voices[i] && voices[i].default) return voices[i];
+          }
+          /* First attempt: any installed voice beats silence. On the retry,
+             do NOT force a voice from another language family — leave the
+             voice unset so the engine uses its own default for the
+             fallback language instead of repeating the failed voice. */
+          return allowAny ? (voices[0] || null) : null;
+        }
+        if('speechSynthesis' in window){
+          try{
+            refreshVoices();
+            window.speechSynthesis.onvoiceschanged = function(){ refreshVoices(); };
+          }catch(e){}
+        }
+        /* Speak any text through the same robust path as speakOutText
+           (native bridge first, then guarded web speech). Used by the
+           navigation card to read the route summary + first steps. */
+        function speakOutText(text){
+          if(!text) return;
+          var lang = 'en-US';
+          try{ lang = T('speech') || 'en-US'; }catch(e){}
+
+          /* 1) Native bridge FIRST — the Android wrapper's own TextToSpeech
+                engine speaks even where the WebView has no web voices. */
+          try{
+            if(window.HKNative && typeof window.HKNative.speak === 'function'){
+              window.HKNative.speak(text, lang);
+              return;
+            }
+          }catch(e){ /* native call failed — fall through to web speech */ }
+
+          /* 2) Web speech, guarded end to end. */
+          try{
+            if(!('speechSynthesis' in window) || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined'){
+              showSpeakFail();
+              return;
+            }
+            var synth = window.speechSynthesis;
+            try{ synth.cancel(); }catch(e){}
+            try{ if(synth.paused) synth.resume(); }catch(e){}
+
+            var speakNow = function(isRetry){
+              var u = null;
+              try{ u = new SpeechSynthesisUtterance(text); }catch(e){ showSpeakFail(); return; }
+              var voice = null;
+              try{ voice = pickVoice(isRetry ? 'en-US' : lang, !isRetry); }catch(e){ voice = null; }
+              if(voice){
+                try{ u.voice = voice; }catch(e){}
+                u.lang = (voice && voice.lang) ? voice.lang : (isRetry ? 'en-US' : lang);
+              } else {
+                /* No voice list at all (common in WebViews): still speak with
+                   the language tag — the engine may resolve one itself. */
+                u.lang = isRetry ? 'en-US' : lang;
+              }
+              u.rate = 0.95;
+              u.onerror = function(ev){
+                try{
+                  var err = (ev && ev.error) ? String(ev.error) : '';
+                  if(err === 'canceled' || err === 'interrupted') return;
+                  if(!isRetry){ speakNow(true); }
+                  else { showSpeakFail(); }
+                }catch(e){}
+              };
+              try{ synth.speak(u); }catch(e){
+                if(!isRetry){ speakNow(true); } else { showSpeakFail(); }
+                return;
+              }
+              /* WebView quirk: the queue can sit paused right after cancel(). */
+              try{
+                setTimeout(function(){ try{ if(synth.paused) synth.resume(); }catch(e){} }, 60);
+              }catch(e){}
+            };
+
+            var voices = refreshVoices();
+            if(voices.length){
+              speakNow(false);
+            } else {
+              /* Voices often load asynchronously; wait a moment for them,
+                 then speak regardless so the tap is never lost. */
+              var went = false;
+              var go = function(){
+                if(went) return;
+                went = true;
+                try{ synth.onvoiceschanged = function(){ refreshVoices(); }; }catch(e){}
+                speakNow(false);
+              };
+              try{ synth.onvoiceschanged = function(){ refreshVoices(); go(); }; }catch(e){}
+              setTimeout(go, 350);
+            }
+          }catch(e){ showSpeakFail(); }
+        }
+      /* ---------- initial render ---------- */
+      var hkSavedLang = 'en';
+      try{ hkSavedLang = localStorage.getItem('hk_lang_v1') || 'en'; }catch(e){}
+      setLang(hkSavedLang);
+      renderLoginMode();
+      checkSharedLocationOnLoad();
+    })();
+
+    </script>
+  </body>
+</html>
