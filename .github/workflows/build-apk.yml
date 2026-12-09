@@ -1,0 +1,41 @@
+name: Build HK Cosmetics APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android/**'
+      - 'shared/**'
+      - '.github/workflows/build-apk.yml'
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      # The ONE page source lives in shared/; the Android app bundles
+      # a copy in its assets (kept in sync in the repo — see
+      # tools/sync_page.sh). Re-copy here so a shared/ edit can never
+      # ship a stale page.
+      - name: Sync shared page into Android assets
+        run: cp shared/index.html android/app/src/main/assets/index.html
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --stacktrace
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/hk_cosmetics_v1.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: HK_Cosmetics_v1_APK
+          path: dist/*.apk
