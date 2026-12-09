@@ -884,7 +884,8 @@
          setup and kept in localStorage hk_identity_v1; the PIN hash
          lives inside it. Delivery legs go to hk_legs_v1 (the leg
          store the delivery engine writes), the delivered-today
-         counter to hk_delivered_v1. The fleet node itself is written
+         counter to hk_delivered_v1 and the pins-today counter to
+         hk_pinned_v1. The fleet node itself is written
          by the NATIVE service (it must keep moving with the page
          dead); the page only hands over identity + delivery state
          through the HKNative bridge. */
@@ -906,6 +907,21 @@
         hkDelivered.count = (hkDelivered.count || 0) + 1;
         try{ localStorage.setItem('hk_delivered_v1', JSON.stringify(hkDelivered)); }catch(e){}
         renderToday();
+        hkSyncFleetState();
+      }
+      /* Pins-today counter (hk_pinned_v1): how many NEW pins joined
+         the delivery list today — manual tap pins, search pins and
+         the agent's auto-pins all count at creation; a re-shared
+         place the agent dedupes (<=25 m) never reaches creation, so
+         it never double-counts. Same day-key rule as delivered. */
+      var hkPinned = { date: '', count: 0 };
+      try{ var _hp = JSON.parse(localStorage.getItem('hk_pinned_v1') || 'null'); if(_hp && typeof _hp === 'object') hkPinned = _hp; }catch(e){}
+      function hkPinnedToday(){ return (hkPinned.date === hkTodayStr()) ? (hkPinned.count || 0) : 0; }
+      function hkMarkPinned(){
+        var t = hkTodayStr();
+        if(hkPinned.date !== t) hkPinned = { date: t, count: 0 };
+        hkPinned.count = (hkPinned.count || 0) + 1;
+        try{ localStorage.setItem('hk_pinned_v1', JSON.stringify(hkPinned)); }catch(e){}
         hkSyncFleetState();
       }
       function renderToday(){
@@ -954,11 +970,11 @@
       }
       /* The delivery picture the native fleet writer merges into
          every fleet node: whether a run is active, the next stop,
-         how many remain, and today's delivered count. Called from
-         renderDelivery (so every run change re-syncs) and from the
-         delivered counter. */
+         how many remain, today's delivered count and today's pin
+         count. Called from renderDelivery (so every run change
+         re-syncs) and from both counters. */
       function hkSyncFleetState(){
-        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday() };
+        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday() };
         if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && delRun.orderIds.length){
           var idx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
           var p = (typeof pinById === 'function') ? pinById(delRun.orderIds[idx]) : null;
@@ -1125,6 +1141,7 @@
                         lng: Math.round(draftLatLng.lng * 1e6) / 1e6 };
               pinArr.push(p);
               savePins();
+              hkMarkPinned();
               addSavedPinMarker(p);
               closePinDraft();
               if(leafletMap) leafletMap.closePopup();
@@ -1579,6 +1596,7 @@
                     lng: Math.round(p.lng * 1e6) / 1e6 };
         pinArr.push(pin);
         savePins();
+        hkMarkPinned();
         addSavedPinMarker(pin);
         renderSavedPinsList();
         if(delStopIds.indexOf(pin.id) === -1){ delStopIds.push(pin.id); saveDelStops(); }
