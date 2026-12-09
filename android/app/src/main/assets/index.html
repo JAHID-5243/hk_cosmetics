@@ -306,6 +306,22 @@
       .live-on-btn{background:#c62828 !important;color:#fff !important;}
       .cust-link-btn{display:inline-block;margin-top:6px;font-weight:700;text-decoration:none;}
       #liveDelMsg{color:#b03a2e;font-weight:600;}
+      /* ---------- CUSTOMER CHAT (v1.2) ---------- */
+      .chat-thread{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;}
+      .chat-thread:first-child{border-top:none;padding-top:0;margin-top:2px;}
+      .chat-head{font-weight:700;margin-bottom:6px;}
+      .chat-msgs{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;padding:2px;}
+      .chat-msg{max-width:82%;padding:8px 11px;border-radius:14px;font-size:.97rem;line-height:1.4;overflow-wrap:anywhere;}
+      .chat-msg .cm-who{display:block;font-size:.76rem;font-weight:700;opacity:.75;margin-bottom:2px;}
+      .chat-msg .cm-time{display:block;font-size:.72rem;opacity:.6;margin-top:3px;}
+      .cm-cust{align-self:flex-start;background:var(--surface2);border:1px solid var(--line);border-start-start-radius:4px;}
+      .cm-gm{align-self:flex-start;background:#e8f3e2;border:1px solid #b7d9a8;border-start-start-radius:4px;}
+      @media (prefers-color-scheme: dark){.cm-gm{background:#274a1e;border-color:#3f612f;}}
+      .cm-drv{align-self:flex-end;background:var(--teal);color:#fff;border-end-end-radius:4px;}
+      .chat-empty{color:var(--ink-soft);font-size:.93rem;padding:4px 2px;}
+      .chat-sendrow{display:flex;gap:8px;margin-top:8px;}
+      .chat-input{flex:1;box-sizing:border-box;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:1rem;font-family:inherit;background:transparent;color:var(--ink);}
+      .chat-sendbtn{padding:11px 18px;border:none;border-radius:10px;font-weight:700;font-family:inherit;font-size:1rem;cursor:pointer;background:#0b5fa5;color:#fff;}
       .pin--on{background:var(--teal);transform:scale(1.15);}
       .osm-note{background:var(--amber-soft);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px;line-height:1.55;}
       .osm-note strong{color:var(--ink);}
@@ -503,6 +519,11 @@
               <button type="button" class="link-btn" id="delStopBtn" data-i18n="delStopRun" style="margin-top:6px;">✖ Stop delivery</button>
             </div>
           </div>
+
+          <div class="card" id="chatCard" style="display:none;">
+            <h4 data-i18n="chatTitle">💬 Customer messages</h4>
+            <div id="chatThreads"></div>
+          </div>
         </section>
 
         <!-- ===== MORE ===== -->
@@ -661,6 +682,14 @@
         delCustLink: "🔗 Send customer link",
         delCustText: "Your delivery is coming — see live where the driver is: {link}",
         liveNoServer: "⚠️ The customer links could not be created on the server — that needs internet. The delivery itself runs fine; only the live links will not go.",
+        chatTitle: "💬 Customer messages",
+        chatMeLink: "My live link",
+        chatPh: "Reply to the customer…",
+        chatSend: "Send",
+        chatCustomer: "Customer",
+        chatYou: "You",
+        chatOffice: "Office",
+        chatEmpty: "No messages yet.",
         phoneLabel: 'Phone number',
         roleLabel: 'Your job',
         roleDriver: 'Driver',
@@ -795,6 +824,14 @@
         delCustLink: "🔗 إرسال رابط العميل",
         delCustText: "طلبك في الطريق — شاهد مباشرة أين السائق: {link}",
         liveNoServer: "⚠️ تعذّر إنشاء روابط العملاء على الخادم — يحتاج ذلك إلى إنترنت. التسليم نفسه يعمل بشكل طبيعي؛ فقط الروابط المباشرة لن تصل.",
+        chatTitle: "💬 رسائل العملاء",
+        chatMeLink: "رابطي المباشر",
+        chatPh: "ردّ على العميل…",
+        chatSend: "إرسال",
+        chatCustomer: "العميل",
+        chatYou: "أنت",
+        chatOffice: "المكتب",
+        chatEmpty: "لا رسائل بعد.",
         phoneLabel: 'رقم الهاتف',
         roleLabel: 'وظيفتك',
         roleDriver: 'سائق',
@@ -894,6 +931,7 @@
       try{ hkIdentity = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null'); if(!hkIdentity || typeof hkIdentity !== 'object') hkIdentity = null; }catch(e){ hkIdentity = null; }
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
+      function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
       var legArr = [];
       try{ legArr = JSON.parse(localStorage.getItem('hk_legs_v1') || '[]'); if(!Array.isArray(legArr)) legArr = []; }catch(e){ legArr = []; }
       function saveLegs(){ try{ localStorage.setItem('hk_legs_v1', JSON.stringify(legArr)); }catch(e){} }
@@ -968,13 +1006,35 @@
           if(window.HKNative && typeof window.HKNative.startTracking === 'function') window.HKNative.startTracking();
         }catch(e){}
       }
+      /* v1.2: the person's currently ACTIVE customer live links,
+         for the fleet node — [{token, kind:'me'|'stop', label}] —
+         so the GM panel can find each link's chat thread. Mirrors
+         liveBuildTargets (the personal link first, then the run's
+         stops in order); typeof-guarded because this runs before
+         the live section's vars are assigned on first paint. */
+      function hkLiveLinks(){
+        var out = [];
+        if(typeof liveMeOn !== 'undefined' && liveMeOn && typeof liveMeToken !== 'undefined' && liveMeToken){
+          out.push({ token: liveMeToken, kind: 'me', label: hkMyName() });
+        }
+        if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && typeof delLiveTokens !== 'undefined' && delLiveTokens){
+          delRun.orderIds.forEach(function(id){
+            var tok = delLiveTokens[id]; if(!tok) return;
+            var p = (typeof pinById === 'function') ? pinById(id) : null;
+            out.push({ token: tok, kind: 'stop', label: p ? p.name : '' });
+          });
+        }
+        return out;
+      }
       /* The delivery picture the native fleet writer merges into
          every fleet node: whether a run is active, the next stop,
-         how many remain, today's delivered count and today's pin
-         count. Called from renderDelivery (so every run change
-         re-syncs) and from both counters. */
+         how many remain, today's delivered count, today's pin
+         count and (v1.2) the active live links. Called from
+         renderDelivery (so every run change re-syncs), from both
+         counters, and from liveSyncNativeTargets (every target
+         change re-syncs). */
       function hkSyncFleetState(){
-        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday() };
+        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday(), liveLinks: hkLiveLinks() };
         if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && delRun.orderIds.length){
           var idx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
           var p = (typeof pinById === 'function') ? pinById(delRun.orderIds[idx]) : null;
@@ -2007,6 +2067,7 @@
           renderDelPlan();
           refreshPinMarkerVisibility();
           hkSyncFleetState();
+          if(typeof renderChatCard === 'function') renderChatCard();
         }
         function nnOrder(start, stops){
           var remaining = stops.slice();
@@ -2384,6 +2445,32 @@
             method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
           }).then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
         }
+        /* v1.2: PATCH-merge — the position writes use this so the
+           node's unmanaged "chat" child survives every GPS fix.
+           Every managed key is always present in the payload; a key
+           whose value is null is DELETED by the server, so the node
+           keeps exactly the managed shape. */
+        function fbPatch(token, payload){
+          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+          return fetch(FB_BASE + '/live/' + token + '.json', {
+            method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+          }).then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
+        }
+        /* v1.2: the per-link chat thread lives at live/<token>/chat
+           as push-keyed messages {from:'customer'|'driver'|'gm',
+           text, ts}. The published rules already allow read/write
+           under live/<token>, chat included. */
+        function fbGetChat(token){
+          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+          return fetch(FB_BASE + '/live/' + token + '/chat.json')
+            .then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r.json(); });
+        }
+        function fbPostChat(token, msg){
+          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
+          return fetch(FB_BASE + '/live/' + token + '/chat.json', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg)
+          }).then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
+        }
         function fbDelete(token){
           if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
           return fetch(FB_BASE + '/live/' + token + '.json', { method: 'DELETE' })
@@ -2430,7 +2517,7 @@
         function liveBuildTargets(){
           var list = [];
           if(liveMeOn && liveMeToken){
-            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), lang: curLang };
+            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), lang: curLang };
             var rf = liveMeRunFields();
             if(rf){
               meT.nextName = rf.nextName; meT.nextLat = rf.nextLat; meT.nextLng = rf.nextLng;
@@ -2445,7 +2532,8 @@
               var p = pinById(id); if(!p) return;
               var leg = delRun.legs[i] || {};
               list.push({
-                id: tok, kind: 'stop', name: p.name, stopLat: p.lat, stopLng: p.lng,
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
                 etaMin: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
                 lang: curLang
@@ -2455,6 +2543,10 @@
           return list;
         }
         function liveSyncNativeTargets(){
+          /* v1.2: the fleet node's liveLinks mirror this same target
+             set — re-sync the fleet state on every target change. */
+          hkSyncFleetState();
+          if(typeof renderChatCard === 'function') renderChatCard();
           if(!liveNativeAvailable()){ liveNativeActive = false; return false; }
           try{
             HKNative.setLiveTargets(JSON.stringify(liveBuildTargets()));
@@ -2497,7 +2589,20 @@
         function livePublish(me, kmh){
           var ts = Date.now();
           if(liveMeOn && liveMeToken){
-            fbPut(liveMeToken, { kind: 'me', name: hkMyName(), lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts })
+            /* v1.2: PATCH with the FULL managed key set — the run
+               fields go as null when no run is active (the server
+               deletes them), and the node's chat child survives. */
+            var mePayload = {
+              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
+              lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts,
+              nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
+            };
+            var rf = liveMeRunFields();
+            if(rf){
+              mePayload.nextName = rf.nextName; mePayload.nextLat = rf.nextLat; mePayload.nextLng = rf.nextLng;
+              mePayload.remaining = rf.remaining; mePayload.etaMin = rf.etaMin;
+            }
+            fbPatch(liveMeToken, mePayload)
               .then(function(){ liveMeFail = false; })
               .catch(function(){ liveMeFail = true; });
           }
@@ -2506,8 +2611,9 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               var leg = delRun.legs[i] || {};
-              fbPut(tok, {
-                kind: 'delivery', driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts,
+              fbPatch(tok, {
+                kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+                driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
                 etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
                 lang: curLang, done: false
@@ -2545,7 +2651,8 @@
             delLiveTokens[id] = tok;
             var leg = delRun.legs[i] || {};
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: Date.now(),
+              kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+              driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: Date.now(),
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
               etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
               lang: curLang, done: false
@@ -2602,6 +2709,136 @@
           if(changed){ saveDelLiveTokens(); liveSyncNativeTargets(); }
           maybeStopLiveWatch();
         }
+
+        /* ----- v1.2: customer <-> driver chat -----
+           One thread per ACTIVE live token: the personal link
+           (when on) and each per-stop customer link of the current
+           run. Messages live at live/<token>/chat as {from, text,
+           ts} with from in customer|driver|gm (the office writes
+           from the GM panel). Position writes are PATCH-merges, so
+           a thread survives every GPS fix; it ends when the
+           delivery's terminal PUT replaces the node. The card polls
+           while threads exist. All message text renders through
+           textContent — never innerHTML. */
+        var chatThreadSig = '';
+        var chatMsgSigs = {};
+        var chatTimer = null;
+        function chatActiveThreads(){
+          var out = [];
+          if(liveMeOn && liveMeToken) out.push({ token: liveMeToken, label: T('chatMeLink') });
+          if(delRun){
+            delRun.orderIds.forEach(function(id){
+              var tok = delLiveTokens[id]; if(!tok) return;
+              var p = pinById(id);
+              out.push({ token: tok, label: p ? p.name : '' });
+            });
+          }
+          return out;
+        }
+        function chatSortedMsgs(chatObj){
+          if(!chatObj || typeof chatObj !== 'object') return [];
+          return Object.keys(chatObj).sort().map(function(k){ return chatObj[k]; })
+            .filter(function(m){ return m && typeof m === 'object' && typeof m.text === 'string'; })
+            .sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); });
+        }
+        function chatRenderMsgs(token, chatObj){
+          var box = document.querySelector('#chatThreads [data-chat-msgs="' + token + '"]');
+          if(!box) return;
+          var msgs = chatSortedMsgs(chatObj);
+          var sig = msgs.map(function(m){ return m.from + ':' + m.ts + ':' + m.text; }).join('|');
+          if(chatMsgSigs[token] === sig) return;
+          chatMsgSigs[token] = sig;
+          box.innerHTML = '';
+          if(!msgs.length){
+            var em = document.createElement('div');
+            em.className = 'chat-empty'; em.textContent = T('chatEmpty');
+            box.appendChild(em);
+            return;
+          }
+          msgs.forEach(function(m){
+            var b = document.createElement('div');
+            b.className = 'chat-msg ' + (m.from === 'driver' ? 'cm-drv' : (m.from === 'gm' ? 'cm-gm' : 'cm-cust'));
+            var who = document.createElement('span');
+            who.className = 'cm-who';
+            who.textContent = m.from === 'driver' ? T('chatYou') : (m.from === 'gm' ? T('chatOffice') : T('chatCustomer'));
+            var tx = document.createElement('span');
+            tx.textContent = m.text;
+            b.appendChild(who); b.appendChild(tx);
+            if(typeof m.ts === 'number' && m.ts > 0){
+              var tm = document.createElement('span');
+              tm.className = 'cm-time';
+              try{ tm.textContent = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }catch(e){ tm.textContent = ''; }
+              b.appendChild(tm);
+            }
+            box.appendChild(b);
+          });
+          box.scrollTop = box.scrollHeight;
+        }
+        function chatFetchThread(token){
+          return fbGetChat(token).then(function(c){ chatRenderMsgs(token, c); }).catch(function(){});
+        }
+        function chatPollAll(){
+          return Promise.all(chatActiveThreads().map(function(th){ return chatFetchThread(th.token); }));
+        }
+        function chatSend(token, input){
+          var text = (input.value || '').slice(0, 500).trim();
+          if(!text) return;
+          input.value = '';
+          fbPostChat(token, { from: 'driver', text: text, ts: Date.now() })
+            .then(function(){ chatFetchThread(token); })
+            .catch(function(){});
+        }
+        function renderChatCard(){
+          var card = document.getElementById('chatCard'); if(!card) return;
+          var wrap = document.getElementById('chatThreads'); if(!wrap) return;
+          var threads = chatActiveThreads();
+          card.style.display = threads.length ? '' : 'none';
+          if(!threads.length){
+            chatThreadSig = ''; chatMsgSigs = {};
+            if(chatTimer){ clearInterval(chatTimer); chatTimer = null; }
+            return;
+          }
+          var sig = threads.map(function(th){ return th.token + ':' + th.label; }).join('|');
+          if(sig !== chatThreadSig){
+            chatThreadSig = sig;
+            wrap.innerHTML = '';
+            threads.forEach(function(th){
+              var blk = document.createElement('div');
+              blk.className = 'chat-thread';
+              var head = document.createElement('div');
+              head.className = 'chat-head';
+              head.textContent = '📍 ' + th.label;
+              var msgs = document.createElement('div');
+              msgs.className = 'chat-msgs';
+              msgs.setAttribute('data-chat-msgs', th.token);
+              var row = document.createElement('div');
+              row.className = 'chat-sendrow';
+              var inp = document.createElement('input');
+              inp.type = 'text'; inp.className = 'chat-input';
+              inp.maxLength = 500;
+              inp.placeholder = T('chatPh');
+              inp.setAttribute('data-chat-input', th.token);
+              var btn = document.createElement('button');
+              btn.type = 'button'; btn.className = 'chat-sendbtn';
+              btn.textContent = T('chatSend');
+              btn.setAttribute('data-chat-send', th.token);
+              (function(token, input){
+                btn.addEventListener('click', function(){ chatSend(token, input); });
+                input.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); chatSend(token, input); } });
+              })(th.token, inp);
+              row.appendChild(inp); row.appendChild(btn);
+              blk.appendChild(head); blk.appendChild(msgs); blk.appendChild(row);
+              wrap.appendChild(blk);
+            });
+            chatMsgSigs = {};
+          }
+          chatPollAll();
+          if(!chatTimer) chatTimer = setInterval(chatPollAll, 7000);
+        }
+        /* Test hook (same pattern as the panel's HKFleet and the
+           viewer's HKViewer): lets the offline harness drive the
+           chat without waiting for the 7 s poll. */
+        window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard };
       var mapInited = false;
       function initMap(){
         if(mapInited) return;
