@@ -55,7 +55,10 @@ GM panel (fleet/)         customer viewer (live/<own token> only)
 - **Fleet node** (written natively every ~12 s or 25 m, plus a 60 s
   heartbeat): `{id, name, phone, role, lat, lng, speedKmh, moving,
   battery, ts, online, delivering, nextName, remaining,
-  deliveredToday, day}`.
+  deliveredToday, pinnedToday, day}`. `pinnedToday` counts the new
+  pins a phone added that day (manual, search, or the agent's
+  auto-pins; a place re-shared within 25 m is deduped and never
+  double-counts).
 - **Languages:** English + Arabic (RTL) in the app; the customer
   viewer follows the driver's app language (en/ar + bn/hi/ml
   string sets carried over).
@@ -79,27 +82,56 @@ and set its URL in exactly these places:
    (the public URL where `viewer/` is hosted, ending in `?id=`)
 2. `android/.../HKConfig.kt` — `FB_BASE`
 3. `ios/HKCosmetics/HKConfig.swift` — `fbBase`
-4. `panel/index.html` — `HK_FIREBASE_BASE`
+4. `panel/index.html` — `HK_FIREBASE_BASE`, plus the web-app
+   `apiKey` inside `HK_FIREBASE_WEB_CONFIG` (see the password-lock
+   go-live steps below)
 5. `viewer/index.html` — `FB_BASE`
 
 Then re-run `tools/sync_page.sh`, host `panel/` and `viewer/` (any
 static host, e.g. GitHub Pages), and rebuild.
 
-Suggested Realtime Database rules (fleet readable by the panel,
-writable per node; live links readable by whoever holds the token):
+## Go-live: the GM password lock (v1.1)
+
+Since v1.1 the GM panel is **locked**: it shows only a sign-in card
+until the GM logs in, and the fleet can only be read with the GM's
+own Firebase Auth token. The customer viewer links stay public
+(they are unguessable tokens, as before). Do these steps **in this
+order** — the new panel must be live BEFORE the hardened rules,
+because the old panel fetched the fleet without a token and would
+go dark the moment the rules land:
+
+1. **Fill in the panel's web config.** Firebase console → project
+   settings → "Your apps" → add/open the **Web app** → copy its
+   `apiKey` into `panel/index.html`, `HK_FIREBASE_WEB_CONFIG.apiKey`
+   (it is the only blank in that object; the apiKey is an project
+   identifier, not a secret). Re-host `panel/`.
+2. **Enable Email/Password sign-in.** Firebase console →
+   Authentication → Sign-in method → enable **Email/Password**.
+3. **Create the GM's admin account.** Authentication → Users →
+   Add user, with the GM's own email + a password he chooses.
+   Copy the account's **UID**.
+4. **Verify** the hosted panel: sign in with the GM account and
+   confirm the fleet loads.
+5. **LAST — publish the hardened rules.** Take
+   `security/rules-v1.1.json`, replace `GM_UID_PLACEHOLDER` with
+   the UID from step 3, and publish it as the Realtime Database
+   rules. From that moment the fleet is readable only by the GM's
+   signed-in panel (the phones keep writing as before, and the
+   panel's per-row **Remove** button — how the GM clears test or
+   uninstalled phones' last-seen records — works only while he is
+   signed in).
+
+The rules in `security/rules-v1.1.json`:
 
 ```json
 {
   "rules": {
-    "fleet": { ".read": true, "$id": { ".write": true } },
-    "live":  { "$id": { ".read": true, ".write": true } }
+    "fleet": { ".read": "auth != null && auth.uid == 'GM_UID_PLACEHOLDER'", ".write": true },
+    "live": { "$id": { ".read": true, ".write": true } },
+    ".read": false, ".write": false
   }
 }
 ```
-
-(Tighten with Firebase Auth later if the company wants per-person
-write protection; the token-based live links are unguessable by
-design.)
 
 ## Building
 
