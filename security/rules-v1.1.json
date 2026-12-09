@@ -1,0 +1,7 @@
+{
+  "rules": {
+    "fleet": { ".read": "auth != null && auth.uid == 'GM_UID_PLACEHOLDER'", ".write": true },
+    "live": { "$id": { ".read": true, ".write": true } },
+    ".read": false, ".write": false
+  }
+}
