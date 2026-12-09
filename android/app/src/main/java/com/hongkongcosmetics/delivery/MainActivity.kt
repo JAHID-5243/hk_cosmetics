@@ -41,7 +41,7 @@ import org.json.JSONObject
  *        ({name, phone, role, personId}); stored natively so the
  *        tracking service knows whose fleet node to write
  *      setFleetState(json) -> the page's delivery picture
- *        ({delivering, nextName, remaining, deliveredToday}), merged
+ *        ({delivering, nextName, remaining, deliveredToday, pinnedToday}), merged
  *        into every fleet node
  *      startTracking()     -> ask the location/notification/battery
  *        permissions (once, at setup) and start [TrackingService];

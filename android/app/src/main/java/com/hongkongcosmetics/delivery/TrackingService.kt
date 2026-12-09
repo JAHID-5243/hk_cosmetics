@@ -40,7 +40,7 @@ import java.util.Locale
  * closed or destroyed) it writes:
  *  - fleet/<personId>: {id, name, phone, role, lat, lng, speedKmh,
  *    moving, battery, ts, online:true, delivering, nextName,
- *    remaining, deliveredToday, day} — about every 12 s or 25 m,
+ *    remaining, deliveredToday, pinnedToday, day} — about every 12 s or 25 m,
  *    plus a 60 s heartbeat re-write of the last fix so the GM panel's
  *    "connected" state stays truthful while the person stands still.
  *  - live/<token> customer nodes via [LiveShare] while a delivery
@@ -250,6 +250,7 @@ class TrackingService : Service(), LocationListener {
         node.put("nextName", state.optString("nextName", ""))
         node.put("remaining", state.optInt("remaining", 0))
         node.put("deliveredToday", state.optInt("deliveredToday", 0))
+        node.put("pinnedToday", state.optInt("pinnedToday", 0))
         node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
         FbClient.put("fleet/" + identity.optString("personId"), node)
     }
