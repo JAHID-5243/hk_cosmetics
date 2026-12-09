@@ -7,12 +7,19 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 /**
- * Minimal Firebase Realtime Database writer (REST PUT), shared by the
- * fleet tracking writes and the customer live-link writes. All HTTP
- * runs on one background executor so nodes land in fix order and no
- * location or UI thread ever blocks on the network. A failed write is
- * silent by design: the next GPS fix retries, and readers simply keep
- * seeing the last known position meanwhile.
+ * Minimal Firebase Realtime Database writer (REST PUT + PATCH),
+ * shared by the fleet tracking writes and the customer live-link
+ * writes. All HTTP runs on one background executor so nodes land in
+ * fix order and no location or UI thread ever blocks on the network.
+ * A failed write is silent by design: the next GPS fix retries, and
+ * readers simply keep seeing the last known position meanwhile.
+ *
+ * PUT replaces a node outright (fleet nodes, the terminal delivery
+ * "done" write). PATCH merges one level: the keys in the body are
+ * set, keys whose value is JSON null are deleted, and every other
+ * child of the node is left alone — the customer live-link position
+ * writes use PATCH (v1.2) so a node's chat child survives every GPS
+ * fix while the position keys stay exactly the managed set.
  */
 object FbClient {
 
@@ -22,7 +29,18 @@ object FbClient {
     fun put(path: String, node: JSONObject) {
         writer.execute {
             try {
-                putNow(path, node)
+                writeNow("PUT", path, node)
+            } catch (e: Exception) {
+                // Offline / server hiccup: the next fix retries.
+            }
+        }
+    }
+
+    /** Queue a PATCH-merge of [node] into /<path>.json. */
+    fun patch(path: String, node: JSONObject) {
+        writer.execute {
+            try {
+                writeNow("PATCH", path, node)
             } catch (e: Exception) {
                 // Offline / server hiccup: the next fix retries.
             }
@@ -31,11 +49,16 @@ object FbClient {
 
     /** Synchronous PUT — call only from a background thread. */
     fun putNow(path: String, node: JSONObject) {
+        writeNow("PUT", path, node)
+    }
+
+    /** Synchronous write with an explicit REST method — background thread only. */
+    private fun writeNow(method: String, path: String, node: JSONObject) {
         val encoded = path.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8") }
         val url = URL(HKConfig.FB_BASE + "/" + encoded + ".json")
         val conn = url.openConnection() as HttpURLConnection
         try {
-            conn.requestMethod = "PUT"
+            conn.requestMethod = method
             conn.connectTimeout = 10000
             conn.readTimeout = 10000
             conn.doOutput = true

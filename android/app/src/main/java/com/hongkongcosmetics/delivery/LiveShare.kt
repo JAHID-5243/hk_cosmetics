@@ -8,26 +8,32 @@ import org.json.JSONObject
  * Customer live-tracking targets and their Firebase writes.
  *
  * The page hands over the active targets as a JSON array —
- * [{id, kind:"me"|"stop", name, stopLat, stopLng, ahead, etaMin,
- * lang}] — through HKNative.setLiveTargets, and removes a single one
- * through HKNative.clearLiveTarget (a finished delivery). The list is
- * persisted natively ([Identity.KEY_LIVE_TARGETS]) so [TrackingService]
- * can read it with the page gone, and the service calls [writeAll] on
- * its own GPS fixes — the writes never go through the WebView, so
- * customer tracking keeps moving with the app backgrounded and the
- * screen off (the lesson of the frozen-dot failure this design
- * replaces).
+ * [{id, kind:"me"|"stop", name, phone, driverName, stopLat, stopLng,
+ * ahead, etaMin, lang}] — through HKNative.setLiveTargets, and
+ * removes a single one through HKNative.clearLiveTarget (a finished
+ * delivery). The list is persisted natively ([Identity.KEY_LIVE_TARGETS])
+ * so [TrackingService] can read it with the page gone, and the
+ * service calls [writeAll] on its own GPS fixes — the writes never go
+ * through the WebView, so customer tracking keeps moving with the
+ * app backgrounded and the screen off (the lesson of the frozen-dot
+ * failure this design replaces).
  *
  * Node payloads are the same shapes the customer viewer page reads:
- *   "me"   -> {kind:"me", name, lat, lng, speedKmh, ts}
+ *   "me"   -> {kind:"me", name, phone, lat, lng, speedKmh, ts}
  *             plus, only while a delivery run is active, the
  *             target's optional delivery fields passed through
  *             untouched: nextName, nextLat, nextLng, remaining, etaMin
- *   "stop" -> {kind:"delivery", driverLat, driverLng, speedKmh, ts,
- *              stopName, stopLat, stopLng, ahead, etaMins, lang,
- *              done:false}
+ *   "stop" -> {kind:"delivery", driverName, phone, driverLat,
+ *              driverLng, speedKmh, ts, stopName, stopLat, stopLng,
+ *              ahead, etaMins, lang, done:false}
+ * The writes are PATCH-merges (v1.2): every managed key is always
+ * present in the body — an absent optional value goes as JSON null,
+ * which deletes the key — so the node keeps exactly this shape,
+ * while the unmanaged "chat" child the customer and driver write
+ * under the same node survives every fix.
  * The terminal "done" payload is NOT written from here — the page
- * still writes it itself on completion, then clears the target.
+ * still writes it itself (a full PUT) on completion, then clears
+ * the target; the chat ends with the delivery.
  */
 object LiveShare {
 
@@ -101,8 +107,15 @@ object LiveShare {
             val t = arr.optJSONObject(i) ?: continue
             val id = t.optString("id")
             if (id.isEmpty()) continue
-            FbClient.put("live/$id", buildNode(t, lat, lng, speedKmh, ts))
+            FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts))
         }
+    }
+
+    /** The target's phone as a node value: the string, or JSON null
+     *  (PATCH-deletes the key) when the target carries none. */
+    private fun phoneVal(t: JSONObject): Any {
+        val p = t.optString("phone")
+        return if (p.isNotEmpty()) p else JSONObject.NULL
     }
 
     /** The viewer-compatible node for one target + one fresh fix. */
@@ -117,17 +130,23 @@ object LiveShare {
         val speedVal: Any = speedKmh ?: JSONObject.NULL
         if (t.optString("kind") == "stop") {
             node.put("kind", "delivery")
+            node.put("driverName", t.optString("driverName"))
+            node.put("phone", phoneVal(t))
             node.put("driverLat", lat)
             node.put("driverLng", lng)
             node.put("speedKmh", speedVal)
             node.put("ts", ts)
             node.put("stopName", t.optString("name"))
-            if (t.has("stopLat") && !t.isNull("stopLat")) {
-                node.put("stopLat", t.optDouble("stopLat"))
-            }
-            if (t.has("stopLng") && !t.isNull("stopLng")) {
-                node.put("stopLng", t.optDouble("stopLng"))
-            }
+            // PATCH discipline: an absent managed key goes as JSON
+            // null so it is deleted from the node, never left stale.
+            node.put(
+                "stopLat",
+                if (t.has("stopLat") && !t.isNull("stopLat")) t.optDouble("stopLat") else JSONObject.NULL
+            )
+            node.put(
+                "stopLng",
+                if (t.has("stopLng") && !t.isNull("stopLng")) t.optDouble("stopLng") else JSONObject.NULL
+            )
             node.put(
                 "ahead",
                 if (t.has("ahead") && !t.isNull("ahead")) t.optInt("ahead") else JSONObject.NULL
@@ -141,29 +160,33 @@ object LiveShare {
         } else {
             node.put("kind", "me")
             node.put("name", t.optString("name", "Driver"))
+            node.put("phone", phoneVal(t))
             node.put("lat", lat)
             node.put("lng", lng)
             node.put("speedKmh", speedVal)
             node.put("ts", ts)
             // Optional delivery fields pass through (present only
-            // while a run is active); a field absent or null in the
-            // target stays absent in the node.
-            if (t.has("nextName") && !t.isNull("nextName")) {
-                val nn = t.optString("nextName")
-                if (nn.isNotEmpty()) node.put("nextName", nn)
-            }
-            if (t.has("nextLat") && !t.isNull("nextLat")) {
-                node.put("nextLat", t.optDouble("nextLat"))
-            }
-            if (t.has("nextLng") && !t.isNull("nextLng")) {
-                node.put("nextLng", t.optDouble("nextLng"))
-            }
-            if (t.has("remaining") && !t.isNull("remaining")) {
-                node.put("remaining", t.optInt("remaining"))
-            }
-            if (t.has("etaMin") && !t.isNull("etaMin")) {
-                node.put("etaMin", t.optInt("etaMin"))
-            }
+            // while a run is active); a field absent, null or empty
+            // in the target goes as JSON null, so a finished run's
+            // fields are deleted from the node, never left stale.
+            val nn = if (t.has("nextName") && !t.isNull("nextName")) t.optString("nextName") else ""
+            node.put("nextName", if (nn.isNotEmpty()) nn else JSONObject.NULL)
+            node.put(
+                "nextLat",
+                if (t.has("nextLat") && !t.isNull("nextLat")) t.optDouble("nextLat") else JSONObject.NULL
+            )
+            node.put(
+                "nextLng",
+                if (t.has("nextLng") && !t.isNull("nextLng")) t.optDouble("nextLng") else JSONObject.NULL
+            )
+            node.put(
+                "remaining",
+                if (t.has("remaining") && !t.isNull("remaining")) t.optInt("remaining") else JSONObject.NULL
+            )
+            node.put(
+                "etaMin",
+                if (t.has("etaMin") && !t.isNull("etaMin")) t.optInt("etaMin") else JSONObject.NULL
+            )
         }
         return node
     }

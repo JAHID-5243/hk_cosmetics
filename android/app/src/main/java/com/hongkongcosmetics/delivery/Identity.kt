@@ -19,8 +19,9 @@ import org.json.JSONObject
  * leaves the page; only its hash lives in the page's localStorage.
  *
  * The delivery state ({delivering, nextName, remaining,
- * deliveredToday, pinnedToday}) arrives through HKNative.setFleetState on every
- * change and is merged into every fleet node the service writes.
+ * deliveredToday, pinnedToday, liveLinks}) arrives through
+ * HKNative.setFleetState on every change and is merged into every
+ * fleet node the service writes.
  */
 object Identity {
 

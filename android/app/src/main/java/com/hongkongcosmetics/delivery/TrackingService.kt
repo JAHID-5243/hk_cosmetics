@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -40,9 +41,13 @@ import java.util.Locale
  * closed or destroyed) it writes:
  *  - fleet/<personId>: {id, name, phone, role, lat, lng, speedKmh,
  *    moving, battery, ts, online:true, delivering, nextName,
- *    remaining, deliveredToday, pinnedToday, day} — about every 12 s or 25 m,
- *    plus a 60 s heartbeat re-write of the last fix so the GM panel's
- *    "connected" state stays truthful while the person stands still.
+ *    remaining, deliveredToday, pinnedToday, liveLinks, day} — about
+ *    every 12 s or 25 m, plus a 60 s heartbeat re-write of the last
+ *    fix so the GM panel's "connected" state stays truthful while
+ *    the person stands still. liveLinks (v1.2) lists the person's
+ *    currently active customer live tokens ([{token, kind, label}]
+ *    from the page's fleet state) so the GM panel can find and show
+ *    each link's chat thread.
  *  - live/<token> customer nodes via [LiveShare] while a delivery
  *    run shares them (throttled to ≥8 s or ≥20 m).
  */
@@ -251,6 +256,7 @@ class TrackingService : Service(), LocationListener {
         node.put("remaining", state.optInt("remaining", 0))
         node.put("deliveredToday", state.optInt("deliveredToday", 0))
         node.put("pinnedToday", state.optInt("pinnedToday", 0))
+        node.put("liveLinks", state.optJSONArray("liveLinks") ?: JSONArray())
         node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
         FbClient.put("fleet/" + identity.optString("personId"), node)
     }
