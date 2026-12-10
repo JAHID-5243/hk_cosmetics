@@ -107,6 +107,15 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         heartbeat = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             guard let self = self, let fix = self.lastFix else { return }
             self.writeFleet(fix, force: true)
+            // v1.5: customer live nodes get the heartbeat too (mirrors
+            // Android) — fixTs keeps the viewer honest about age.
+            if LiveTargets.hasTargets() {
+                let age = Date().timeIntervalSince(fix.timestamp)
+                LiveTargets.writeAll(
+                    lat: fix.coordinate.latitude, lng: fix.coordinate.longitude,
+                    speedKmh: age > 60 ? 0 : self.speedKmh(of: fix),
+                    fixTs: Int(fix.timestamp.timeIntervalSince1970 * 1000))
+            }
         }
     }
 
@@ -195,6 +204,6 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         }
         lastLiveWrite = now
         lastLiveLoc = loc
-        LiveTargets.writeAll(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude, speedKmh: speedKmh(of: loc))
+        LiveTargets.writeAll(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude, speedKmh: speedKmh(of: loc), fixTs: Int(loc.timestamp.timeIntervalSince1970 * 1000))
     }
 }
