@@ -2616,8 +2616,15 @@
            link. Both carry done:true so no page keeps showing a
            live truck; ended:true picks the honest wording. */
         function terminalPayload(stopName, ended){
-          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: Date.now() };
-          if(ended) p.ended = true;
+          /* v1.7: delivered payloads carry deliveredAt (the moment
+             Done / auto-arrival / nav-arrival fired) so the customer
+             page can show WHEN they received it. Ended payloads get
+             no deliveredAt — they must never claim a delivery time.
+             ts stays for older viewers; queued payloads from before
+             v1.7 still flush unchanged (viewer falls back to ts). */
+          var now = Date.now();
+          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now };
+          if(ended) p.ended = true; else p.deliveredAt = now;
           return p;
         }
         /* ----- v4.6: native live targets -----
