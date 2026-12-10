@@ -1254,6 +1254,11 @@
           delete savedPinMarkers[numId];
           if(leafletMap) leafletMap.closePopup();
           renderSavedPinsList();
+          /* v1.6: a hand-deleted pin that still owns a customer
+             link ends that link honestly (no-op inside an active
+             run — the prune path handles it — and after a normal
+             completion, whose token is already gone). */
+          if(typeof liveTerminalForPin === 'function') liveTerminalForPin(numId);
           if(typeof renderDelivery === 'function') renderDelivery();
         }
         /* v4.8: marker clutter — while a delivery run is active, a
@@ -2545,10 +2550,75 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg)
           }).then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
         }
-        function fbDelete(token){
-          if(typeof fetch !== 'function') return Promise.reject(new Error('no fetch'));
-          return fetch(FB_BASE + '/live/' + token + '.json', { method: 'DELETE' })
-            .then(function(r){ if(!r || !r.ok) throw new Error('fb http ' + (r ? r.status : '?')); return r; });
+        /* ----- v1.6: terminal ("done" / "ended") writes are RELIABLE -----
+           Before, the terminal PUT was fire-and-forget: if it failed
+           (no signal in a basement car park, a hiccup) the token was
+           already forgotten locally and the customer page froze on
+           "on its way" forever. Worse, a native position PATCH that
+           was queued before the target was cleared could land AFTER
+           the done PUT and resurrect the node with done:false.
+           Now every terminal write goes through a persisted queue:
+           the native target is cleared FIRST (the native side also
+           tombstones queued writes for that token), then the PUT is
+           retried until it lands — across app restarts too. Tokens
+           are random and never reused, so a queued terminal write
+           can never hit a later run's link. */
+        var HK_TERMINAL_KEY = 'hk_live_terminal_v1';
+        var liveTerminalQueue = [];   /* [{token, payload}] */
+        try{
+          var _tq = JSON.parse(localStorage.getItem(HK_TERMINAL_KEY) || '[]');
+          if(Array.isArray(_tq)) liveTerminalQueue = _tq.filter(function(e){
+            return e && typeof e.token === 'string' && e.token && e.payload && typeof e.payload === 'object';
+          });
+        }catch(e){ liveTerminalQueue = []; }
+        var liveTerminalInFlight = {};
+        var liveTerminalTimer = null;
+        function saveTerminalQueue(){
+          try{
+            if(liveTerminalQueue.length) localStorage.setItem(HK_TERMINAL_KEY, JSON.stringify(liveTerminalQueue));
+            else localStorage.removeItem(HK_TERMINAL_KEY);
+          }catch(e){}
+        }
+        function liveTerminalQueued(token){
+          return liveTerminalQueue.some(function(e){ return e.token === token; });
+        }
+        function flushTerminalQueue(){
+          if(liveTerminalTimer){ clearTimeout(liveTerminalTimer); liveTerminalTimer = null; }
+          liveTerminalQueue.slice().forEach(function(entry){
+            if(liveTerminalInFlight[entry.token]) return;
+            liveTerminalInFlight[entry.token] = true;
+            fbPut(entry.token, entry.payload).then(function(){
+              delete liveTerminalInFlight[entry.token];
+              liveTerminalQueue = liveTerminalQueue.filter(function(e){ return e.token !== entry.token; });
+              saveTerminalQueue();
+            }).catch(function(){
+              delete liveTerminalInFlight[entry.token];
+              /* stays queued; the retry timer below tries again */
+              if(!liveTerminalTimer && liveTerminalQueue.length){
+                liveTerminalTimer = setTimeout(flushTerminalQueue, 30000);
+              }
+            });
+          });
+          if(liveTerminalQueue.length && !liveTerminalTimer){
+            liveTerminalTimer = setTimeout(flushTerminalQueue, 30000);
+          }
+        }
+        function enqueueTerminal(token, payload){
+          if(!token) return;
+          liveTerminalQueue = liveTerminalQueue.filter(function(e){ return e.token !== token; });
+          liveTerminalQueue.push({ token: token, payload: payload });
+          saveTerminalQueue();
+          flushTerminalQueue();
+        }
+        /* Terminal payloads: delivered vs ended-early are DIFFERENT
+           truths — the viewer must never claim "delivered" for a
+           run the driver ended, a removed stop, or an orphaned
+           link. Both carry done:true so no page keeps showing a
+           live truck; ended:true picks the honest wording. */
+        function terminalPayload(stopName, ended){
+          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: Date.now() };
+          if(ended) p.ended = true;
+          return p;
         }
         /* ----- v4.6: native live targets -----
            The page hands the native foreground service the TARGET
@@ -2611,6 +2681,7 @@
               var leg = delRun.legs[i] || {};
               if(i >= fromIdx && typeof leg.duration === 'number') cumDur += leg.duration;
               var tok = (typeof delLiveTokens !== 'undefined' && delLiveTokens) ? delLiveTokens[id] : null; if(!tok) return;
+              if(liveTerminalQueued(tok)) return; /* v1.6: terminal write pending — never publish over it */
               var p = pinById(id); if(!p) return;
               list.push({
                 id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
@@ -2632,6 +2703,7 @@
             var aheadR = 0;
             (typeof delStopIds !== 'undefined' && delStopIds ? delStopIds : []).forEach(function(id){
               var tok = delLiveTokens[id]; if(!tok) return;
+              if(liveTerminalQueued(tok)) return; /* v1.6: see above */
               var p = pinById(id); if(!p) return;
               list.push({
                 id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
@@ -2757,6 +2829,16 @@
           else { m.textContent = ''; m.style.display = 'none'; }
         }
         function liveStartRunNodes(startPos){
+          /* v1.6: starting a new run must not orphan the previous
+             run's links — any token still alive here (revived run
+             re-started by hand, leftovers) gets its honest ended
+             terminal instead of freezing on "on its way". */
+          for(var oldId in delLiveTokens){
+            if(!Object.prototype.hasOwnProperty.call(delLiveTokens, oldId)) continue;
+            var op = pinById(Number(oldId));
+            liveClearNativeTarget(delLiveTokens[oldId]);
+            enqueueTerminal(delLiveTokens[oldId], terminalPayload(op ? op.name : '', true));
+          }
           delLiveTokens = {}; saveDelLiveTokens();
           liveDelFailShown = false; liveDelNote(false);
           if(!delRun || !delRun.orderIds.length) return;
@@ -2793,25 +2875,42 @@
           var tok = delLiveTokens[pinId]; if(!tok) return;
           delete delLiveTokens[pinId]; saveDelLiveTokens();
           var p = pinById(pinId);
-          /* The terminal "done" payload is still written by the page
-             itself — the driver position is gone from it, so this
+          /* v1.6 ORDER MATTERS: clear the native target FIRST (the
+             native side tombstones any position PATCH still queued
+             for this token), THEN write the terminal "done" through
+             the persisted retry queue. Before, the PUT went first
+             and a queued native PATCH could land after it and
+             resurrect the node as done:false — the customer page
+             then showed "on its way" forever, frozen. The driver
+             position is gone from the terminal payload, so this
              customer can no longer see him. */
-          fbPut(tok, { kind: 'delivery', done: true, stopName: p ? p.name : '', ts: Date.now() }).catch(function(){});
-          /* v4.6: then clear the target natively (no service fix may
-             overwrite the done node) and re-sync the rest, so the
-             remaining stops' ahead counts shift up. */
           liveClearNativeTarget(tok);
+          enqueueTerminal(tok, terminalPayload(p ? p.name : '', false));
+          /* Re-sync the rest, so the remaining stops' ahead counts
+             shift up. */
           liveSyncNativeTargets();
           maybeStopLiveWatch();
         }
+        /* v1.6: ending a run (End delivery, run finished with
+           leftovers, pins pruned away) writes a terminal payload to
+           EVERY remaining customer token — never a silent DELETE.
+           Before, the nodes were deleted (viewer: "link closed")
+           and a failed delete left the page frozen on "on its
+           way". Remaining stops were NOT delivered, so they get
+           the honest ended payload, not "delivered". */
         function liveEndRunNodes(){
           var toks = delLiveTokens;
           delLiveTokens = {}; saveDelLiveTokens();
           for(var id in toks){
-            if(Object.prototype.hasOwnProperty.call(toks, id)) fbDelete(toks[id]).catch(function(){});
+            if(!Object.prototype.hasOwnProperty.call(toks, id)) continue;
+            var p = pinById(Number(id));
+            liveClearNativeTarget(toks[id]);
+            enqueueTerminal(toks[id], terminalPayload(p ? p.name : '', true));
           }
           /* v4.6: the service keeps only what is still live (the
-             personal target, if on) — usually nothing at all. */
+             personal target, if on) — usually nothing at all. The
+             tokens are already cleared above, so the resume guard
+             does not block this legitimate empty list. */
           liveSyncNativeTargets();
           maybeStopLiveWatch();
         }
@@ -2820,12 +2919,84 @@
           var changed = false;
           for(var id in delLiveTokens){
             if(Object.prototype.hasOwnProperty.call(delLiveTokens, id) && delRun.orderIds.indexOf(Number(id)) === -1){
-              fbDelete(delLiveTokens[id]).catch(function(){});
+              /* Stop removed from the run (pin deleted): its link
+                 ends honestly instead of freezing or vanishing. */
+              var p = pinById(Number(id));
+              liveClearNativeTarget(delLiveTokens[id]);
+              enqueueTerminal(delLiveTokens[id], terminalPayload(p ? p.name : '', true));
               delete delLiveTokens[id]; changed = true;
             }
           }
           if(changed){ saveDelLiveTokens(); liveSyncNativeTargets(); }
           maybeStopLiveWatch();
+        }
+        /* v1.6: a pin deleted by hand while it still owns a customer
+           token. Inside an active run the prune path above handles
+           it (renderDelivery -> pruneDelRun); outside a run (revived
+           links, stale token) end the link here so it can never
+           freeze. Completion already removed its token before
+           deletePin runs, so this never double-writes. */
+        function liveTerminalForPin(pinId){
+          var tok = delLiveTokens[pinId]; if(!tok) return;
+          if(delRun && delRun.orderIds && delRun.orderIds.indexOf(Number(pinId)) !== -1) return;
+          var p = pinById(Number(pinId));
+          delete delLiveTokens[pinId]; saveDelLiveTokens();
+          liveClearNativeTarget(tok);
+          enqueueTerminal(tok, terminalPayload(p ? p.name : '', true));
+          liveSyncNativeTargets();
+          maybeStopLiveWatch();
+        }
+        /* v1.6 REVIVED-RUN COMPLETION: v1.5 revived the customer
+           TARGETS of a pre-v1.5 run but not the run itself, so
+           there was no Done button, no auto-arrival and no End
+           delivery for those stops — the driver could finish the
+           deliveries and the customer pages never got their done
+           write. Now the run itself is materialised from the
+           persisted tokens + pins (delivery-list order, zero legs
+           until the next re-plan), persisted like any run, so
+           every completion path works exactly as in a fresh run.
+           Tokens whose pin is already gone are orphans: their
+           links get the honest ended terminal instead of freezing
+           (and hk_live_run_v1 is cleaned, so no later run can
+           resurrect them). Idempotent; runs once at load, before
+           the first target sync. */
+        var liveReviveDone = false;
+        function liveReviveRunIfNeeded(){
+          if(liveReviveDone) return;
+          liveReviveDone = true;
+          flushTerminalQueue(); /* retry terminal writes from a previous session */
+          if(delRun || !liveHasRunTokens()) return;
+          var ids = [], seen = {};
+          (typeof delStopIds !== 'undefined' && delStopIds ? delStopIds : []).forEach(function(id){
+            if(delLiveTokens[id] && pinById(id) && !seen[id]){ seen[id] = true; ids.push(id); }
+          });
+          Object.keys(delLiveTokens).forEach(function(k){
+            var id = Number(k);
+            if(seen[id]) return;
+            if(pinById(id)){ seen[id] = true; ids.push(id); }
+            else {
+              liveClearNativeTarget(delLiveTokens[k]);
+              enqueueTerminal(delLiveTokens[k], terminalPayload('', true));
+              delete delLiveTokens[k];
+            }
+          });
+          saveDelLiveTokens();
+          if(!ids.length) return;
+          ids.forEach(function(id){
+            if(delStopIds.indexOf(id) === -1) delStopIds.push(id);
+          });
+          saveDelStops();
+          delRun = {
+            orderIds: ids,
+            legs: ids.map(function(){ return { distance: 0, duration: 0 }; }),
+            totalDistance: 0, totalDuration: 0,
+            totalStops: ids.length, doneCount: 0, idx: 0, fallback: true,
+            startPos: null, geometry: null,
+            legStartTs: null, legStartIdx: -1, legFromName: 'Start',
+            prevName: '', recordedForId: null, planAnchor: null,
+            lastReplanTs: 0, autoNote: ''
+          };
+          saveDelRun();
         }
 
         /* ----- v1.2: customer <-> driver chat -----
@@ -3055,6 +3226,9 @@
         /* v1.5: a run restored after update/restart resumes
            customer publishing right here — no extra tap. */
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        /* v1.6: retry any terminal done/ended writes still queued
+           from a previous session (they also retry on a timer). */
+        if(typeof flushTerminalQueue === 'function') flushTerminalQueue();
         if(typeof ensureLiveWatch === 'function') ensureLiveWatch();
         renderProfile();
         renderToday();
@@ -3234,6 +3408,11 @@
       /* ---------- initial render ---------- */
       var hkSavedLang = 'en';
       try{ hkSavedLang = localStorage.getItem('hk_lang_v1') || 'en'; }catch(e){}
+      /* v1.6: materialise a revived run (and end orphan links,
+         retry queued terminal writes) BEFORE the first target
+         sync inside setLang, so completion paths exist from the
+         first moment and no dead target is handed over. */
+      if(typeof liveReviveRunIfNeeded === 'function') liveReviveRunIfNeeded();
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
