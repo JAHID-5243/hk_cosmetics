@@ -32,8 +32,10 @@ import org.json.JSONObject
  * while the unmanaged "chat" child the customer and driver write
  * under the same node survives every fix.
  * The terminal "done" payload is NOT written from here — the page
- * still writes it itself (a full PUT) on completion, then clears
- * the target; the chat ends with the delivery.
+ * writes it itself (a full PUT, retried until it lands) on
+ * completion, clearing the target FIRST so no queued position
+ * PATCH can resurrect the node afterwards (v1.6 tombstones);
+ * the chat ends with the delivery.
  */
 object LiveShare {
 
@@ -67,9 +69,24 @@ object LiveShare {
             JSONArray()
         }
         val clean = JSONArray()
+        val newIds = HashSet<String>()
         for (i in 0 until parsed.length()) {
             val o = parsed.optJSONObject(i) ?: continue
-            if (o.optString("id").isNotEmpty()) clean.put(o)
+            if (o.optString("id").isNotEmpty()) {
+                clean.put(o)
+                newIds.add(o.optString("id"))
+            }
+        }
+        // v1.6: a stop target that disappears from the list is
+        // finished/ended — tombstone its path so no queued position
+        // PATCH can land after the page's terminal write.
+        val previous = targets(context)
+        for (i in 0 until previous.length()) {
+            val o = previous.optJSONObject(i) ?: continue
+            val oldId = o.optString("id")
+            if (oldId.isNotEmpty() && o.optString("kind") == "stop" && !newIds.contains(oldId)) {
+                FbClient.tombstone("live/$oldId")
+            }
         }
         prefs(context).edit().putString(Identity.KEY_LIVE_TARGETS, clean.toString()).apply()
     }
@@ -77,6 +94,9 @@ object LiveShare {
     /** Remove ONE target (delivery done). */
     fun clearTarget(context: Context, id: String) {
         if (id.isEmpty()) return
+        // v1.6: tombstone FIRST — queued writes for this token are
+        // dropped, so the terminal "done" PUT is the last word.
+        FbClient.tombstone("live/$id")
         val current = targets(context)
         val out = JSONArray()
         var removed = false
