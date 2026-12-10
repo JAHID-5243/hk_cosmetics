@@ -16,6 +16,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.View
+import android.view.WindowManager
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -49,6 +50,11 @@ import org.json.JSONObject
  *      isTracking()        -> whether the service is running now
  *      setLiveTargets(json)/clearLiveTarget(id) -> the customer
  *        live-link targets the service writes natively (see LiveShare)
+ *      keepScreenOn(on)    -> FLAG_KEEP_SCREEN_ON while a delivery
+ *        run / navigation is active on the map page (v1.8 — the
+ *        screen used to auto-off every few seconds while driving);
+ *        the page releases it the moment the run ends or he leaves
+ *        the map page, so it never burns battery idle
  *      getSharedLocation() -> a location shared/opened into the app
  *        (geo: / Google Maps / share.google / Waze), or "" — later
  *        arrivals are pushed as window.HKOnSharedLocation(json) and
@@ -269,6 +275,19 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun clearLiveTarget(id: String) {
             LiveShare.clearTarget(this@MainActivity, id)
+        }
+
+        /** Keep the screen on while driving a run/navigation. */
+        @JavascriptInterface
+        fun keepScreenOn(on: Boolean) {
+            mainHandler.post {
+                try {
+                    if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                } catch (e: Exception) {
+                    // Window already gone — nothing to keep on.
+                }
+            }
         }
 
         /** A shared location waiting for the page, or "". */
