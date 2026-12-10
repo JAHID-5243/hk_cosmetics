@@ -42,14 +42,23 @@ import java.util.Locale
  *  - fleet/<personId>: {id, name, phone, role, lat, lng, speedKmh,
  *    moving, battery, ts, online:true, delivering, nextName,
  *    remaining, deliveredToday, pinnedToday, liveLinks, day} — about
- *    every 12 s or 25 m, plus a 60 s heartbeat re-write of the last
- *    fix so the GM panel's "connected" state stays truthful while
- *    the person stands still. liveLinks (v1.2) lists the person's
+ *    every 12 s or 25 m while idle, every 5 s or 15 m while customer
+ *    live links are active (v1.4), plus a 60 s heartbeat re-write of
+ *    the last fix so the GM panel's "connected" state stays truthful
+ *    while the person stands still. liveLinks (v1.2) lists the person's
  *    currently active customer live tokens ([{token, kind, label}]
  *    from the page's fleet state) so the GM panel can find and show
  *    each link's chat thread.
  *  - live/<token> customer nodes via [LiveShare] while a delivery
- *    run shares them (throttled to ≥8 s or ≥20 m).
+ *    run shares them (throttled to ≥4 s or ≥10 m since v1.4 — at
+ *    highway speed the old ≥8 s/20 m cadence left the customer's
+ *    truck visibly behind the real vehicle).
+ *
+ * v1.4 lag fix: while live targets exist the GPS request itself
+ * tightens (2 s / 5 m instead of 5 s / 10 m), and fixes older than
+ * the last accepted fix (a stale network-provider fix arriving after
+ * a fresh GPS fix) are ignored so the published position never jumps
+ * backwards.
  */
 class TrackingService : Service(), LocationListener {
 
@@ -60,12 +69,14 @@ class TrackingService : Service(), LocationListener {
     private var lastFleetWriteLoc: Location? = null
     private var lastLiveWriteMs = 0L
     private var lastLiveWriteLoc: Location? = null
+    private var fastMode = false
 
     private val heartbeatHandler = Handler(Looper.getMainLooper())
     private val heartbeat = object : Runnable {
         override fun run() {
             // Re-write the last known fix so "connected now" on the
             // panel stays true even when the person has not moved.
+            applyLocationMode()
             val fix = lastFix
             if (fix != null) writeFleet(fix, force = true)
             heartbeatHandler.postDelayed(this, HEARTBEAT_MS)
@@ -179,16 +190,8 @@ class TrackingService : Service(), LocationListener {
         }
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         locationManager = lm
-        try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, MIN_TIME_MS, MIN_DISTANCE_M, this)
-        } catch (e: Exception) {
-            // GPS provider may be unavailable; network provider below may still work.
-        }
-        try {
-            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, MIN_TIME_MS, MIN_DISTANCE_M, this)
-        } catch (e: Exception) {
-            // ignore
-        }
+        fastMode = LiveShare.hasTargets(this)
+        requestUpdates(lm)
         // Seed with the last known fix so the panel sees the phone at
         // once instead of waiting for the first fresh fix.
         try {
@@ -203,8 +206,54 @@ class TrackingService : Service(), LocationListener {
         }
     }
 
+    private fun requestUpdates(lm: LocationManager) {
+        val minTime = if (fastMode) FAST_MIN_TIME_MS else MIN_TIME_MS
+        val minDist = if (fastMode) FAST_MIN_DISTANCE_M else MIN_DISTANCE_M
+        try {
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
+        } catch (e: Exception) {
+            // GPS provider may be unavailable; network provider below may still work.
+        }
+        try {
+            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, minTime, minDist, this)
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    /**
+     * v1.4: while customer live links are active, ask the GPS for
+     * fixes every ~2 s / 5 m so the customer's truck tracks the real
+     * vehicle closely; back to the battery-friendlier 5 s / 10 m when
+     * no link is live. Checked on every fix and every heartbeat, so
+     * the mode follows the run without the page having to poke us.
+     */
+    private fun applyLocationMode() {
+        val wantFast = LiveShare.hasTargets(this)
+        if (wantFast == fastMode) return
+        val lm = locationManager ?: return
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        fastMode = wantFast
+        try {
+            lm.removeUpdates(this)
+        } catch (e: Exception) {
+            // ignore
+        }
+        requestUpdates(lm)
+    }
+
     override fun onLocationChanged(location: Location) {
+        // v1.4: a stale fix (e.g. network provider) arriving after a
+        // fresher GPS fix would drag the published position backwards
+        // — the customer's truck then sits still and jumps. Ignore it.
+        val prev = lastFix
+        if (prev != null && location.time < prev.time) return
         lastFix = location
+        applyLocationMode()
         writeFleet(location, force = false)
         maybeWriteLive(location)
     }
@@ -222,13 +271,20 @@ class TrackingService : Service(), LocationListener {
         return Math.round(location.speed * 3.6f)
     }
 
-    /** Fleet write cadence: ≥12 s apart or ≥25 m moved (heartbeat forces). */
+    /**
+     * Fleet write cadence: ≥12 s apart or ≥25 m moved while idle;
+     * ≥5 s or ≥15 m while customer live links are active (v1.4) so
+     * the GM panel tracks a delivering driver closely too. The
+     * heartbeat forces a write either way.
+     */
     private fun writeFleet(location: Location, force: Boolean) {
         val now = System.currentTimeMillis()
         val lastLoc = lastFleetWriteLoc
+        val minInterval = if (fastMode) FLEET_FAST_WRITE_MIN_INTERVAL_MS else FLEET_WRITE_MIN_INTERVAL_MS
+        val minMove = if (fastMode) FLEET_FAST_WRITE_MIN_MOVE_M else FLEET_WRITE_MIN_MOVE_M
         if (!force && lastLoc != null &&
-            now - lastFleetWriteMs < FLEET_WRITE_MIN_INTERVAL_MS &&
-            lastLoc.distanceTo(location) < FLEET_WRITE_MIN_MOVE_M
+            now - lastFleetWriteMs < minInterval &&
+            lastLoc.distanceTo(location) < minMove
         ) {
             return
         }
@@ -261,7 +317,7 @@ class TrackingService : Service(), LocationListener {
         FbClient.put("fleet/" + identity.optString("personId"), node)
     }
 
-    /** Customer live-link writes: ≥8 s apart or ≥20 m moved, targets only. */
+    /** Customer live-link writes: ≥4 s apart or ≥10 m moved, targets only. */
     private fun maybeWriteLive(location: Location) {
         if (!LiveShare.hasTargets(this)) return
         val now = System.currentTimeMillis()
@@ -279,14 +335,18 @@ class TrackingService : Service(), LocationListener {
         private const val CHANNEL_ID = "hk_tracking"
         private const val NOTIFICATION_ID = 3001
 
-        private const val MIN_TIME_MS = 5_000L           // ask for a fix every ~5 s
+        private const val MIN_TIME_MS = 5_000L           // idle: ask for a fix every ~5 s
         private const val MIN_DISTANCE_M = 10f           // or 10 m moved
+        private const val FAST_MIN_TIME_MS = 2_000L      // live links active: fix every ~2 s
+        private const val FAST_MIN_DISTANCE_M = 5f       // or 5 m moved
         private const val MOVING_SPEED_MS = 1.0f         // ~3.6 km/h counts as moving
         private const val FLEET_WRITE_MIN_INTERVAL_MS = 12_000L
         private const val FLEET_WRITE_MIN_MOVE_M = 25f
+        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 5_000L
+        private const val FLEET_FAST_WRITE_MIN_MOVE_M = 15f
         private const val HEARTBEAT_MS = 60_000L
-        private const val LIVE_WRITE_MIN_INTERVAL_MS = 8_000L
-        private const val LIVE_WRITE_MIN_MOVE_M = 20f
+        private const val LIVE_WRITE_MIN_INTERVAL_MS = 4_000L
+        private const val LIVE_WRITE_MIN_MOVE_M = 10f
 
         @Volatile
         var running: Boolean = false
