@@ -78,8 +78,62 @@ class TrackingService : Service(), LocationListener {
             // panel stays true even when the person has not moved.
             applyLocationMode()
             val fix = lastFix
-            if (fix != null) writeFleet(fix, force = true)
+            if (fix != null) {
+                writeFleet(fix, force = true)
+                // v1.5: customer live nodes get the heartbeat too —
+                // before, only fleet was re-written, so if GPS fixes
+                // paused (stationary at a delivery, HONOR throttling)
+                // the customer page froze on an ever-older node. The
+                // fix timestamp travels with it (fixTs), so the
+                // viewer can still tell fresh from stale honestly;
+                // an old fix reports speed 0, never a stale speed.
+                if (LiveShare.hasTargets(this@TrackingService)) {
+                    val ageMs = System.currentTimeMillis() - fix.time
+                    val kmh = if (ageMs > 60_000) 0 else speedKmhOf(fix)
+                    LiveShare.writeAll(
+                        this@TrackingService, fix.latitude, fix.longitude, kmh, fix.time
+                    )
+                    lastLiveWriteMs = System.currentTimeMillis()
+                    lastLiveWriteLoc = Location(fix)
+                }
+                // v1.5: if no fresh fix for over 2 minutes while live
+                // links are active, kick the provider — re-register
+                // updates and take the freshest last-known fix. Some
+                // phones silently stop delivering fixes to a
+                // backgrounded service; this revives the stream
+                // without needing the app opened.
+                if (LiveShare.hasTargets(this@TrackingService) &&
+                    System.currentTimeMillis() - fix.time > 120_000
+                ) {
+                    kickLocation()
+                }
+            }
             heartbeatHandler.postDelayed(this, HEARTBEAT_MS)
+        }
+    }
+
+    /** Re-register location updates + adopt any fresher last-known fix. */
+    private fun kickLocation() {
+        val lm = locationManager ?: return
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            lm.removeUpdates(this)
+        } catch (e: Exception) {
+            // ignore
+        }
+        requestUpdates(lm)
+        try {
+            val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            if (last != null && (lastFix == null || last.time > lastFix!!.time)) {
+                lastFix = last
+                writeFleet(last, force = true)
+                maybeWriteLive(last)
+            }
+        } catch (e: Exception) {
+            // ignore
         }
     }
 
@@ -105,6 +159,16 @@ class TrackingService : Service(), LocationListener {
     }
 
     override fun onDestroy() {
+        // v1.5: if we are being torn down while tracking is wanted
+        // (battery killer, update), arm the watchdog so publishing
+        // revives on its own instead of waiting for an app open.
+        if (Identity.exists(this)) {
+            try {
+                TrackingWatchdog.schedule(this)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
         heartbeatHandler.removeCallbacks(heartbeat)
         try {
             locationManager?.removeUpdates(this)
@@ -200,6 +264,10 @@ class TrackingService : Service(), LocationListener {
             if (last != null) {
                 lastFix = last
                 writeFleet(last, force = true)
+                // v1.5: seed the customer nodes too — after an update
+                // or reboot the customer page moves again at once,
+                // not only after the next fresh GPS fix.
+                maybeWriteLive(last)
             }
         } catch (e: Exception) {
             // ignore
@@ -328,7 +396,7 @@ class TrackingService : Service(), LocationListener {
         if (!due) return
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
-        LiveShare.writeAll(this, location.latitude, location.longitude, speedKmhOf(location))
+        LiveShare.writeAll(this, location.latitude, location.longitude, speedKmhOf(location), location.time)
     }
 
     companion object {
