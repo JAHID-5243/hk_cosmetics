@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="maplibre-gl.css" />
     <style>
       :root{
         --bg:#fdf6ec;
@@ -274,6 +274,25 @@
       .map-head h4{margin:0 0 4px;font-size:1.12rem;}
       .map-head p{margin:0;color:var(--ink-soft);line-height:1.5;font-size:.98rem;}
       #osmMap{width:100%;height:380px;background:var(--surface2);}
+      .map-wrap{position:relative;}
+      .map-wrap.nav-mode #osmMap{height:58vh;min-height:420px;}
+      .map-search{position:absolute;top:10px;left:10px;right:10px;z-index:30;}
+      .map-search-bar{display:flex;align-items:center;gap:8px;background:#fff;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:4px 16px;}
+      .map-search-bar .ms-ic{font-size:1.25rem;flex-shrink:0;}
+      #placeSearchInput{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:1.08rem;font-family:inherit;padding:12px 0;color:#1c2b26;}
+      .map-search #searchMsg{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px 14px;margin:8px 0 0;color:#333;}
+      .map-search #searchResults{max-height:46vh;overflow-y:auto;}
+      .map-search .search-result{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);border:none;padding:14px;}
+      .map-ctl{position:absolute;right:10px;z-index:30;display:flex;flex-direction:column;gap:10px;}
+      .map-ctl button{width:56px;height:56px;border-radius:50%;border:none;background:#fff;color:#1c2b26;font-size:1.6rem;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;font-family:inherit;line-height:1;}
+      .map-ctl button.ctl-on{background:#1a73e8;color:#fff;}
+      #mapZoomCtl{top:118px;}
+      #mapNavCtl{bottom:16px;}
+      #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.45rem;}
+      .hk-marker{background:none;border:none;cursor:pointer;}
+      .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
+      .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
+      .maplibregl-popup-close-button{font-size:1.3rem;padding:2px 8px;}
       #mapFallback{display:none;}
       #mapFallback img{width:100%;height:auto;display:block;}
       .map-credit{padding:8px 12px;font-size:.82rem;color:var(--ink-soft);background:var(--surface2);border-top:1px solid var(--line);}
@@ -291,8 +310,6 @@
       .pin{width:30px;height:30px;border-radius:50%;background:#e4572e;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.95rem;}
       .car-badge{width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
-      #placeSearchInput{width:100%;box-sizing:border-box;padding:13px 14px;border:2px solid var(--line);border-radius:12px;font-size:1.05rem;font-family:inherit;background:var(--surface);color:var(--ink);}
-      #placeSearchInput:focus{outline:none;border-color:var(--teal);}
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
       .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
       [dir="rtl"] .search-result{text-align:right;}
@@ -430,18 +447,27 @@
             <p id="agentLine" data-i18n="agentIdle">Watching. A location shared to this app is saved as a pin by itself — no typing.</p>
           </div>
 
-          <div class="card" id="placeSearchCard">
-            <input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Type a place name…" autocomplete="off" />
-            <p id="searchMsg" style="display:none;"></p>
-            <div id="searchResults"></div>
-          </div>
-
           <div class="map-card">
             <div class="map-head">
               <h4 data-i18n="mapHeadH">📍 Full OpenStreetMap — every road</h4>
               <p data-i18n-html="mapHeadP">This is the full OpenStreetMap — every road, street and area. Drag to explore, zoom in for the small streets. Tap any place to drop a pin.</p>
             </div>
-            <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+            <div class="map-wrap" id="mapWrap">
+              <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+              <div class="map-search" id="placeSearchCard">
+                <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
+                <p id="searchMsg" style="display:none;"></p>
+                <div id="searchResults"></div>
+              </div>
+              <div class="map-ctl" id="mapZoomCtl">
+                <button type="button" id="zoomInBtn" aria-label="Zoom in">+</button>
+                <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
+              </div>
+              <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
+                <button type="button" id="recenterBtn" aria-label="Recenter">◎</button>
+              </div>
+            </div>
             <div id="routePanel" style="display:none;padding:10px 12px 4px;">
               <div class="card" id="navCard" style="display:none;">
                 <h4 data-i18n="navTitle">🧭 Route — how to go</h4>
@@ -573,7 +599,340 @@
       </div>
     </nav>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script src="maplibre-gl.js"></script>
+    <script>
+      /* v1.8 MAP ENGINE: MapLibre GL (bundled locally — no CDN, so
+         the map engine itself works with poor signal; only the OSM
+         tiles need data, exactly as before). The page's map code was
+         written against a small slice of the Leaflet API (map /
+         marker / divIcon / polyline / layerGroup / popup). This
+         compatibility layer provides that same slice on top of
+         MapLibre, so every existing pin, route line, popup and
+         delivery flow keeps working unchanged — while the camera
+         gains what Leaflet could not do: heading-up rotation and a
+         tilted road-ahead navigation view (Google-Maps-like UX on
+         free OpenStreetMap data).
+         Zoom note: MapLibre zoom = Leaflet zoom - 1 for the same
+         scale (512px vs 256px tiles); the layer converts, so all
+         existing zoom numbers keep their old meaning. */
+      (function(){
+        if(typeof maplibregl === 'undefined') return; /* initMap shows the fallback */
+        var lineSeq = 0;
+        function toLngLat(latlng){
+          if(Array.isArray(latlng)) return [latlng[1], latlng[0]];
+          return [latlng.lng, latlng.lat];
+        }
+        function MapWrap(id){
+          var self = this;
+          this.handlers = { click: [], popupopen: [] };
+          this.currentPopup = null;
+          this.hkOnGesture = null;
+          this.gl = new maplibregl.Map({
+            container: id,
+            style: { version: 8, sources: {}, layers: [
+              { id: 'hk-bg', type: 'background', paint: { 'background-color': '#e9e5db' } }
+            ] },
+            center: [55.35, 25.27], zoom: 9,
+            maxZoom: 19, minZoom: 3, maxPitch: 60,
+            attributionControl: false,
+            dragRotate: true, touchPitch: true,
+            fadeDuration: 80, collectResourceTiming: false
+          });
+          this.gl.touchZoomRotate.enableRotation();
+          this.loaded = false;
+          this.pending = [];
+          this.gl.on('load', function(){
+            self.loaded = true;
+            var q = self.pending; self.pending = [];
+            q.forEach(function(fn){ try{ fn(); }catch(e){} });
+          });
+          this.gl.on('click', function(e){
+            var ev = { latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng } };
+            self.handlers.click.forEach(function(fn){ try{ fn(ev); }catch(err){} });
+          });
+          ['dragstart','zoomstart','rotatestart','pitchstart'].forEach(function(evName){
+            self.gl.on(evName, function(e){
+              if(e && e.originalEvent && typeof self.hkOnGesture === 'function'){
+                try{ self.hkOnGesture(evName); }catch(err){}
+              }
+            });
+          });
+        }
+        MapWrap.prototype.whenLoaded = function(fn){
+          if(this.loaded) fn(); else this.pending.push(fn);
+        };
+        MapWrap.prototype.on = function(ev, fn){
+          if(this.handlers[ev]) this.handlers[ev].push(fn);
+          return this;
+        };
+        MapWrap.prototype.setView = function(latlng, zoom){
+          try{ this.gl.jumpTo({ center: toLngLat(latlng), zoom: (zoom || 15) - 1,
+            bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }catch(e){}
+          return this;
+        };
+        MapWrap.prototype.flyTo = function(latlng, zoom, opts){
+          var dur = (opts && opts.duration) ? opts.duration * 1000 : 700;
+          try{
+            if(this.loaded) this.gl.flyTo({ center: toLngLat(latlng), zoom: (zoom || 16) - 1,
+              bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: dur, essential: true });
+            else this.setView(latlng, zoom);
+          }catch(e){ this.setView(latlng, zoom); }
+          return this;
+        };
+        MapWrap.prototype.getZoom = function(){
+          try{ return this.gl.getZoom() + 1; }catch(e){ return 15; }
+        };
+        MapWrap.prototype.fitBounds = function(bounds){
+          if(!bounds) return this;
+          try{
+            this.gl.fitBounds([[bounds.west, bounds.south], [bounds.east, bounds.north]],
+              { padding: 34, duration: 600, bearing: 0, pitch: 0, essential: true });
+          }catch(e){}
+          return this;
+        };
+        MapWrap.prototype.invalidateSize = function(){
+          try{ this.gl.resize(); }catch(e){}
+          return this;
+        };
+        MapWrap.prototype.closePopup = function(){
+          if(this.currentPopup){ try{ this.currentPopup.remove(); }catch(e){} this.currentPopup = null; }
+          return this;
+        };
+        MapWrap.prototype.removeLayer = function(layer){
+          if(!layer) return this;
+          try{ layer._removeFrom(this); }catch(e){}
+          return this;
+        };
+        /* Navigation camera (MapLibre zoom terms): smooth ease to a
+           heading-up, tilted view. paddingTop pushes the truck to
+           the lower part of the frame so the road ahead fills the
+           screen, like Google Maps navigation. */
+        MapWrap.prototype.hkEaseCamera = function(cam){
+          try{
+            this.gl.easeTo({
+              center: [cam.lng, cam.lat], zoom: cam.zoom,
+              bearing: cam.bearing || 0, pitch: cam.pitch || 0,
+              padding: { top: cam.paddingTop || 0, bottom: 0, left: 0, right: 0 },
+              duration: cam.duration || 900, essential: true
+            });
+          }catch(e){}
+        };
+        MapWrap.prototype.hkZoomBy = function(delta){
+          try{ this.gl.easeTo({ zoom: this.gl.getZoom() + delta, duration: 300, essential: true }); }catch(e){}
+        };
+        MapWrap.prototype.hkHeight = function(){
+          try{ return this.gl.getContainer().clientHeight || 380; }catch(e){ return 380; }
+        };
+
+        function TileLayer(url, opts){
+          this.url = url; this.opts = opts || {};
+          this.handlers = { tileload: [], tileerror: [] };
+        }
+        TileLayer.prototype.on = function(ev, fn){
+          if(this.handlers[ev]) this.handlers[ev].push(fn);
+          return this;
+        };
+        TileLayer.prototype.addTo = function(map){
+          var self = this;
+          map.whenLoaded(function(){
+            if(!map.gl.getSource('hk-osm')){
+              map.gl.addSource('hk-osm', {
+                type: 'raster', tiles: [self.url], tileSize: 256,
+                maxzoom: self.opts.maxZoom || 18,
+                attribution: '© OpenStreetMap contributors'
+              });
+              map.gl.addLayer({ id: 'hk-osm-layer', type: 'raster', source: 'hk-osm' });
+            }
+          });
+          map.gl.on('error', function(e){
+            if(e && e.sourceId === 'hk-osm'){
+              self.handlers.tileerror.forEach(function(fn){ try{ fn(e); }catch(err){} });
+            }
+          });
+          map.gl.on('sourcedata', function(e){
+            if(e && e.sourceId === 'hk-osm' && e.isSourceLoaded){
+              self.handlers.tileload.forEach(function(fn){ try{ fn(e); }catch(err){} });
+            }
+          });
+          return this;
+        };
+        TileLayer.prototype._removeFrom = function(){};
+
+        function Marker(latlng, opts){
+          this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+          this.opts = opts || {};
+          this.map = null; this.group = null; this.popupHtml = null; this.popup = null;
+          this.el = document.createElement('div');
+          this.el.className = 'hk-marker';
+          if(this.opts.interactive === false) this.el.style.pointerEvents = 'none';
+          if(typeof this.opts.zIndexOffset === 'number') this.el.style.zIndex = String(500 + this.opts.zIndexOffset);
+          this._renderIcon();
+          var self = this;
+          this.el.addEventListener('click', function(ev){
+            /* A tap ON a pin is for the pin, never a map tap that
+               drops a new draft underneath it (old behaviour). */
+            ev.stopPropagation();
+            if(self.popupHtml) self.openPopup();
+          });
+          this.glMarker = null;
+        }
+        Marker.prototype._renderIcon = function(){
+          var icon = this.opts.icon;
+          if(icon && icon.html){
+            this.el.innerHTML = icon.html;
+            if(icon.className) this.el.className = 'hk-marker ' + icon.className;
+          } else {
+            this.el.innerHTML = '<div class="hk-default-pin">📍</div>';
+          }
+        };
+        Marker.prototype._ensureGl = function(){
+          if(this.glMarker || !this.map) return;
+          var anchor = (this.opts.icon && this.opts.icon.html) ? 'center' : 'bottom';
+          this.glMarker = new maplibregl.Marker({ element: this.el, anchor: anchor })
+            .setLngLat([this.latlng.lng, this.latlng.lat])
+            .addTo(this.map.gl);
+        };
+        Marker.prototype.addTo = function(target){
+          if(target && target.isLayerGroup){
+            this.group = target;
+            target.markers.push(this);
+            if(target.map){ this.map = target.map; this._ensureGl(); }
+          } else {
+            this.map = target;
+            this._ensureGl();
+          }
+          return this;
+        };
+        Marker.prototype.setLatLng = function(latlng){
+          this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+          if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
+          return this;
+        };
+        Marker.prototype.setIcon = function(icon){
+          this.opts.icon = icon;
+          this._renderIcon();
+          return this;
+        };
+        Marker.prototype.bindPopup = function(html){
+          this.popupHtml = html;
+          return this;
+        };
+        Marker.prototype.openPopup = function(){
+          if(!this.map || !this.popupHtml) return this;
+          var map = this.map;
+          map.closePopup();
+          var popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', offset: 24 })
+            .setLngLat([this.latlng.lng, this.latlng.lat])
+            .setHTML(this.popupHtml)
+            .addTo(map.gl);
+          this.popup = popup;
+          map.currentPopup = popup;
+          popup.on('close', function(){
+            if(map.currentPopup === popup) map.currentPopup = null;
+          });
+          map.handlers.popupopen.forEach(function(fn){ try{ fn(); }catch(e){} });
+          return this;
+        };
+        Marker.prototype._removeFrom = function(){
+          if(this.popup){ try{ this.popup.remove(); }catch(e){} this.popup = null; }
+          if(this.glMarker){ try{ this.glMarker.remove(); }catch(e){} this.glMarker = null; }
+          if(this.group){
+            var i = this.group.markers.indexOf(this);
+            if(i >= 0) this.group.markers.splice(i, 1);
+            this.group = null;
+          }
+          this.map = null;
+        };
+
+        function Line(latlngs, opts){
+          this.id = 'hk-line-' + (++lineSeq);
+          this.coords = (latlngs || []).map(function(p){
+            return Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat];
+          });
+          this.opts = opts || {};
+          this.map = null;
+        }
+        Line.prototype.addTo = function(map){
+          this.map = map;
+          var self = this;
+          map.whenLoaded(function(){
+            if(self.map !== map) return;
+            if(map.gl.getSource(self.id)) return;
+            map.gl.addSource(self.id, { type: 'geojson', data: {
+              type: 'Feature', geometry: { type: 'LineString', coordinates: self.coords }
+            } });
+            var paint = {
+              'line-color': self.opts.color || '#1a73e8',
+              'line-width': self.opts.weight || 5,
+              'line-opacity': (typeof self.opts.opacity === 'number') ? self.opts.opacity : 0.9
+            };
+            if(self.opts.dashArray){
+              paint['line-dasharray'] = String(self.opts.dashArray).split(/\s+/).map(Number);
+            }
+            map.gl.addLayer({ id: self.id, type: 'line', source: self.id,
+              layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint });
+          });
+          return this;
+        };
+        Line.prototype.getBounds = function(){
+          var west = 180, east = -180, south = 90, north = -90;
+          this.coords.forEach(function(c){
+            if(c[0] < west) west = c[0];
+            if(c[0] > east) east = c[0];
+            if(c[1] < south) south = c[1];
+            if(c[1] > north) north = c[1];
+          });
+          if(west > east){ west = 55.0; east = 55.7; south = 25.0; north = 25.5; }
+          var b = { west: west, east: east, south: south, north: north };
+          b.pad = function(f){
+            var dx = (b.east - b.west) * (f || 0), dy = (b.north - b.south) * (f || 0);
+            var out = { west: b.west - dx, east: b.east + dx, south: b.south - dy, north: b.north + dy };
+            out.pad = b.pad;
+            return out;
+          };
+          return b;
+        };
+        Line.prototype._removeFrom = function(map){
+          var m = map || this.map;
+          this.map = null;
+          if(!m) return;
+          var id = this.id;
+          m.whenLoaded(function(){
+            try{ if(m.gl.getLayer(id)) m.gl.removeLayer(id); }catch(e){}
+            try{ if(m.gl.getSource(id)) m.gl.removeSource(id); }catch(e){}
+          });
+        };
+
+        function LayerGroup(){
+          this.isLayerGroup = true;
+          this.markers = [];
+          this.map = null;
+        }
+        LayerGroup.prototype.addTo = function(map){
+          this.map = map;
+          var self = this;
+          this.markers.forEach(function(mk){ mk.map = map; mk._ensureGl(); });
+          return this;
+        };
+        LayerGroup.prototype.removeLayer = function(marker){
+          if(marker) marker._removeFrom();
+          return this;
+        };
+        LayerGroup.prototype._removeFrom = function(){
+          this.markers.slice().forEach(function(mk){ mk._removeFrom(); });
+          this.map = null;
+        };
+
+        window.L = {
+          map: function(id){ return new MapWrap(id); },
+          tileLayer: function(url, opts){ return new TileLayer(url, opts); },
+          marker: function(latlng, opts){ return new Marker(latlng, opts); },
+          divIcon: function(opts){ return opts || {}; },
+          polyline: function(latlngs, opts){ return new Line(latlngs, opts); },
+          layerGroup: function(){ return new LayerGroup(); }
+        };
+      })();
+    </script>
     <script>
       /* HK CONFIG — the ONE place the company server addresses live
          in this page. Swap both at go-live (see README). */
@@ -644,10 +1003,14 @@
         navRecalc: 'You went off route — a new route has been calculated',
         navSpeed: 'Speed',
         navFollowing: 'You are driving — the map follows you',
-        searchPh: "Type a place name…",
+        searchPh: "Search a place…",
         searching: "🔍 Searching…",
         searchNone: "No place found — check the name and try again.",
         searchError: "Search failed — this needs internet.",
+        searchOffline: "📴 No connection — search needs internet. You can still tap the map to pin.",
+        followOn: "🧭 Following — road ahead up",
+        followNorth: "🧭 North up",
+        recenter: "◎ Recenter",
         myLocBtn: "📍 My location",
         sharePlaceBtn: "📤 Share my place",
         shareText: "I am here right now: {link}",
@@ -786,10 +1149,14 @@
         navRecalc: 'خرجت عن الطريق — تم حساب طريق جديد',
         navSpeed: 'السرعة',
         navFollowing: 'أنت تقود — الخريطة تتبعك',
-        searchPh: "اكتب اسم المكان…",
+        searchPh: "ابحث عن مكان…",
         searching: "🔍 جارٍ البحث…",
         searchNone: "لم يتم العثور على مكان — تحقق من الاسم وحاول مرة أخرى.",
         searchError: "فشل البحث — يحتاج إلى الإنترنت.",
+        searchOffline: "📴 لا يوجد اتصال — البحث يحتاج إلى الإنترنت. يمكنك الضغط على الخريطة لوضع دبوس.",
+        followOn: "🧭 المتابعة — الطريق أمامك للأعلى",
+        followNorth: "🧭 الشمال للأعلى",
+        recenter: "◎ إعادة التمركز",
         myLocBtn: "📍 موقعي",
         sharePlaceBtn: "📤 أرسل مكاني",
         shareText: "أنا هنا الآن: {link}",
@@ -908,6 +1275,7 @@
         if(typeof renderDelivery === 'function') renderDelivery();
         if(typeof refreshSharePanel === 'function') refreshSharePanel();
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        if(typeof hkNavRenderControls === 'function') hkNavRenderControls();
         renderToday();
         renderProfile();
         renderLoginMode();
@@ -1118,6 +1486,10 @@
             '<button type="button" id="pinNavBtn" style="width:100%;padding:9px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button>' +
             '</div></div>';
           draftMarker.bindPopup(html).openPopup();
+          if(fallbackLabel){
+            var nameInp = document.getElementById('pinNameInput');
+            if(nameInp && !nameInp.value.trim()) nameInp.value = fallbackLabel;
+          }
           lookupRoadForDraft(latlng, fallbackLabel);
         }
         /* v3.9: reverse-geocode the tapped point (Nominatim) and pre-fill
@@ -1553,9 +1925,11 @@
                 try{ navMarker.setIcon(posMarkerIcon()); }catch(e){}
               }
             }
-            var z = 15;
-            try{ z = Math.max(leafletMap.getZoom() || 15, 15); }catch(e){}
-            leafletMap.setView([me.lat, me.lng], z);
+            if(typeof hkNavMode === 'undefined' || hkNavMode === 'off'){
+              var z = 15;
+              try{ z = Math.max(leafletMap.getZoom() || 15, 15); }catch(e){}
+              leafletMap.setView([me.lat, me.lng], z);
+            } /* follow/north: hkNavOnFix eases the camera; free: the driver's hands win */
           }
           updateNavSpeed(pos);
           if(navDest && navDistM(me, navDest) <= 40){
@@ -1578,6 +1952,7 @@
             try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
           }
           navWatchId = null; navLive = false;
+          if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
           setNavBanner(T('navArrived'));
           speakOutText(T('navArrived'));
           var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
@@ -1592,6 +1967,7 @@
             return;
           }
           navLive = true;
+          if(typeof hkNavActivate === 'function') hkNavActivate();
           navStepIdx = navSteps.length > 1 ? 1 : 0;
           navSpokenFor = -1; navOffRouteCount = 0; navLastFix = null;
           setNavBanner(T('navFollowing'));
@@ -1615,6 +1991,7 @@
             try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
           }
           navWatchId = null; navLive = false;
+          if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
           if(navMarker && leafletMap){ leafletMap.removeLayer(navMarker); }
           navMarker = null;
           setNavBanner('');
@@ -1742,13 +2119,28 @@
         }
         function doPlaceSearch(q){
           var seq = ++searchSeq;
-          setSearchMsg('searching');
           clearSearchResults();
-          if(typeof fetch !== 'function'){ setSearchMsg('searchError'); return; }
+          /* v1.8: honest offline message — search needs data, but
+             tap-to-pin still works without it. */
+          if(typeof navigator !== 'undefined' && navigator.onLine === false){
+            setSearchMsg('searchOffline'); return;
+          }
+          setSearchMsg('searching');
+          if(typeof fetch !== 'function'){ setSearchMsg('searchOffline'); return; }
           var lang = (typeof curLang === 'string' && curLang) ? curLang : 'en';
+          /* Nominatim (free): user-triggered only, debounced, max 5
+             results, UAE only, biased to the area he is driving in
+             so the nearest matching place comes first. */
+          var bias = '';
+          var here = (typeof navLastFix !== 'undefined' && navLastFix) ? navLastFix
+                   : ((typeof liveLocPos !== 'undefined' && liveLocPos) ? liveLocPos : null);
+          if(here){
+            bias = '&viewbox=' + (here.lng - 0.35) + ',' + (here.lat + 0.25) + ',' +
+                   (here.lng + 0.35) + ',' + (here.lat - 0.25) + '&bounded=0';
+          }
           var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&q=' +
-            encodeURIComponent(q) + '&countrycodes=ae&limit=6&addressdetails=1&accept-language=' +
-            encodeURIComponent(lang);
+            encodeURIComponent(q) + '&countrycodes=ae&limit=5&addressdetails=1&accept-language=' +
+            encodeURIComponent(lang) + bias;
           fetch(url, { headers: { 'Accept': 'application/json' } })
             .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function(arr){
@@ -1757,7 +2149,7 @@
               setSearchMsg('');
               renderSearchResults(arr);
             })
-            .catch(function(){ if(seq === searchSeq) setSearchMsg('searchError'); });
+            .catch(function(){ if(seq === searchSeq) setSearchMsg('searchOffline'); });
         }
         function renderSearchResults(arr){
           var box = document.getElementById('searchResults');
@@ -1783,14 +2175,16 @@
           var inp = document.getElementById('placeSearchInput');
           if(inp){ try{ inp.blur(); }catch(e){} }
           gotoPage('map');
+          if(typeof hkNavSetMode === 'function' && hkNavMode !== 'off') hkNavSetMode('free');
+          var label = String(it.name || String(it.display_name || '').split(',')[0] || '').trim();
           var tries = 0;
           var iv = setInterval(function(){
             tries++;
             if(leafletMap){
               clearInterval(iv);
-              try{ leafletMap.flyTo([lat, lng], 16, { duration: 0.7 }); }
-              catch(e){ try{ leafletMap.setView([lat, lng], 16); }catch(e2){} }
-              openPinDraft({ lat: lat, lng: lng });
+              try{ leafletMap.flyTo([lat, lng], 17, { duration: 0.7 }); }
+              catch(e){ try{ leafletMap.setView([lat, lng], 17); }catch(e2){} }
+              openPinDraft({ lat: lat, lng: lng }, { fallbackLabel: label });
             } else if(tries > 40){ clearInterval(iv); }
           }, 150);
         }
@@ -1801,7 +2195,7 @@
             var q = inp.value.trim();
             if(searchTimer){ clearTimeout(searchTimer); searchTimer = null; }
             if(q.length < 3){ searchSeq++; clearSearchResults(); setSearchMsg(''); return; }
-            searchTimer = setTimeout(function(){ doPlaceSearch(q); }, 400);
+            searchTimer = setTimeout(function(){ doPlaceSearch(q); }, 500);
           });
         })();
         var liveLocWatchId = null, liveLocMarker = null, liveLocCentered = false, liveLocPos = null;
@@ -2049,7 +2443,7 @@
           if(keep.length === delRun.orderIds.length) return;
           delRun.orderIds = keep.map(function(i){ return delRun.orderIds[i]; });
           delRun.legs = keep.map(function(i){ return delRun.legs[i]; });
-          if(!delRun.orderIds.length){ delRun = null; saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
+          if(!delRun.orderIds.length){ delRun = null; if(typeof hkNavDeactivate === 'function') hkNavDeactivate(); saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
           var ni = delRun.orderIds.indexOf(curId);
           delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
           saveDelRun();
@@ -2184,8 +2578,9 @@
           saveDelRun();
           setDelMsg('');
           if(typeof liveStartRunNodes === 'function') liveStartRunNodes(start);
-          drawDelRoute();
+          drawDelRoute(true);
           renderDelivery();
+          if(typeof hkNavActivate === 'function') hkNavActivate();
           agentNote('agentPlanned', { n: delRun.totalStops, name: (pinById(delRun.orderIds[0]) || {}).name || '' });
         }
         /* v4.8: one planning engine for the first plan AND every live
@@ -2389,6 +2784,7 @@
           if(!delRun.orderIds.length){
             clearDelRoute();
             delRun = null;
+            if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
             saveDelRun();
             if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
             if(isAuto && donePinRef){
@@ -2466,6 +2862,7 @@
         function delStopRun(){
           if(navLive || navDest){ closeRoute(); }
           delRun = null;
+          if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
           saveDelRun();
           delNearId = null; delNearCount = 0;
           if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
@@ -2765,6 +3162,7 @@
              once per watcher — the delivery run's live re-planning
              and auto-arrival watcher rides on the same funnel. */
           if(typeof delOnFix === 'function') delOnFix(pos);
+          if(typeof hkNavOnFix === 'function') hkNavOnFix(pos); /* v1.8 navigation camera */
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var kmh = liveSpeedKmh(pos);
           liveLastFix = { lat: me.lat, lng: me.lng, t: Date.now() };
@@ -3135,6 +3533,198 @@
            viewer's HKViewer): lets the offline harness drive the
            chat without waiting for the 7 s poll. */
         window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard };
+      /* ---------- v1.8 Google-Maps-like navigation camera ----------
+         Jahid's five complaints, fixed together: (1) search sits ON
+         the map (overlay bar above), (2) the map rotates heading-up
+         so the road ahead points up the phone, (3) the screen stays
+         on while a run/navigation is active, (4) the camera tilts
+         into a road-ahead view with the truck low in the frame,
+         (5) big +/- zoom buttons. Follow mode is the default while
+         a delivery run or live navigation is active; dragging or
+         pinching hands the map to the driver (recenter button
+         appears, one tap returns to follow — same as Google Maps).
+         The toggle switches follow <-> north-up overview. */
+      var hkNavMode = 'off'; /* 'off' | 'follow' | 'north' | 'free' */
+      var hkNavHeading = null; /* smoothed degrees, null = unknown */
+      var hkNavLastPos = null, hkNavLastTs = 0, hkNavSpeedKmh = 0;
+      var hkKeepScreenOn = false, hkWakeLock = null;
+      function hkBearingDeg(from, to){
+        var dLng = (to.lng - from.lng) * Math.PI / 180;
+        var lat1 = from.lat * Math.PI / 180, lat2 = to.lat * Math.PI / 180;
+        var y = Math.sin(dLng) * Math.cos(lat2);
+        var x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+        return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      }
+      function hkSmoothHeading(prev, next, factor){
+        if(prev == null || !isFinite(prev)) return next;
+        var diff = ((next - prev + 540) % 360) - 180; /* shortest way round */
+        return (prev + diff * factor + 360) % 360;
+      }
+      /* MapLibre zoom by speed: close and detailed in streets,
+         wider on the highway; closer still when the next stop is
+         near, whatever the speed. */
+      function hkZoomForSpeed(kmh, distToNextM){
+        var z;
+        if(kmh < 15) z = 16.8;
+        else if(kmh < 40) z = 16.0;
+        else if(kmh < 70) z = 15.2;
+        else z = 14.4;
+        if(typeof distToNextM === 'number' && isFinite(distToNextM) && distToNextM < 250)
+          z = Math.max(z, 16.6);
+        return z;
+      }
+      function hkNavActive(){
+        return !!((typeof delRun !== 'undefined' && delRun) ||
+                  (typeof navLive !== 'undefined' && navLive));
+      }
+      function hkNavRenderControls(){
+        var wrap = document.getElementById('mapWrap');
+        if(wrap) wrap.classList.toggle('nav-mode', hkNavMode === 'follow' || hkNavMode === 'north');
+        var tg = document.getElementById('followToggleBtn');
+        if(tg){
+          tg.textContent = (hkNavMode === 'north') ? '⬆️' : '🧭';
+          tg.classList.toggle('ctl-on', hkNavMode === 'follow');
+          tg.title = T(hkNavMode === 'north' ? 'followNorth' : 'followOn');
+          tg.setAttribute('aria-label', tg.title);
+        }
+        var rc = document.getElementById('recenterBtn');
+        if(rc){
+          rc.style.display = (hkNavMode === 'free' && hkNavActive()) ? 'block' : 'none';
+          rc.title = T('recenter');
+          rc.setAttribute('aria-label', T('recenter'));
+        }
+        if(leafletMap) leafletMap.invalidateSize();
+      }
+      function hkNavSetMode(mode){
+        hkNavMode = mode;
+        hkNavRenderControls();
+        if((mode === 'follow' || mode === 'north') && hkNavLastPos) hkNavApplyCamera(true);
+      }
+      /* Run/navigation started (or restored): follow by default. */
+      function hkNavActivate(){
+        if(hkNavMode === 'off' || hkNavMode === 'free') hkNavMode = 'follow';
+        hkNavRenderControls();
+        hkUpdateKeepScreenOn();
+        if(hkNavLastPos) hkNavApplyCamera(true);
+      }
+      function hkNavDeactivate(){
+        if(!hkNavActive()){
+          hkNavMode = 'off';
+          hkNavRenderControls();
+          if(leafletMap && hkNavLastPos){
+            leafletMap.hkEaseCamera({ lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
+              zoom: 15, bearing: 0, pitch: 0, paddingTop: 0, duration: 600 });
+          }
+        }
+        hkUpdateKeepScreenOn();
+      }
+      function hkNavApplyCamera(instant){
+        if(!leafletMap || !hkNavLastPos) return;
+        if(hkNavMode !== 'follow' && hkNavMode !== 'north') return;
+        var distNext = null;
+        if(typeof delRun !== 'undefined' && delRun){
+          var cur = pinById(delRun.orderIds[delRun.idx]);
+          if(cur) distNext = navDistM(hkNavLastPos, cur);
+        } else if(typeof navDest !== 'undefined' && navDest){
+          distNext = navDistM(hkNavLastPos, navDest);
+        }
+        var h = leafletMap.hkHeight ? leafletMap.hkHeight() : 380;
+        if(hkNavMode === 'follow'){
+          leafletMap.hkEaseCamera({
+            lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
+            zoom: hkZoomForSpeed(hkNavSpeedKmh, distNext),
+            bearing: (hkNavHeading == null ? 0 : hkNavHeading),
+            pitch: 52,
+            paddingTop: Math.round(h * 0.42), /* truck low, road ahead fills the frame */
+            duration: instant ? 600 : 900
+          });
+        } else {
+          leafletMap.hkEaseCamera({
+            lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
+            zoom: Math.min(hkZoomForSpeed(hkNavSpeedKmh, distNext), 15.2),
+            bearing: 0, pitch: 0, paddingTop: 0,
+            duration: instant ? 600 : 900
+          });
+        }
+      }
+      /* Every GPS fix (liveFeedFix funnel) feeds the camera.
+         Heading: the GPS heading when moving, else the bearing of
+         travel once he has actually moved — never jitter at a
+         standstill. */
+      function hkNavOnFix(pos){
+        if(!pos || !pos.coords) return;
+        var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        var ts = (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : Date.now();
+        var kmh = null;
+        if(typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed) && pos.coords.speed >= 0)
+          kmh = pos.coords.speed * 3.6;
+        if(hkNavLastPos && ts > hkNavLastTs){
+          var moved = navDistM(me, hkNavLastPos);
+          if(kmh == null && ts - hkNavLastTs > 500)
+            kmh = (moved / ((ts - hkNavLastTs) / 1000)) * 3.6;
+          var gpsHeading = (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) &&
+                            pos.coords.heading >= 0 && (kmh || 0) > 5) ? pos.coords.heading : null;
+          if(gpsHeading != null){
+            hkNavHeading = hkSmoothHeading(hkNavHeading, gpsHeading, 0.4);
+          } else if(moved >= 8 && (kmh || 0) > 3){
+            hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
+          }
+        }
+        if(kmh != null) hkNavSpeedKmh = kmh;
+        hkNavLastPos = me; hkNavLastTs = ts;
+        if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
+        if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
+      }
+      /* Screen stays on ONLY while a run/navigation is active on
+         the map page — never idle on other screens. Native bridge
+         first (Android FLAG_KEEP_SCREEN_ON / iOS idleTimer), Wake
+         Lock API as the browser fallback. */
+      function hkUpdateKeepScreenOn(){
+        var want = !!(typeof inApp !== 'undefined' && inApp && hkNavActive() &&
+                      typeof onMapPage === 'function' && onMapPage());
+        if(want === hkKeepScreenOn) return;
+        hkKeepScreenOn = want;
+        try{
+          if(window.HKNative && typeof window.HKNative.keepScreenOn === 'function')
+            window.HKNative.keepScreenOn(want);
+        }catch(e){}
+        try{
+          if(want && navigator.wakeLock && typeof navigator.wakeLock.request === 'function'){
+            navigator.wakeLock.request('screen').then(function(lock){
+              hkWakeLock = lock;
+              if(!hkKeepScreenOn && hkWakeLock){ hkWakeLock.release(); hkWakeLock = null; }
+            }).catch(function(){});
+          } else if(!want && hkWakeLock){
+            hkWakeLock.release(); hkWakeLock = null;
+          }
+        }catch(e){}
+      }
+      (function wireMapControls(){
+        var zi = document.getElementById('zoomInBtn');
+        if(zi) zi.addEventListener('click', function(){ if(leafletMap) leafletMap.hkZoomBy(1); });
+        var zo = document.getElementById('zoomOutBtn');
+        if(zo) zo.addEventListener('click', function(){ if(leafletMap) leafletMap.hkZoomBy(-1); });
+        var tg = document.getElementById('followToggleBtn');
+        if(tg) tg.addEventListener('click', function(){
+          if(hkNavMode === 'follow') hkNavSetMode('north');
+          else hkNavSetMode('follow');
+        });
+        var rc = document.getElementById('recenterBtn');
+        if(rc) rc.addEventListener('click', function(){ hkNavSetMode('follow'); });
+      })();
+      /* Test hook (same pattern as HKChat): lets the offline harness
+         drive the camera math and mode transitions. */
+      window.HKMapNav = {
+        mode: function(){ return hkNavMode; },
+        heading: function(){ return hkNavHeading; },
+        setMode: hkNavSetMode,
+        onFix: hkNavOnFix,
+        bearingDeg: hkBearingDeg,
+        smoothHeading: hkSmoothHeading,
+        zoomForSpeed: hkZoomForSpeed,
+        keepScreenOn: function(){ return hkKeepScreenOn; },
+        updateKeepScreenOn: hkUpdateKeepScreenOn
+      };
       var mapInited = false;
       function initMap(){
         if(mapInited) return;
@@ -3154,6 +3744,11 @@
           });
           tiles.addTo(map);
           leafletMap = map;
+          map.hkOnGesture = function(){
+            /* Driver grabbed the map: hand it over (Google Maps
+               behaviour) and offer one-tap recenter. */
+            if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavSetMode('free');
+          };
           drawSavedPinMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
           map.on('click', function(e){ openPinDraft(e.latlng); });
@@ -3169,6 +3764,7 @@
         if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); }, 30); }
         else { stopLiveLoc(); }
         if(name === 'more'){ renderToday(); renderProfile(); }
+        if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         window.scrollTo(0, 0);
       }
       document.querySelectorAll('[data-goto]').forEach(function(el){
@@ -3237,6 +3833,7 @@
            from a previous session (they also retry on a timer). */
         if(typeof flushTerminalQueue === 'function') flushTerminalQueue();
         if(typeof ensureLiveWatch === 'function') ensureLiveWatch();
+        if(typeof hkNavActivate === 'function' && typeof delRun !== 'undefined' && delRun) hkNavActivate();
         renderProfile();
         renderToday();
         gotoPage('map');
