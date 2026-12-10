@@ -24,28 +24,37 @@ import java.util.concurrent.Executors
 object FbClient {
 
     private val writer = Executors.newSingleThreadExecutor()
+    private val pending = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * v1.5 backpressure: each write can block up to ~20 s on a bad
+     * connection while fixes arrive every few seconds — an unbounded
+     * queue then lands STALE positions minutes late, in order, and
+     * the customer truck crawls behind reality. When more than a
+     * few writes are already queued, drop the new one: the next fix
+     * carries fresher data anyway.
+     */
+    private fun enqueue(method: String, path: String, node: JSONObject) {
+        if (pending.get() > MAX_PENDING) return
+        pending.incrementAndGet()
+        writer.execute {
+            try {
+                writeNow(method, path, node)
+            } catch (e: Exception) {
+                // Offline / server hiccup: the next fix retries.
+            } finally {
+                pending.decrementAndGet()
+            }
+        }
+    }
+
+    private const val MAX_PENDING = 8
 
     /** Queue a PUT of [node] to /<path>.json (path segments are URL-encoded). */
-    fun put(path: String, node: JSONObject) {
-        writer.execute {
-            try {
-                writeNow("PUT", path, node)
-            } catch (e: Exception) {
-                // Offline / server hiccup: the next fix retries.
-            }
-        }
-    }
+    fun put(path: String, node: JSONObject) = enqueue("PUT", path, node)
 
     /** Queue a PATCH-merge of [node] into /<path>.json. */
-    fun patch(path: String, node: JSONObject) {
-        writer.execute {
-            try {
-                writeNow("PATCH", path, node)
-            } catch (e: Exception) {
-                // Offline / server hiccup: the next fix retries.
-            }
-        }
-    }
+    fun patch(path: String, node: JSONObject) = enqueue("PATCH", path, node)
 
     /** Synchronous PUT — call only from a background thread. */
     fun putNow(path: String, node: JSONObject) {
