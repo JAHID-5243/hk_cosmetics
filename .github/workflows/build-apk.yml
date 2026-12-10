@@ -26,7 +26,10 @@ jobs:
       # tools/sync_page.sh). Re-copy here so a shared/ edit can never
       # ship a stale page.
       - name: Sync shared page into Android assets
-        run: cp shared/index.html android/app/src/main/assets/index.html
+        run: |
+          cp shared/index.html android/app/src/main/assets/index.html
+          cp shared/maplibre-gl.js android/app/src/main/assets/maplibre-gl.js
+          cp shared/maplibre-gl.css android/app/src/main/assets/maplibre-gl.css
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --stacktrace
