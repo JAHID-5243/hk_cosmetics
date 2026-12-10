@@ -1024,6 +1024,15 @@
             out.push({ token: tok, kind: 'stop', label: p ? p.name : '' });
           });
         }
+        if(!out.length && typeof delLiveTokens !== 'undefined' && delLiveTokens){
+          /* v1.5: page restarted and the run could not be restored
+             (e.g. pins gone) but customer tokens persist — keep
+             their chat threads visible on the panel. */
+          for(var tid in delLiveTokens){
+            if(Object.prototype.hasOwnProperty.call(delLiveTokens, tid))
+              out.push({ token: delLiveTokens[tid], kind: 'stop', label: '' });
+          }
+        }
         return out;
       }
       /* The delivery picture the native fleet writer merges into
@@ -1930,6 +1939,65 @@
         function saveDelStops(){ try{ localStorage.setItem('hk_delivery_v1', JSON.stringify(delStopIds)); }catch(e){} }
         function pinById(id){ for(var i = 0; i < pinArr.length; i++){ if(pinArr[i].id === id) return pinArr[i]; } return null; }
         var delRun = null; /* { orderIds, legs, totalDistance, totalDuration, totalStops, idx, fallback, startPos, geometry } */
+        /* v1.5 RESUME FIX: the run itself is now persisted. Before,
+           delRun lived only in page memory while the customer
+           tokens (hk_live_run_v1) and the native target list
+           survived — so after an app update / process restart /
+           page reload mid-run, the fresh page had delRun=null and
+           its first liveSyncNativeTargets() (from the init
+           setLang) handed the native service an EMPTY target list,
+           silently stopping every customer live node while the
+           fleet node kept moving. The customer page froze at the
+           last node ("Stopped right now") forever. Now the run is
+           saved on every change and restored on load (same duty
+           day only), so targets rebuild exactly and publishing
+           resumes with no user action. */
+        var HK_DEL_RUN_KEY = 'hk_del_run_v1';
+        function saveDelRun(){
+          try{
+            if(!delRun){ localStorage.removeItem(HK_DEL_RUN_KEY); return; }
+            var snap = {
+              orderIds: delRun.orderIds, legs: delRun.legs,
+              totalDistance: delRun.totalDistance, totalDuration: delRun.totalDuration,
+              totalStops: delRun.totalStops, doneCount: delRun.doneCount || 0,
+              idx: delRun.idx || 0, fallback: !!delRun.fallback,
+              startPos: delRun.startPos || null,
+              geometry: (delRun.geometry && JSON.stringify(delRun.geometry).length < 150000) ? delRun.geometry : null,
+              prevName: delRun.prevName || '', savedTs: Date.now()
+            };
+            localStorage.setItem(HK_DEL_RUN_KEY, JSON.stringify(snap));
+          }catch(e){
+            try{ /* geometry too big for storage: keep the run, drop the line */
+              if(delRun){ var s2 = JSON.parse(JSON.stringify(snap)); s2.geometry = null; localStorage.setItem(HK_DEL_RUN_KEY, JSON.stringify(s2)); }
+            }catch(e2){}
+          }
+        }
+        (function restoreDelRun(){
+          try{
+            var r = JSON.parse(localStorage.getItem(HK_DEL_RUN_KEY) || 'null');
+            if(!r || !Array.isArray(r.orderIds) || !r.orderIds.length) return;
+            if(typeof r.savedTs !== 'number' || (Date.now() - r.savedTs) > 18 * 3600 * 1000){
+              localStorage.removeItem(HK_DEL_RUN_KEY); return; /* stale run from a previous day */
+            }
+            var ids = [], legs = [];
+            r.orderIds.forEach(function(id, i){
+              if(pinById(id)){ ids.push(id); legs.push((r.legs && r.legs[i]) || { distance: 0, duration: 0 }); }
+            });
+            if(!ids.length){ localStorage.removeItem(HK_DEL_RUN_KEY); return; }
+            delRun = {
+              orderIds: ids, legs: legs,
+              totalDistance: r.totalDistance || 0, totalDuration: r.totalDuration || 0,
+              totalStops: r.totalStops || ids.length, doneCount: r.doneCount || 0,
+              idx: Math.min(Math.max(0, r.idx || 0), ids.length - 1),
+              fallback: !!r.fallback, startPos: r.startPos || null,
+              geometry: r.geometry || null,
+              legStartTs: null, legStartIdx: -1, legFromName: 'Start',
+              prevName: r.prevName || '', recordedForId: null,
+              planAnchor: r.startPos ? { lat: r.startPos.lat, lng: r.startPos.lng } : null,
+              lastReplanTs: 0, autoNote: ''
+            };
+          }catch(e){ delRun = null; }
+        })();
         var delRouteLine = null, delNumMarkers = [];
 
         function setDelMsg(t){
@@ -1976,9 +2044,10 @@
           if(keep.length === delRun.orderIds.length) return;
           delRun.orderIds = keep.map(function(i){ return delRun.orderIds[i]; });
           delRun.legs = keep.map(function(i){ return delRun.legs[i]; });
-          if(!delRun.orderIds.length){ delRun = null; clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
+          if(!delRun.orderIds.length){ delRun = null; saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
           var ni = delRun.orderIds.indexOf(curId);
           delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
+          saveDelRun();
           if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: keep the personal link's next/remaining honest after a prune */
           drawDelRoute();
           if(typeof livePruneTokens === 'function') livePruneTokens();
@@ -2107,6 +2176,7 @@
             autoNote: ''
           };
           delNearId = null; delNearCount = 0;
+          saveDelRun();
           setDelMsg('');
           if(typeof liveStartRunNodes === 'function') liveStartRunNodes(start);
           drawDelRoute();
@@ -2220,6 +2290,7 @@
             delRun.geometry = plan.geometry;
             delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
             delRun.lastReplanTs = Date.now();
+            saveDelRun();
             drawDelRoute(true);
             renderDelivery();
             agentNote('agentReplanned', { name: (pinById(delRun.orderIds[delRun.idx]) || {}).name || '' });
@@ -2313,6 +2384,7 @@
           if(!delRun.orderIds.length){
             clearDelRoute();
             delRun = null;
+            saveDelRun();
             if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
             if(isAuto && donePinRef){
               var arrTxt = fmt(T('delArrivedAt'), { name: donePinRef.name });
@@ -2326,6 +2398,7 @@
             return;
           }
           if(delRun.idx >= delRun.orderIds.length) delRun.idx = delRun.orderIds.length - 1;
+          saveDelRun();
           if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: the personal link's next/remaining move on with the run */
           delRun.prevName = donePinRef ? donePinRef.name : (delRun.prevName || '');
           delRun.legStartTs = Date.now();
@@ -2388,6 +2461,7 @@
         function delStopRun(){
           if(navLive || navDest){ closeRoute(); }
           delRun = null;
+          saveDelRun();
           delNearId = null; delNearCount = 0;
           if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
           clearDelRoute();
@@ -2527,16 +2601,41 @@
           }
           if(delRun){
             var aheadCount = 0;
+            /* v1.5: etaMin is CUMULATIVE — every leg from the next
+               stop through this customer's own stop. Before it was
+               only the final leg into their stop, so a customer
+               with 3 deliveries ahead saw "About 2 more minutes". */
+            var cumDur = 0;
+            var fromIdx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
             delRun.orderIds.forEach(function(id, i){
-              var tok = delLiveTokens[id]; if(!tok) return;
-              var p = pinById(id); if(!p) return;
               var leg = delRun.legs[i] || {};
+              if(i >= fromIdx && typeof leg.duration === 'number') cumDur += leg.duration;
+              var tok = (typeof delLiveTokens !== 'undefined' && delLiveTokens) ? delLiveTokens[id] : null; if(!tok) return;
+              var p = pinById(id); if(!p) return;
               list.push({
                 id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
                 stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
-                etaMin: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+                etaMin: (cumDur > 0) ? Math.max(1, Math.round(cumDur / 60)) : null,
                 lang: curLang
+              });
+            });
+          }
+          if(!delRun && typeof delLiveTokens !== 'undefined' && delLiveTokens){
+            /* v1.5 REVIVAL: a run started under an older version
+               (no saved run state) after an update/restart — the
+               customer tokens and the remaining delivery pins both
+               persist, so rebuild targets for exactly those links
+               (order = Today's Delivery list) instead of leaving
+               the customer pages frozen. Starting a new run or
+               ending it replaces/clears these as usual. */
+            var aheadR = 0;
+            (typeof delStopIds !== 'undefined' && delStopIds ? delStopIds : []).forEach(function(id){
+              var tok = delLiveTokens[id]; if(!tok) return;
+              var p = pinById(id); if(!p) return;
+              list.push({
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                stopLat: p.lat, stopLng: p.lng, ahead: aheadR++, etaMin: null, lang: curLang
               });
             });
           }
@@ -2548,8 +2647,19 @@
           hkSyncFleetState();
           if(typeof renderChatCard === 'function') renderChatCard();
           if(!liveNativeAvailable()){ liveNativeActive = false; return false; }
+          var targets = liveBuildTargets();
+          if(!targets.length && !delRun && liveHasRunTokens()){
+            /* v1.5 RESUME GUARD: persisted customer tokens exist but
+               this page has no run (restart before restore, or pins
+               gone). Handing over an empty list would silently kill
+               customer publishing — keep the native targets as-is.
+               Explicit run end clears the tokens first, so a real
+               stop still empties the list. */
+            liveNativeActive = true;
+            return true;
+          }
           try{
-            HKNative.setLiveTargets(JSON.stringify(liveBuildTargets()));
+            HKNative.setLiveTargets(JSON.stringify(targets));
             liveNativeActive = true;
             return true;
           }catch(e){ liveNativeActive = false; return false; }
@@ -2586,17 +2696,18 @@
              the page-published fallback tracks as closely. */
           if(liveLastWrite && (now - liveLastWrite.t) < 4000 && navDistM(me, liveLastWrite) <= 10) return;
           liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
-          livePublish(me, kmh);
+          livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now);
         }
-        function livePublish(me, kmh){
+        function livePublish(me, kmh, fixTs){
           var ts = Date.now();
+          if(typeof fixTs !== 'number' || !(fixTs > 0)) fixTs = ts;
           if(liveMeOn && liveMeToken){
             /* v1.2: PATCH with the FULL managed key set — the run
                fields go as null when no run is active (the server
                deletes them), and the node's chat child survives. */
             var mePayload = {
               kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
-              lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts,
+              lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
             };
             var rf = liveMeRunFields();
@@ -2609,15 +2720,18 @@
               .catch(function(){ liveMeFail = true; });
           }
           if(delRun && liveHasRunTokens()){
+            var cumDur2 = 0, ahead2 = 0;
+            var fromIdx2 = (typeof delRun.idx === 'number') ? delRun.idx : 0;
             delRun.orderIds.forEach(function(id, i){
+              var leg = delRun.legs[i] || {};
+              if(i >= fromIdx2 && typeof leg.duration === 'number') cumDur2 += leg.duration;
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
-              var leg = delRun.legs[i] || {};
               fbPatch(tok, {
                 kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
-                driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts,
-                stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
-                etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+                driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
+                stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
+                etaMins: (cumDur2 > 0) ? Math.max(1, Math.round(cumDur2 / 60)) : null,
                 lang: curLang, done: false
               }).catch(function(){});
             });
@@ -2646,17 +2760,19 @@
           delLiveTokens = {}; saveDelLiveTokens();
           liveDelFailShown = false; liveDelNote(false);
           if(!delRun || !delRun.orderIds.length) return;
-          var anyFail = false, jobs = [];
+          var anyFail = false, jobs = [], cumDur3 = 0;
           delRun.orderIds.forEach(function(id, i){
+            var leg = delRun.legs[i] || {};
+            if(typeof leg.duration === 'number') cumDur3 += leg.duration;
             var p = pinById(id); if(!p) return;
             var tok = liveNewToken();
             delLiveTokens[id] = tok;
-            var leg = delRun.legs[i] || {};
+            var now3 = Date.now();
             jobs.push(fbPut(tok, {
               kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
-              driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: Date.now(),
+              driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
-              etaMins: (typeof leg.duration === 'number' && leg.duration > 0) ? Math.max(1, Math.round(leg.duration / 60)) : null,
+              etaMins: (cumDur3 > 0) ? Math.max(1, Math.round(cumDur3 / 60)) : null,
               lang: curLang, done: false
             }).then(function(){}, function(){ anyFail = true; }));
           });
@@ -2728,7 +2844,7 @@
         function chatActiveThreads(){
           var out = [];
           if(liveMeOn && liveMeToken) out.push({ token: liveMeToken, label: T('chatMeLink') });
-          if(delRun){
+          if(delRun && typeof delLiveTokens !== 'undefined' && delLiveTokens){
             delRun.orderIds.forEach(function(id){
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id);
@@ -2861,6 +2977,7 @@
           tiles.addTo(map);
           leafletMap = map;
           drawSavedPinMarkers();
+          if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
           map.on('click', function(e){ openPinDraft(e.latlng); });
           map.on('popupopen', function(){ wirePinPopup(); });
           map.setView([25.27, 55.35], 10);
@@ -2935,6 +3052,10 @@
         hkNativeSetIdentity();
         hkNativeStartTracking();
         hkSyncFleetState();
+        /* v1.5: a run restored after update/restart resumes
+           customer publishing right here — no extra tap. */
+        if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        if(typeof ensureLiveWatch === 'function') ensureLiveWatch();
         renderProfile();
         renderToday();
         gotoPage('map');
