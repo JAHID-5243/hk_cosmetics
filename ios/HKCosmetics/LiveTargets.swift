@@ -27,17 +27,33 @@ import CoreLocation
 /// which deletes the key — so the node keeps exactly this shape,
 /// while the unmanaged "chat" child survives every fix.
 /// The terminal "done" payload is NOT written from here — the page
-/// still writes it itself (a full PUT) on completion, then clears
-/// the target; the chat ends with the delivery.
+/// writes it itself (a full PUT, retried until it lands) on
+/// completion, clearing the target FIRST so no queued position
+/// PATCH can resurrect the node afterwards (v1.6 tombstones);
+/// the chat ends with the delivery.
 enum LiveTargets {
     private static let key = "hk_live_targets"
 
     static func set(json: String) {
+        // v1.6: a stop target that disappears from the list is
+        // finished/ended — tombstone its path so no queued position
+        // PATCH can land after the page's terminal write.
+        let newIds = Set(((try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [[String: Any]] ?? [])
+            .compactMap { $0["id"] as? String })
+        for t in targets() where (t["kind"] as? String) == "stop" {
+            if let oldId = t["id"] as? String, !oldId.isEmpty, !newIds.contains(oldId) {
+                FirebaseClient.tombstone(path: "live/\(oldId)")
+            }
+        }
         UserDefaults.standard.set(json, forKey: key)
     }
 
     static func clear(id: String) {
         guard !id.isEmpty else { return }
+        // v1.6: tombstone FIRST — queued/in-flight writes for this
+        // token are dropped/cancelled, so the terminal "done" PUT
+        // is the last word.
+        FirebaseClient.tombstone(path: "live/\(id)")
         let kept = targets().filter { ($0["id"] as? String) != id }
         if let data = try? JSONSerialization.data(withJSONObject: kept),
            let s = String(data: data, encoding: .utf8) {
