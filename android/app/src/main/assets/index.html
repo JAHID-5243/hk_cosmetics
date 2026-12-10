@@ -2582,7 +2582,9 @@
           if(!liveMeOn && !liveHasRunTokens()) return;
           if(liveNativeActive) return; /* v4.6: the native service publishes from its own GPS now */
           var now = Date.now();
-          if(liveLastWrite && (now - liveLastWrite.t) < 5000 && navDistM(me, liveLastWrite) <= 25) return;
+          /* v1.4: match the native live cadence (≥4 s or ≥10 m) so
+             the page-published fallback tracks as closely. */
+          if(liveLastWrite && (now - liveLastWrite.t) < 4000 && navDistM(me, liveLastWrite) <= 10) return;
           liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
           livePublish(me, kmh);
         }
