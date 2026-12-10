@@ -99,7 +99,7 @@ object LiveShare {
      * re-read at execution time so a target cleared a moment ago is
      * never written again.
      */
-    fun writeAll(context: Context, lat: Double, lng: Double, speedKmh: Int?) {
+    fun writeAll(context: Context, lat: Double, lng: Double, speedKmh: Int?, fixTs: Long = System.currentTimeMillis()) {
         val arr = targets(context.applicationContext)
         if (arr.length() == 0) return
         val ts = System.currentTimeMillis()
@@ -107,7 +107,7 @@ object LiveShare {
             val t = arr.optJSONObject(i) ?: continue
             val id = t.optString("id")
             if (id.isEmpty()) continue
-            FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts))
+            FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts, fixTs))
         }
     }
 
@@ -124,7 +124,8 @@ object LiveShare {
         lat: Double,
         lng: Double,
         speedKmh: Int?,
-        ts: Long
+        ts: Long,
+        fixTs: Long
     ): JSONObject {
         val node = JSONObject()
         val speedVal: Any = speedKmh ?: JSONObject.NULL
@@ -136,6 +137,10 @@ object LiveShare {
             node.put("driverLng", lng)
             node.put("speedKmh", speedVal)
             node.put("ts", ts)
+            // v1.5: when the GPS fix was actually taken — the viewer
+            // judges freshness on this, so a heartbeat re-write of an
+            // old fix can never masquerade as live movement.
+            node.put("fixTs", fixTs)
             node.put("stopName", t.optString("name"))
             // PATCH discipline: an absent managed key goes as JSON
             // null so it is deleted from the node, never left stale.
@@ -165,6 +170,7 @@ object LiveShare {
             node.put("lng", lng)
             node.put("speedKmh", speedVal)
             node.put("ts", ts)
+            node.put("fixTs", fixTs)
             // Optional delivery fields pass through (present only
             // while a run is active); a field absent, null or empty
             // in the target goes as JSON null, so a finished run's
