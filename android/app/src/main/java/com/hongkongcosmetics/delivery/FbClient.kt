@@ -35,11 +35,17 @@ object FbClient {
      * carries fresher data anyway.
      */
     private fun enqueue(method: String, path: String, node: JSONObject) {
+        if (isTombstoned(path)) return
         if (pending.get() > MAX_PENDING) return
         pending.incrementAndGet()
         writer.execute {
             try {
-                writeNow(method, path, node)
+                // v1.6: re-check at execution time — a position PATCH
+                // queued before its delivery finished must never land
+                // after the page's terminal "done" PUT and resurrect
+                // the node as done:false (customer page frozen on
+                // "on its way" forever).
+                if (!isTombstoned(path)) writeNow(method, path, node)
             } catch (e: Exception) {
                 // Offline / server hiccup: the next fix retries.
             } finally {
@@ -49,6 +55,28 @@ object FbClient {
     }
 
     private const val MAX_PENDING = 8
+
+    /**
+     * v1.6 tombstones: paths whose delivery has finished. Customer
+     * tokens are random and never reused, so tombstoning
+     * "live/<token>" forever (this process) is safe; the personal
+     * "me" token is never tombstoned. In-memory is enough: queued
+     * writes die with the process, and the persisted target list no
+     * longer contains a cleared token after a restart.
+     */
+    private val tombstones = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
+    fun tombstone(path: String) {
+        synchronized(tombstones) {
+            tombstones.add(path)
+            while (tombstones.size > 200) {
+                val it = tombstones.iterator()
+                if (it.hasNext()) { it.next(); it.remove() } else break
+            }
+        }
+    }
+
+    private fun isTombstoned(path: String): Boolean = tombstones.contains(path)
 
     /** Queue a PUT of [node] to /<path>.json (path segments are URL-encoded). */
     fun put(path: String, node: JSONObject) = enqueue("PUT", path, node)
