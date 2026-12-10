@@ -2411,7 +2411,7 @@
         })();
         renderDelivery();
         var FB_BASE = HK_FIREBASE_BASE;
-        var VIEWER_BASE = 'https://the customer viewer/?id=';
+        var VIEWER_BASE = HK_VIEWER_BASE;
         var liveMeOn = false;
         var liveMeToken = null;
         try{ liveMeToken = localStorage.getItem('hk_live_id') || null; }catch(e){ liveMeToken = null; }
