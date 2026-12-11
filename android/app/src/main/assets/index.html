@@ -289,7 +289,7 @@
       #mapZoomCtl{top:118px;}
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.45rem;}
-      .hk-marker{background:none;border:none;cursor:pointer;}
+      .hk-marker{position:absolute;left:0;top:0;will-change:transform;background:none;border:none;cursor:pointer;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
       .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
       .maplibregl-popup-close-button{font-size:1.3rem;padding:2px 8px;}
@@ -778,11 +778,26 @@
         }
         Marker.prototype._renderIcon = function(){
           var icon = this.opts.icon;
+          /* v1.9: NEVER wipe MapLibre's own classes. MapLibre puts
+             'maplibregl-marker' (position:absolute;left:0;top:0) on
+             this element; the old className assignment deleted it
+             on the dot<->truck icon swap, so the truck fell into
+             normal flow and rendered at the map's left edge, off
+             the road and off the route line (Jahid, 2026-12-11). */
+          var keep = [];
+          if(this.el.classList){
+            for(var i = 0; i < this.el.classList.length; i++){
+              var c = this.el.classList[i];
+              if(c.indexOf('maplibregl-') === 0) keep.push(c);
+            }
+          }
           if(icon && icon.html){
             this.el.innerHTML = icon.html;
-            if(icon.className) this.el.className = 'hk-marker ' + icon.className;
+            this.el.className = 'hk-marker' + (icon.className ? ' ' + icon.className : '') +
+              (keep.length ? ' ' + keep.join(' ') : '');
           } else {
             this.el.innerHTML = '<div class="hk-default-pin">📍</div>';
+            this.el.className = 'hk-marker' + (keep.length ? ' ' + keep.join(' ') : '');
           }
         };
         Marker.prototype._ensureGl = function(){
@@ -871,6 +886,27 @@
             }
             map.gl.addLayer({ id: self.id, type: 'line', source: self.id,
               layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint });
+          });
+          return this;
+        };
+        /* v1.9: move an existing line without recreating it — the
+           delivery route line is re-anchored to the truck on every
+           fix so it always starts where he actually is. */
+        Line.prototype.setLatLngs = function(latlngs){
+          this.coords = (latlngs || []).map(function(p){
+            return Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat];
+          });
+          var self = this, map = this.map;
+          if(!map) return this;
+          map.whenLoaded(function(){
+            if(self.map !== map) return;
+            try{
+              var src = map.gl.getSource(self.id);
+              if(src && typeof src.setData === 'function'){
+                src.setData({ type: 'Feature',
+                  geometry: { type: 'LineString', coordinates: self.coords } });
+              }
+            }catch(e){}
           });
           return this;
         };
@@ -2397,7 +2433,7 @@
             };
           }catch(e){ delRun = null; }
         })();
-        var delRouteLine = null, delNumMarkers = [];
+        var delRouteLine = null, delNumMarkers = [], delLineAnchorPos = null;
 
         function setDelMsg(t){
           var m = document.getElementById('delMsg');
@@ -2406,6 +2442,7 @@
         function clearDelRoute(){
           if(delRouteLine && leafletMap){ try{ leafletMap.removeLayer(delRouteLine); }catch(e){} }
           delRouteLine = null;
+          delLineAnchorPos = null;
           if(leafletMap){ delNumMarkers.forEach(function(mk){ try{ leafletMap.removeLayer(mk); }catch(e){} }); }
           delNumMarkers = [];
         }
@@ -2421,6 +2458,10 @@
             pts = [delRun.startPos].concat(delRun.orderIds.slice(delRun.idx).map(function(id){ return pinById(id); }).filter(Boolean));
           }
           if(pts.length > 1){
+            /* v1.9: the line starts AT the truck, not at wherever
+               the plan was computed from. */
+            var meNow = (typeof delCurrentPos === 'function') ? delCurrentPos() : null;
+            if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             delRouteLine = L.polyline(latlngs, delRun.fallback
               ? { color: '#9333ea', weight: 5, opacity: 0.85, dashArray: '8 8' }
@@ -2722,6 +2763,29 @@
                 return; /* the completion path re-plans itself */
               }
             } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
+          }
+          /* v1.9: keep the purple line starting at the truck on
+             every fix (throttled by movement), trimming the part
+             of the planned geometry already behind him. Off the
+             planned road, the line honestly connects from him back
+             to the route instead of floating on the highway. */
+          if(delRouteLine && typeof delRouteLine.setLatLngs === 'function' &&
+             (!delLineAnchorPos || navDistM(me, delLineAnchorPos) > 10)){
+            delLineAnchorPos = { lat: me.lat, lng: me.lng };
+            var linePts = null;
+            if(delRun.geometry && delRun.geometry.length > 1){
+              var g = delRun.geometry, bestI = 0, bestD = Infinity;
+              for(var gi = 0; gi < g.length; gi++){
+                var gd = navDistM(me, g[gi]);
+                if(gd < bestD){ bestD = gd; bestI = gi; }
+              }
+              linePts = (bestD <= 150) ? [me].concat(g.slice(bestI)) : [me].concat(g);
+            } else {
+              linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
+                .map(function(id){ return pinById(id); }).filter(Boolean));
+            }
+            if(linePts && linePts.length > 1)
+              delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
           if(!navLive && delRun.planAnchor){
             if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
@@ -3636,7 +3700,7 @@
             bearing: (hkNavHeading == null ? 0 : hkNavHeading),
             pitch: 52,
             paddingTop: Math.round(h * 0.42), /* truck low, road ahead fills the frame */
-            duration: instant ? 600 : 900
+            duration: instant ? 600 : 650 /* v1.9: tighter ease — less camera lag behind the truck at speed */
           });
         } else {
           leafletMap.hkEaseCamera({
