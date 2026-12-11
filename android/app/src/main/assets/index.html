@@ -222,6 +222,10 @@
         width:100%;min-height:54px;margin-top:14px;border:none;border-radius:14px;
         background:var(--teal);color:#fff;font-size:1.12rem;font-weight:700;
       }
+      .btn-cancel{
+        width:100%;min-height:54px;margin-top:10px;border:2px solid var(--line);border-radius:14px;
+        background:var(--surface);color:var(--ink);font-size:1.12rem;font-weight:700;font-family:inherit;
+      }
       .trip-item{
         display:flex;justify-content:space-between;gap:10px;align-items:center;
         background:var(--surface2);border-radius:12px;padding:12px 14px;margin-top:10px;
@@ -566,6 +570,19 @@
             <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
+            <button class="btn-primary" type="button" id="profileEditBtn" data-i18n="editProfileBtn">✏️ Edit name &amp; phone</button>
+            <div id="profileEditBox" style="display:none;">
+              <div class="fld">
+                <label for="editName" data-i18n="yourName">Your name</label>
+                <input id="editName" type="text" autocomplete="name" />
+                <label for="editPhone" data-i18n="phoneLabel">Phone number</label>
+                <input id="editPhone" type="tel" autocomplete="tel" />
+              </div>
+              <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
+              <button class="btn-primary" type="button" id="profileSaveBtn" data-i18n="saveBtn">Save</button>
+              <button class="btn-cancel" type="button" id="profileCancelBtn" data-i18n="cancelBtn">Cancel</button>
+            </div>
+            <p id="profileSavedMsg" style="display:none;margin-top:10px;font-weight:700;color:var(--teal);" data-i18n="profileSaved">Saved ✓</p>
           </div>
 
           <div class="card">
@@ -1154,6 +1171,10 @@
         legsTitle: 'Today\'s delivery trips',
         legsEmpty: 'No delivery trips recorded yet today.',
         profileTitle: 'My profile',
+        editProfileBtn: '✏️ Edit name & phone',
+        saveBtn: 'Save',
+        cancelBtn: 'Cancel',
+        profileSaved: 'Saved ✓',
         fbText: 'The live map could not load. Check the internet connection and reopen the app.'
       },
         ar: {
@@ -1300,6 +1321,10 @@
         legsTitle: 'رحلات توصيل اليوم',
         legsEmpty: 'لا رحلات توصيل مسجّلة بعد اليوم.',
         profileTitle: 'ملفي الشخصي',
+        editProfileBtn: '✏️ تعديل الاسم ورقم الهاتف',
+        saveBtn: 'حفظ',
+        cancelBtn: 'إلغاء',
+        profileSaved: 'تم الحفظ ✓',
         fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.'
       }
       };
@@ -1501,6 +1526,54 @@
         var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
         var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
       }
+      /* v2.1: fix a name/phone typed wrong at first setup (Jahid's
+         own profile said "Ahid"). Save writes the same identity
+         store setup uses, then re-hands identity + live targets to
+         the native side — the fleet writer reads the stored
+         identity on every write and live targets are rebuilt from
+         hkMyName()/hkMyPhone(), so the GM panel and any active
+         customer link pick up the correction with no reinstall.
+         Role, Device ID and PIN are untouched. */
+      function profileEditShow(show){
+        var box = document.getElementById('profileEditBox');
+        if(box) box.style.display = show ? 'block' : 'none';
+        var msg = document.getElementById('profileEditMsg');
+        if(msg) msg.style.display = 'none';
+      }
+      var profileEditBtn = document.getElementById('profileEditBtn');
+      if(profileEditBtn) profileEditBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var en = document.getElementById('editName'); if(en) en.value = hkIdentity.name || '';
+        var ep = document.getElementById('editPhone'); if(ep) ep.value = hkIdentity.phone || '';
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'none';
+        profileEditShow(true);
+        if(en && en.focus) en.focus();
+      });
+      var profileCancelBtn = document.getElementById('profileCancelBtn');
+      if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      var profileSaveBtn = document.getElementById('profileSaveBtn');
+      if(profileSaveBtn) profileSaveBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var name = (document.getElementById('editName').value || '').trim();
+        var phone = (document.getElementById('editPhone').value || '').trim();
+        if(!name){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = T('nameRequired'); msg.style.display = 'block'; }
+          return;
+        }
+        hkIdentity.name = name;
+        hkIdentity.phone = phone;
+        saveIdentity();
+        currentName = name;
+        renderGreeting();
+        renderProfile();
+        var ln = document.getElementById('loginName'); if(ln) ln.value = name;
+        hkNativeSetIdentity();
+        hkSyncFleetState();
+        if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        profileEditShow(false);
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'block';
+      });
 
         function showMapFallback(){
           var live = document.getElementById('osmMap');
