@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>HK Cosmetics</title>
+    <title>Hong Kong Cosmetics Trading — Smart Delivery Services</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -99,7 +99,7 @@
       }
       .login-band .brand-logo{width:78px;height:78px;border-radius:19px;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(0,0,0,.25);display:block;}
       .topbar .brand-logo-sm{width:42px;height:42px;border-radius:12px;flex-shrink:0;}
-      .login-band h1{font-size:2rem;margin:10px 0 4px;line-height:1.2;}
+      .login-band h1{font-size:1.6rem;margin:10px 0 4px;line-height:1.2;}
       .login-band p{margin:0;font-size:1.05rem;opacity:.92;}
       .login-card{
         background:var(--surface);
@@ -222,6 +222,10 @@
         width:100%;min-height:54px;margin-top:14px;border:none;border-radius:14px;
         background:var(--teal);color:#fff;font-size:1.12rem;font-weight:700;
       }
+      .btn-cancel{
+        width:100%;min-height:54px;margin-top:10px;border:2px solid var(--line);border-radius:14px;
+        background:var(--surface);color:var(--ink);font-size:1.12rem;font-weight:700;font-family:inherit;
+      }
       .trip-item{
         display:flex;justify-content:space-between;gap:10px;align-items:center;
         background:var(--surface2);border-radius:12px;padding:12px 14px;margin-top:10px;
@@ -308,7 +312,10 @@
       .place-row.map-selected{border-color:var(--teal);background:var(--teal-soft);}
       .pin-wrap{background:none;border:none;}
       .pin{width:30px;height:30px;border-radius:50%;background:#e4572e;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.95rem;}
-      .car-badge{width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
+      .car-badge{width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
+      /* v2.0: inner truck glyph rotates so the front faces along
+         the road (same badge as viewer + GM panel). */
+      .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
       .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
@@ -379,8 +386,8 @@
       <div class="wrap">
         <div class="login-band">
           <img class="brand-logo" src="logo.png" alt="HK Cosmetics" />
-          <h1>Hongkong Cosmetics</h1>
-          <p data-i18n="appTagline">Live location &amp; delivery — Hongkong Cosmetics.</p>
+          <h1>Hong Kong Cosmetics Trading<br><span style="font-size:.72em;font-weight:700;">Smart Delivery Services</span></h1>
+          <p data-i18n="appTagline">Live location &amp; delivery for the company.</p>
         </div>
 
         <div class="lang-box">
@@ -429,6 +436,7 @@
           <div style="display:flex;gap:10px;align-items:center;">
             <img class="brand-logo-sm" src="logo.png" alt="" aria-hidden="true" />
             <div>
+            <div style="font-weight:800;color:var(--teal);font-size:.95rem;line-height:1.3;">Hong Kong Cosmetics Trading<br><span style="font-weight:700;">Smart Delivery Services</span></div>
             <h2 id="greetTitle">Hello</h2>
             <div class="track-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="trackingOn">Tracking ON</span></div>
             </div>
@@ -562,6 +570,19 @@
             <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
+            <button class="btn-primary" type="button" id="profileEditBtn" data-i18n="editProfileBtn">✏️ Edit name &amp; phone</button>
+            <div id="profileEditBox" style="display:none;">
+              <div class="fld">
+                <label for="editName" data-i18n="yourName">Your name</label>
+                <input id="editName" type="text" autocomplete="name" />
+                <label for="editPhone" data-i18n="phoneLabel">Phone number</label>
+                <input id="editPhone" type="tel" autocomplete="tel" />
+              </div>
+              <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
+              <button class="btn-primary" type="button" id="profileSaveBtn" data-i18n="saveBtn">Save</button>
+              <button class="btn-cancel" type="button" id="profileCancelBtn" data-i18n="cancelBtn">Cancel</button>
+            </div>
+            <p id="profileSavedMsg" style="display:none;margin-top:10px;font-weight:700;color:var(--teal);" data-i18n="profileSaved">Saved ✓</p>
           </div>
 
           <div class="card">
@@ -585,7 +606,7 @@
               <button class="lang-btn" type="button" data-lang="ar">العربية</button>
             </div>
           </div>
-          <p style="text-align:center;color:var(--ink-soft);font-size:.9rem;">HK Cosmetics · Hongkong Cosmetics Trading</p>
+          <p style="text-align:center;color:var(--ink-soft);font-size:.9rem;">Hong Kong Cosmetics Trading — Smart Delivery Services</p>
         </section>
 
       </div>
@@ -627,6 +648,7 @@
           this.handlers = { click: [], popupopen: [] };
           this.currentPopup = null;
           this.hkOnGesture = null;
+          this.hkOnRotate = null; /* v2.0: bearing changed */
           this.gl = new maplibregl.Map({
             container: id,
             style: { version: 8, sources: {}, layers: [
@@ -656,6 +678,11 @@
                 try{ self.hkOnGesture(evName); }catch(err){}
               }
             });
+          });
+          this.gl.on('rotate', function(){
+            if(typeof self.hkOnRotate === 'function'){
+              try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
+            }
           });
         }
         MapWrap.prototype.whenLoaded = function(fn){
@@ -720,6 +747,9 @@
         MapWrap.prototype.hkZoomBy = function(delta){
           try{ this.gl.easeTo({ zoom: this.gl.getZoom() + delta, duration: 300, essential: true }); }catch(e){}
         };
+        MapWrap.prototype.hkBearing = function(){
+          try{ return (typeof this.gl.getBearing === 'function') ? this.gl.getBearing() : 0; }catch(e){ return 0; }
+        };
         MapWrap.prototype.hkHeight = function(){
           try{ return this.gl.getContainer().clientHeight || 380; }catch(e){ return 380; }
         };
@@ -762,6 +792,7 @@
           this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
           this.opts = opts || {};
           this.map = null; this.group = null; this.popupHtml = null; this.popup = null;
+          this.rotation = null; /* v2.0: truck facing, deg clockwise from north */
           this.el = document.createElement('div');
           this.el.className = 'hk-marker';
           if(this.opts.interactive === false) this.el.style.pointerEvents = 'none';
@@ -799,6 +830,27 @@
             this.el.innerHTML = '<div class="hk-default-pin">📍</div>';
             this.el.className = 'hk-marker' + (keep.length ? ' ' + keep.join(' ') : '');
           }
+          this._applyRotation();
+        };
+        /* v2.0: rotate ONLY the inner truck glyph (badge circle
+           stays put); callers pass heading - mapBearing so the
+           front points along the road in follow, north and free
+           modes alike. Shortest-arc so it never spins the long way. */
+        Marker.prototype._applyRotation = function(){
+          if(this.rotation == null || !this.el.querySelector) return;
+          var rot = this.el.querySelector('.hk-truck-rot');
+          if(rot) rot.style.transform = 'rotate(' + this.rotation + 'deg)';
+        };
+        Marker.prototype.setRotation = function(deg){
+          if(typeof deg !== 'number' || !isFinite(deg)) return this;
+          var next = ((deg % 360) + 360) % 360;
+          if(this.rotation != null){
+            var diff = ((next - this.rotation + 540) % 360) - 180;
+            next = this.rotation + diff;
+          }
+          this.rotation = next;
+          this._applyRotation();
+          return this;
         };
         Marker.prototype._ensureGl = function(){
           if(this.glMarker || !this.map) return;
@@ -978,7 +1030,7 @@
         en: {
         speech: 'en-US',
         greeting: 'Hello, ',
-        appTagline: 'Map, chat and traffic — all in one app, even without internet.',
+        appTagline: 'Live location & delivery for the company.',
         langLabel: 'Choose your language',
         yourName: 'Your name',
         pinLabel: 'PIN number',
@@ -1119,12 +1171,16 @@
         legsTitle: 'Today\'s delivery trips',
         legsEmpty: 'No delivery trips recorded yet today.',
         profileTitle: 'My profile',
+        editProfileBtn: '✏️ Edit name & phone',
+        saveBtn: 'Save',
+        cancelBtn: 'Cancel',
+        profileSaved: 'Saved ✓',
         fbText: 'The live map could not load. Check the internet connection and reopen the app.'
       },
         ar: {
         speech: 'ar-AE',
         greeting: 'مرحبًا، ',
-        appTagline: 'الخريطة والدردشة وحركة المرور — كل شيء في تطبيق واحد، حتى بدون إنترنت.',
+        appTagline: 'الموقع المباشر والتوصيل للشركة.',
         langLabel: 'اختر لغتك',
         yourName: 'اسمك',
         pinLabel: 'رقم PIN',
@@ -1265,6 +1321,10 @@
         legsTitle: 'رحلات توصيل اليوم',
         legsEmpty: 'لا رحلات توصيل مسجّلة بعد اليوم.',
         profileTitle: 'ملفي الشخصي',
+        editProfileBtn: '✏️ تعديل الاسم ورقم الهاتف',
+        saveBtn: 'حفظ',
+        cancelBtn: 'إلغاء',
+        profileSaved: 'تم الحفظ ✓',
         fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.'
       }
       };
@@ -1466,6 +1526,54 @@
         var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
         var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
       }
+      /* v2.1: fix a name/phone typed wrong at first setup (Jahid's
+         own profile said "Ahid"). Save writes the same identity
+         store setup uses, then re-hands identity + live targets to
+         the native side — the fleet writer reads the stored
+         identity on every write and live targets are rebuilt from
+         hkMyName()/hkMyPhone(), so the GM panel and any active
+         customer link pick up the correction with no reinstall.
+         Role, Device ID and PIN are untouched. */
+      function profileEditShow(show){
+        var box = document.getElementById('profileEditBox');
+        if(box) box.style.display = show ? 'block' : 'none';
+        var msg = document.getElementById('profileEditMsg');
+        if(msg) msg.style.display = 'none';
+      }
+      var profileEditBtn = document.getElementById('profileEditBtn');
+      if(profileEditBtn) profileEditBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var en = document.getElementById('editName'); if(en) en.value = hkIdentity.name || '';
+        var ep = document.getElementById('editPhone'); if(ep) ep.value = hkIdentity.phone || '';
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'none';
+        profileEditShow(true);
+        if(en && en.focus) en.focus();
+      });
+      var profileCancelBtn = document.getElementById('profileCancelBtn');
+      if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      var profileSaveBtn = document.getElementById('profileSaveBtn');
+      if(profileSaveBtn) profileSaveBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var name = (document.getElementById('editName').value || '').trim();
+        var phone = (document.getElementById('editPhone').value || '').trim();
+        if(!name){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = T('nameRequired'); msg.style.display = 'block'; }
+          return;
+        }
+        hkIdentity.name = name;
+        hkIdentity.phone = phone;
+        saveIdentity();
+        currentName = name;
+        renderGreeting();
+        renderProfile();
+        var ln = document.getElementById('loginName'); if(ln) ln.value = name;
+        hkNativeSetIdentity();
+        hkSyncFleetState();
+        if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        profileEditShow(false);
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'block';
+      });
 
         function showMapFallback(){
           var live = document.getElementById('osmMap');
@@ -2258,12 +2366,33 @@
            delivery car, not a dot — the swap happens on the next fix
            after the run starts/ends, on both position markers (the
            map-page dot and the live-navigation dot). */
+        /* v2.0: top-down truck (blue cab = front, pointing up =
+           north) inside the badge, so rotating the glyph by the
+           heading makes the front face along the road — the 🚚
+           emoji faces sideways and cannot show direction. Same
+           badge as the customer viewer and GM panel. */
+        var HK_TRUCK_SVG = '<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true">' +
+              '<rect x="5.5" y="8" width="13" height="12.5" rx="2" fill="#f59e0b" stroke="#92400e" stroke-width="1.2"/>' +
+              '<rect x="7" y="2" width="10" height="6.5" rx="2" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2"/>' +
+              '<rect x="8.8" y="3.4" width="6.4" height="2.6" rx="1" fill="#bfdbfe"/></svg>';
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
-            html: '<div class="car-badge">🚚</div>',
-            iconSize: [36, 36], iconAnchor: [18, 18]
+            html: '<div class="car-badge"><div class="hk-truck-rot">' + HK_TRUCK_SVG + '</div></div>',
+            iconSize: [38, 38], iconAnchor: [19, 19]
           });
+        }
+        /* Face both position markers along the travel direction:
+           heading minus the map's own bearing (follow mode: map
+           already heading-up, so the truck simply points up). */
+        function hkFaceTruckMarkers(){
+          if(typeof hkNavHeading === 'undefined' || hkNavHeading == null) return;
+          var bearing = (leafletMap && leafletMap.hkBearing) ? leafletMap.hkBearing() : 0;
+          var rot = hkNavHeading - bearing;
+          if(typeof liveLocMarker !== 'undefined' && liveLocMarker && liveLocMarker.setRotation)
+            liveLocMarker.setRotation(rot);
+          if(typeof navMarker !== 'undefined' && navMarker && navMarker.setRotation)
+            navMarker.setRotation(rot);
         }
         function posMarkerIcon(){
           return (typeof delRun !== 'undefined' && delRun) ? carIcon() : blueDotIcon();
@@ -2957,6 +3086,7 @@
         try{ liveMeToken = localStorage.getItem('hk_live_id') || null; }catch(e){ liveMeToken = null; }
         var liveWatchId = null;
         var liveLastFix = null;   /* {lat,lng,t} — last fix seen */
+        var liveHeading = null;   /* v2.0: smoothed travel heading, published so viewer/panel trucks face the road */
         var liveLastWrite = null; /* {lat,lng,t} — last fix published */
         var liveMeFail = false;
         var liveDelFailShown = false;
@@ -3229,6 +3359,15 @@
           if(typeof hkNavOnFix === 'function') hkNavOnFix(pos); /* v1.8 navigation camera */
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var kmh = liveSpeedKmh(pos);
+          /* v2.0 heading: GPS heading when moving, else bearing of
+             travel; kept while stopped so the truck never spins. */
+          var rawHeading = null;
+          if(typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) &&
+             pos.coords.heading >= 0 && (kmh || 0) > 5) rawHeading = pos.coords.heading;
+          else if(liveLastFix && navDistM(me, liveLastFix) >= 8 && (kmh || 0) > 3 &&
+                  typeof hkBearingDeg === 'function') rawHeading = hkBearingDeg(liveLastFix, me);
+          if(rawHeading != null && typeof hkSmoothHeading === 'function')
+            liveHeading = hkSmoothHeading(liveHeading, rawHeading, 0.4);
           liveLastFix = { lat: me.lat, lng: me.lng, t: Date.now() };
           if(!liveMeOn && !liveHasRunTokens()) return;
           if(liveNativeActive) return; /* v4.6: the native service publishes from its own GPS now */
@@ -3237,9 +3376,9 @@
              the page-published fallback tracks as closely. */
           if(liveLastWrite && (now - liveLastWrite.t) < 4000 && navDistM(me, liveLastWrite) <= 10) return;
           liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
-          livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now);
+          livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now, liveHeading);
         }
-        function livePublish(me, kmh, fixTs){
+        function livePublish(me, kmh, fixTs, heading){
           var ts = Date.now();
           if(typeof fixTs !== 'number' || !(fixTs > 0)) fixTs = ts;
           if(liveMeOn && liveMeToken){
@@ -3249,6 +3388,7 @@
             var mePayload = {
               kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
               lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
+              heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
             };
             var rf = liveMeRunFields();
@@ -3271,6 +3411,7 @@
               fbPatch(tok, {
                 kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
+                heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
                 etaMins: (cumDur2 > 0) ? Math.max(1, Math.round(cumDur2 / 60)) : null,
                 lang: curLang, done: false
@@ -3322,6 +3463,7 @@
             jobs.push(fbPut(tok, {
               kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
+              heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
               etaMins: (cumDur3 > 0) ? Math.max(1, Math.round(cumDur3 / 60)) : null,
               lang: curLang, done: false
@@ -3736,6 +3878,7 @@
         }
         if(kmh != null) hkNavSpeedKmh = kmh;
         hkNavLastPos = me; hkNavLastTs = ts;
+        if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
       }
@@ -3813,6 +3956,7 @@
                behaviour) and offer one-tap recenter. */
             if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavSetMode('free');
           };
+          map.hkOnRotate = function(){ if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); };
           drawSavedPinMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
           map.on('click', function(e){ openPinDraft(e.latlng); });
