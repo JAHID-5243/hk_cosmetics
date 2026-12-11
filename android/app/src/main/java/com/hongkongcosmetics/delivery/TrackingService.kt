@@ -91,7 +91,7 @@ class TrackingService : Service(), LocationListener {
                     val ageMs = System.currentTimeMillis() - fix.time
                     val kmh = if (ageMs > 60_000) 0 else speedKmhOf(fix)
                     LiveShare.writeAll(
-                        this@TrackingService, fix.latitude, fix.longitude, kmh, fix.time
+                        this@TrackingService, fix.latitude, fix.longitude, kmh, fix.time, headingOf(fix)
                     )
                     lastLiveWriteMs = System.currentTimeMillis()
                     lastLiveWriteLoc = Location(fix)
@@ -339,6 +339,20 @@ class TrackingService : Service(), LocationListener {
         return Math.round(location.speed * 3.6f)
     }
 
+    // v2.0: last known travel heading (degrees clockwise from
+    // north), published on fleet + live nodes so the GM panel and
+    // customer viewer trucks face along the road. Updated only
+    // while actually moving; kept while stopped so the truck
+    // never spins at a standstill. Null until first movement.
+    private var lastHeading: Int? = null
+
+    private fun headingOf(location: Location): Int? {
+        if (location.hasBearing() && location.hasSpeed() && location.speed >= 1.4f) {
+            lastHeading = Math.round(location.bearing)
+        }
+        return lastHeading
+    }
+
     /**
      * Fleet write cadence: ≥12 s apart or ≥25 m moved while idle;
      * ≥5 s or ≥15 m while customer live links are active (v1.4) so
@@ -370,6 +384,7 @@ class TrackingService : Service(), LocationListener {
         node.put("lat", location.latitude)
         node.put("lng", location.longitude)
         node.put("speedKmh", kmh ?: JSONObject.NULL)
+        node.put("heading", headingOf(location) ?: JSONObject.NULL)
         node.put("moving", location.hasSpeed() && location.speed >= MOVING_SPEED_MS)
         val battery = Identity.batteryPercent(this)
         node.put("battery", if (battery >= 0) battery else JSONObject.NULL)
@@ -396,7 +411,7 @@ class TrackingService : Service(), LocationListener {
         if (!due) return
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
-        LiveShare.writeAll(this, location.latitude, location.longitude, speedKmhOf(location), location.time)
+        LiveShare.writeAll(this, location.latitude, location.longitude, speedKmhOf(location), location.time, headingOf(location))
     }
 
     companion object {

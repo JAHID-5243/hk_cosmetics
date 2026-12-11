@@ -119,7 +119,7 @@ object LiveShare {
      * re-read at execution time so a target cleared a moment ago is
      * never written again.
      */
-    fun writeAll(context: Context, lat: Double, lng: Double, speedKmh: Int?, fixTs: Long = System.currentTimeMillis()) {
+    fun writeAll(context: Context, lat: Double, lng: Double, speedKmh: Int?, fixTs: Long = System.currentTimeMillis(), heading: Int? = null) {
         val arr = targets(context.applicationContext)
         if (arr.length() == 0) return
         val ts = System.currentTimeMillis()
@@ -127,7 +127,7 @@ object LiveShare {
             val t = arr.optJSONObject(i) ?: continue
             val id = t.optString("id")
             if (id.isEmpty()) continue
-            FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts, fixTs))
+            FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts, fixTs, heading))
         }
     }
 
@@ -145,10 +145,14 @@ object LiveShare {
         lng: Double,
         speedKmh: Int?,
         ts: Long,
-        fixTs: Long
+        fixTs: Long,
+        heading: Int? = null
     ): JSONObject {
         val node = JSONObject()
         val speedVal: Any = speedKmh ?: JSONObject.NULL
+        // v2.0: travel heading so the viewer truck faces the road;
+        // null (PATCH-deletes) until the phone has moved once.
+        val headingVal: Any = heading ?: JSONObject.NULL
         if (t.optString("kind") == "stop") {
             node.put("kind", "delivery")
             node.put("driverName", t.optString("driverName"))
@@ -156,6 +160,7 @@ object LiveShare {
             node.put("driverLat", lat)
             node.put("driverLng", lng)
             node.put("speedKmh", speedVal)
+            node.put("heading", headingVal)
             node.put("ts", ts)
             // v1.5: when the GPS fix was actually taken — the viewer
             // judges freshness on this, so a heartbeat re-write of an
@@ -189,6 +194,7 @@ object LiveShare {
             node.put("lat", lat)
             node.put("lng", lng)
             node.put("speedKmh", speedVal)
+            node.put("heading", headingVal)
             node.put("ts", ts)
             node.put("fixTs", fixTs)
             // Optional delivery fields pass through (present only
