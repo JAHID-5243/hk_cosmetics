@@ -397,7 +397,11 @@ class TrackingService : Service(), LocationListener {
         node.put("pinnedToday", state.optInt("pinnedToday", 0))
         node.put("liveLinks", state.optJSONArray("liveLinks") ?: JSONArray())
         node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
-        FbClient.put("fleet/" + identity.optString("personId"), node)
+        // v2.3: PATCH, not PUT — customer star feedback lives under
+        // fleet/<personId>/feedback/<token>; a PUT would wipe it on
+        // every position write. Every managed key is present in the
+        // payload (null deletes), so PATCH keeps the node exact.
+        FbClient.patch("fleet/" + identity.optString("personId"), node)
     }
 
     /** Customer live-link writes: ≥4 s apart or ≥10 m moved, targets only. */

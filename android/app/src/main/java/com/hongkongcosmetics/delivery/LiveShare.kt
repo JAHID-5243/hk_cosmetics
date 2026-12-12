@@ -156,6 +156,9 @@ object LiveShare {
         if (t.optString("kind") == "stop") {
             node.put("kind", "delivery")
             node.put("driverName", t.optString("driverName"))
+            // v2.3: fleet personId so the viewer can file star
+            // feedback under fleet/<driverId>/feedback/<token>.
+            node.put("driverId", t.optString("driverId").ifEmpty { JSONObject.NULL })
             node.put("phone", phoneVal(t))
             node.put("driverLat", lat)
             node.put("driverLng", lng)
