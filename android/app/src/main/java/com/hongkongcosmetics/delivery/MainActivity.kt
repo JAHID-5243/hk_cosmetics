@@ -293,6 +293,22 @@ class MainActivity : Activity() {
         /** A shared location waiting for the page, or "". */
         @JavascriptInterface
         fun getSharedLocation(): String = sharedLocJson
+
+        /**
+         * v2.7 update checker: open a web link in the system
+         * browser (Chrome). The WebView cannot download/install
+         * an APK itself, so the update banner hands the APK URL
+         * out through an ACTION_VIEW intent; Android then asks
+         * the driver to tap Install, as required for sideloads.
+         * http(s) only — the page can never launch other schemes
+         * through this door.
+         */
+        @JavascriptInterface
+        fun openUrl(url: String) {
+            val u = url.trim()
+            if (!u.startsWith("https://") && !u.startsWith("http://")) return
+            mainHandler.post { openExternalLink(u) }
+        }
     }
 
     // ------------------------------------------------------------------
