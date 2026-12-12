@@ -338,6 +338,7 @@
       .chat-msg{max-width:82%;padding:8px 11px;border-radius:14px;font-size:.97rem;line-height:1.4;overflow-wrap:anywhere;}
       .chat-msg .cm-who{display:block;font-size:.76rem;font-weight:700;opacity:.75;margin-bottom:2px;}
       .chat-msg .cm-time{display:block;font-size:.72rem;opacity:.6;margin-top:3px;}
+      .chat-msg .cm-orig{display:block;font-size:.82em;opacity:.72;margin-top:3px;}
       .cm-cust{align-self:flex-start;background:var(--surface2);border:1px solid var(--line);border-start-start-radius:4px;}
       .cm-gm{align-self:flex-start;background:#e8f3e2;border:1px solid #b7d9a8;border-start-start-radius:4px;}
       @media (prefers-color-scheme: dark){.cm-gm{background:#274a1e;border-color:#3f612f;}}
@@ -1372,6 +1373,7 @@
         if(typeof refreshSharePanel === 'function') refreshSharePanel();
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
         if(typeof hkNavRenderControls === 'function') hkNavRenderControls();
+        if(typeof renderChatCard === 'function') renderChatCard(); /* v2.6: re-translate chat into the new UI language */
         renderToday();
         renderProfile();
         renderLoginMode();
@@ -3625,6 +3627,96 @@
            delivery's terminal PUT replaces the node. The card polls
            while threads exist. All message text renders through
            textContent — never innerHTML. */
+        /* v2.6: chat auto-translate (MyMemory free API, no key, CORS ok).
+           Every sent message carries the sender's UI lang; old messages
+           without lang are detected by script. On display, a message in
+           another language is translated into MY UI language: translated
+           text big, original smaller below with a 🌐 marker. Same lang,
+           very short / emoji / number-only, or any API failure/limit ->
+           original only; translation can never break the chat. Results
+           cached in localStorage (hash+src+tgt) so repeats cost nothing. */
+        var hkTrMem = {}, hkTrPending = {};
+        function hkTrDetect(text){
+          var s = String(text || '');
+          if(/[一-鿿㐀-䶿]/.test(s)) return 'zh';
+          if(/[؀-ۿݐ-ݿ]/.test(s)) return 'ar';
+          if(/[ঀ-৿]/.test(s)) return 'bn';
+          if(/[ऀ-ॿ]/.test(s)) return 'hi';
+          if(/[ഀ-ൿ]/.test(s)) return 'ml';
+          return 'en';
+        }
+        function hkTrMsgLang(m){
+          var l = (m && typeof m.lang === 'string') ? m.lang.toLowerCase().slice(0, 2) : '';
+          return /^[a-z]{2}$/.test(l) ? l : hkTrDetect(m && m.text);
+        }
+        function hkTrSkip(text){
+          var s = String(text || '').trim();
+          if(s.length < 3) return true;
+          return !/[A-Za-zÀ-ɏ؀-ۿऀ-ॿঀ-৿ഀ-ൿ㐀-鿿]/.test(s);
+        }
+        function hkTrHash(s){
+          var h1 = 5381, h2 = 52711, i, c;
+          for(i = 0; i < s.length; i++){ c = s.charCodeAt(i); h1 = ((h1 * 33) ^ c) >>> 0; h2 = ((h2 * 31) + c) >>> 0; }
+          return h1.toString(36) + '.' + h2.toString(36) + '.' + s.length;
+        }
+        function hkTrCacheGet(key){
+          if(Object.prototype.hasOwnProperty.call(hkTrMem, key)) return hkTrMem[key];
+          try{
+            var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+            if(all && typeof all[key] === 'string'){ hkTrMem[key] = all[key]; return all[key]; }
+          }catch(e){}
+          return null;
+        }
+        function hkTrCacheSet(key, val){
+          hkTrMem[key] = val;
+          try{
+            var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+            if(!all || typeof all !== 'object') all = {};
+            if(Object.keys(all).length > 200) all = {};
+            all[key] = val;
+            localStorage.setItem('hk_tr_cache_v1', JSON.stringify(all));
+          }catch(e){}
+        }
+        function hkTrCode(l){ return l === 'zh' ? 'zh-CN' : l; }
+        function hkTrTranslate(text, src, tgt){
+          var key = hkTrHash(text) + '|' + src + '|' + tgt;
+          var hit = hkTrCacheGet(key);
+          if(hit) return Promise.resolve(hit);
+          if(hkTrPending[key]) return hkTrPending[key];
+          if(typeof fetch !== 'function') return Promise.resolve(null);
+          var p = fetch('https://api.mymemory.translated.net/get?q=' +
+              encodeURIComponent(String(text).slice(0, 500)) +
+              '&langpair=' + encodeURIComponent(hkTrCode(src) + '|' + hkTrCode(tgt)))
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              var tr = (d && d.responseData && typeof d.responseData.translatedText === 'string')
+                ? d.responseData.translatedText.trim() : '';
+              var st = d ? String(d.responseStatus) : '';
+              if(!tr || (st && st !== '200') ||
+                 /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID (SOURCE|TARGET|EMAIL)|NO QUERY SPECIFIED/i.test(tr))
+                return null;
+              if(tr === String(text).trim()) return null;
+              hkTrCacheSet(key, tr);
+              return tr;
+            })
+            .catch(function(){ return null; })
+            .then(function(v){ delete hkTrPending[key]; return v; });
+          hkTrPending[key] = p;
+          return p;
+        }
+        function hkTrApply(txEl, origEl, m, myLang){
+          try{
+            var src = hkTrMsgLang(m);
+            if(!myLang || src === myLang || hkTrSkip(m.text)) return;
+            hkTrTranslate(m.text, src, myLang).then(function(tr){
+              if(!tr) return;
+              txEl.textContent = tr;
+              origEl.textContent = '🌐 ' + m.text;
+              origEl.style.display = 'block';
+            });
+          }catch(e){}
+        }
+
         var chatThreadSig = '';
         var chatMsgSigs = {};
         var chatTimer = null;
@@ -3650,7 +3742,7 @@
           var box = document.querySelector('#chatThreads [data-chat-msgs="' + token + '"]');
           if(!box) return;
           var msgs = chatSortedMsgs(chatObj);
-          var sig = msgs.map(function(m){ return m.from + ':' + m.ts + ':' + m.text; }).join('|');
+          var sig = curLang + '|' + msgs.map(function(m){ return m.from + ':' + m.ts + ':' + (m.lang || '') + ':' + m.text; }).join('|');
           if(chatMsgSigs[token] === sig) return;
           chatMsgSigs[token] = sig;
           box.innerHTML = '';
@@ -3668,7 +3760,10 @@
             who.textContent = m.from === 'driver' ? T('chatYou') : (m.from === 'gm' ? T('chatOffice') : T('chatCustomer'));
             var tx = document.createElement('span');
             tx.textContent = m.text;
-            b.appendChild(who); b.appendChild(tx);
+            var orig = document.createElement('span');
+            orig.className = 'cm-orig'; orig.style.display = 'none';
+            b.appendChild(who); b.appendChild(tx); b.appendChild(orig);
+            hkTrApply(tx, orig, m, curLang);
             if(typeof m.ts === 'number' && m.ts > 0){
               var tm = document.createElement('span');
               tm.className = 'cm-time';
@@ -3689,7 +3784,7 @@
           var text = (input.value || '').slice(0, 500).trim();
           if(!text) return;
           input.value = '';
-          fbPostChat(token, { from: 'driver', text: text, ts: Date.now() })
+          fbPostChat(token, { from: 'driver', text: text, ts: Date.now(), lang: curLang })
             .then(function(){ chatFetchThread(token); })
             .catch(function(){});
         }
@@ -3743,7 +3838,7 @@
         /* Test hook (same pattern as the panel's HKFleet and the
            viewer's HKViewer): lets the offline harness drive the
            chat without waiting for the 7 s poll. */
-        window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard };
+        window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard, trDetect: hkTrDetect, trMsgLang: hkTrMsgLang };
       /* ---------- v1.8 Google-Maps-like navigation camera ----------
          Jahid's five complaints, fixed together: (1) search sits ON
          the map (overlay bar above), (2) the map rotates heading-up
