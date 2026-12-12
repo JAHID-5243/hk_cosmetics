@@ -19,6 +19,15 @@
     <!-- Ask once at setup for a battery-optimisation exemption, so the
          phone's battery management does not kill the tracking service -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Accident Alert: mic for Voice SOS ("Accident, help me") and
+         extreme-bang listening; SMS for the automatic family text;
+         vibrate + full-screen intent for the "Are you OK?" alarm.
+         All asked in context from More, never at setup. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <application
         android:allowBackup="true"
@@ -109,7 +118,7 @@
         <service
             android:name=".TrackingService"
             android:exported="false"
-            android:foregroundServiceType="location" />
+            android:foregroundServiceType="location|microphone" />
 
         <!-- Watchdog: revives TrackingService if the phone's battery
              management killed it while tracking is wanted -->
