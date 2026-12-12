@@ -1159,7 +1159,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 17;
+      var APP_VERSION_CODE = 18;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4313,8 +4313,8 @@
          and texts the family emergency contact (automatic SMS
          if allowed, else one-tap SMS/WhatsApp buttons). 999 is
          a big dial button only — never auto-dialled. Manual
-         SOS button = same flow, 10 s cancel window (he pressed
-         it himself). Test mode = same flow, alert status
+         SOS button and test mode = same flow, same 60 s
+         countdown. Test mode alert status
          "test" (grey on the panel), NO family SMS. */
       var hkSos = { active: false, sent: false, source: '', test: false,
                     deadline: 0, timer: null, lastAction: '', alertPayload: null };
@@ -4371,8 +4371,9 @@
         opts = opts || {};
         if(hkSos.active && !hkSos.sent) return; /* already counting */
         var test = !!opts.test || source === 'test';
-        var seconds = (typeof opts.seconds === 'number' && opts.seconds > 0) ? opts.seconds
-          : (source === 'manual' || test) ? 10 : 60;
+        /* Jahid's order: 1 minute for EVERY trigger — manual,
+           impact, bang, voice and test mode alike. */
+        var seconds = 60;
         hkSos.active = true; hkSos.sent = false;
         hkSos.source = source; hkSos.test = test;
         hkSos.deadline = Date.now() + seconds * 1000;
