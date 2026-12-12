@@ -1396,6 +1396,10 @@
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
       function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
+      /* v2.3: the fleet personId, published on customer live nodes
+         as driverId so the viewer can file star feedback under
+         fleet/<driverId>/feedback/<token> after delivery. */
+      function hkMyId(){ return (hkIdentity && hkIdentity.personId) ? hkIdentity.personId : ''; }
       var legArr = [];
       try{ legArr = JSON.parse(localStorage.getItem('hk_legs_v1') || '[]'); if(!Array.isArray(legArr)) legArr = []; }catch(e){ legArr = []; }
       function saveLegs(){ try{ localStorage.setItem('hk_legs_v1', JSON.stringify(legArr)); }catch(e){} }
@@ -3214,7 +3218,8 @@
              ts stays for older viewers; queued payloads from before
              v1.7 still flush unchanged (viewer falls back to ts). */
           var now = Date.now();
-          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now };
+          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now,
+            driverName: hkMyName(), driverId: hkMyId() || null };
           if(ended) p.ended = true; else p.deliveredAt = now;
           return p;
         }
@@ -3282,7 +3287,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: terminal write pending — never publish over it */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
                 stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
                 etaMin: (cumDur > 0) ? Math.max(1, Math.round(cumDur / 60)) : null,
@@ -3304,7 +3309,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: see above */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
                 stopLat: p.lat, stopLng: p.lng, ahead: aheadR++, etaMin: null, lang: curLang
               });
             });
@@ -3409,7 +3414,7 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               fbPatch(tok, {
-                kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
                 heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
@@ -3461,7 +3466,7 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
