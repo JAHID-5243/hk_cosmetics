@@ -158,6 +158,19 @@
       }
       .card h4{margin:0 0 6px;font-size:1.12rem;}
       .card p{margin:0;color:var(--ink-soft);line-height:1.5;}
+      /* v2.7: in-app update banner (top of Map + More) */
+      .update-banner{
+        display:none;align-items:center;gap:10px;width:100%;text-align:start;
+        background:var(--teal);color:#fff;border:none;border-radius:16px;
+        padding:14px 16px;margin:14px 0 4px;box-shadow:var(--shadow);
+        font-family:inherit;font-size:1.05rem;font-weight:800;line-height:1.35;cursor:pointer;
+      }
+      .update-banner .ub-text{flex:1;}
+      .update-banner .ub-x{
+        flex-shrink:0;width:34px;height:34px;border-radius:50%;
+        background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;
+        font-size:1rem;font-weight:700;
+      }
       .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
       .quick{
         display:flex;align-items:center;gap:12px;text-align:left;
@@ -449,6 +462,10 @@
 
         <!-- ===== MAP ===== -->
         <section class="page active" id="page-map">
+          <button type="button" class="update-banner" id="updateBannerMap" style="display:none;">
+            <span class="ub-text" data-i18n="updateBanner">🔄 New update available — tap to update</span>
+            <span class="ub-x" data-update-dismiss="1" aria-hidden="true">✖</span>
+          </button>
           <h3 class="sec-title" data-i18n="mapTitle">🗺️ Map &amp; delivery</h3>
 
           <div class="card" id="agentCard">
@@ -563,6 +580,10 @@
 
         <!-- ===== MORE ===== -->
         <section class="page" id="page-more">
+          <button type="button" class="update-banner" id="updateBannerMore" style="display:none;">
+            <span class="ub-text" data-i18n="updateBanner">🔄 New update available — tap to update</span>
+            <span class="ub-x" data-update-dismiss="1" aria-hidden="true">✖</span>
+          </button>
           <h3 class="sec-title" data-i18n="moreTitle">☰ More</h3>
 
           <div class="card">
@@ -598,6 +619,12 @@
             <h4 data-i18n="trackingTitle">Location tracking</h4>
             <p id="trackStateLine" data-i18n="trackingStateOn">Your live location is shared with the company panel.</p>
             <p data-i18n="batteryNote" style="margin-top:8px;">If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.</p>
+          </div>
+
+          <div class="card">
+            <h4 data-i18n="updateTitle">🔄 App update</h4>
+            <p id="updateStatus"></p>
+            <button class="btn-primary" type="button" id="updateCheckBtn" data-i18n="updateCheckBtn">Check for update</button>
           </div>
 
           <div class="lang-box" style="margin:0 0 12px;">
@@ -1027,6 +1054,13 @@
          in this page. Swap both at go-live (see README). */
       var HK_FIREBASE_BASE = 'https://hk-cosmetics-live-default-rtdb.firebaseio.com';
       var HK_VIEWER_BASE = 'https://jahid-5243.github.io/hk-live/?id=';
+      /* v2.7 in-app update checker: APP_VERSION_CODE must match
+         android versionCode in EVERY build, and version.json on
+         hk-live must be bumped (versionCode + apkUrl) at EVERY
+         release — see RELEASE_CHECKLIST.md. Drivers on older
+         builds then see a one-tap update banner. */
+      var APP_VERSION_CODE = 16;
+      var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
         speech: 'en-US',
@@ -1155,6 +1189,12 @@
         trackingTitle: 'Location tracking',
         trackingStateOn: 'Your live location is shared with the company panel.',
         batteryNote: 'If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.',
+        updateBanner: '🔄 New update available — tap to update',
+        updateTitle: '🔄 App update',
+        updateCheckBtn: 'Check for update',
+        updateChecking: 'Checking…',
+        updateUpToDate: '✅ Your app is up to date.',
+        updateAvailable: '🔄 A new update is available — tap the blue banner above to update.',
         agentTitle: '🤖 Agent',
         agentIdle: 'Watching. A location shared to this app is saved as a pin by itself — no typing.',
         agentPinSaved: 'Agent: pin saved — {name}',
@@ -1305,6 +1345,12 @@
         trackingTitle: 'تتبّع الموقع',
         trackingStateOn: 'تتمّ مشاركة موقعك المباشر مع لوحة الشركة.',
         batteryNote: 'إذا توقّف التتبّع يومًا، اسمح لهذا التطبيق بالعمل في الخلفية من إعدادات بطارية الهاتف. سأل التطبيق عن ذلك مرة عند الإعداد.',
+        updateBanner: '🔄 يتوفر تحديث جديد — اضغط للتحديث',
+        updateTitle: '🔄 تحديث التطبيق',
+        updateCheckBtn: 'التحقق من وجود تحديث',
+        updateChecking: 'جارٍ التحقق…',
+        updateUpToDate: '✅ تطبيقك محدّث.',
+        updateAvailable: '🔄 يتوفر تحديث جديد — اضغط الشريط الأزرق أعلاه للتحديث.',
         agentTitle: '🤖 الوكيل',
         agentIdle: 'يراقب. أي موقع يُشارك إلى هذا التطبيق يُحفظ كدبوس تلقائيًا — دون كتابة.',
         agentPinSaved: 'الوكيل: تم حفظ الدبوس — {name}',
@@ -1374,6 +1420,7 @@
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
         if(typeof hkNavRenderControls === 'function') hkNavRenderControls();
         if(typeof renderChatCard === 'function') renderChatCard(); /* v2.6: re-translate chat into the new UI language */
+        if(typeof hkRenderUpdate === 'function') hkRenderUpdate(); /* v2.7: banner/status follow language */
         renderToday();
         renderProfile();
         renderLoginMode();
@@ -4066,12 +4113,102 @@
         }catch(err){ showMapFallback(); }
       }
 
+      /* ---------- v2.7 in-app update checker ----------
+         On open (and from More → Check for update) the app reads
+         version.json from hk-live and compares its versionCode
+         with APP_VERSION_CODE baked into this build. A newer
+         remote shows a prominent banner at the top of Map and
+         More; tapping it opens the APK link in the system
+         browser (native openUrl bridge — the WebView itself
+         cannot download/install an APK), where Android asks the
+         driver to tap Install, as it must for sideloaded apps.
+         Dismissing hides the banner for this session only; it
+         returns next open until the app is updated. Any fetch
+         failure (offline, 404, bad JSON) is silent — the update
+         check must never block or alarm the driver. iOS: same
+         page logic, banner opens the link; real iOS updates will
+         come through the App Store later. */
+      var hkUpdateRemote = null;   /* parsed version.json, once known */
+      var hkUpdateDismissed = false;
+      var hkUpdateChecking = false;
+      var hkUpdateChecked = false; /* a check has completed ok */
+      function hkUpdateAvailable(){
+        return !!(hkUpdateRemote && typeof hkUpdateRemote.versionCode === 'number' &&
+                  hkUpdateRemote.versionCode > APP_VERSION_CODE &&
+                  typeof hkUpdateRemote.apkUrl === 'string' && hkUpdateRemote.apkUrl);
+      }
+      function hkRenderUpdate(){
+        var show = hkUpdateAvailable() && !hkUpdateDismissed;
+        ['updateBannerMap', 'updateBannerMore'].forEach(function(id){
+          var b = document.getElementById(id);
+          if(b) b.style.display = show ? 'flex' : 'none';
+        });
+        var st = document.getElementById('updateStatus');
+        if(st){
+          if(hkUpdateChecking) st.textContent = T('updateChecking');
+          else if(hkUpdateAvailable()) st.textContent = T('updateAvailable');
+          else if(hkUpdateChecked) st.textContent = T('updateUpToDate');
+          else st.textContent = '';
+        }
+      }
+      function hkCheckUpdate(){
+        if(hkUpdateChecking) return;
+        hkUpdateChecking = true;
+        hkRenderUpdate();
+        var done = function(){ hkUpdateChecking = false; hkRenderUpdate(); };
+        try{
+          fetch(HK_VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' })
+            .then(function(r){ if(!r || !r.ok) throw new Error('http'); return r.json(); })
+            .then(function(j){
+              if(j && typeof j === 'object'){
+                hkUpdateRemote = j;
+                hkUpdateChecked = true;
+                /* a manual re-check after dismissing brings the
+                   banner back if an update is still waiting */
+                if(hkUpdateAvailable()) hkUpdateDismissed = false;
+              }
+              done();
+            })
+            .catch(function(){ done(); }); /* silent: offline is normal on duty */
+        }catch(e){ done(); }
+      }
+      function hkOpenUpdate(){
+        if(!hkUpdateAvailable()) return;
+        var url = hkUpdateRemote.apkUrl;
+        try{
+          if(window.HKNative && typeof window.HKNative.openUrl === 'function'){
+            window.HKNative.openUrl(url);
+            return;
+          }
+        }catch(e){}
+        try{ window.open(url, '_blank'); }catch(e){
+          try{ window.location.href = url; }catch(e2){}
+        }
+      }
+      ['updateBannerMap', 'updateBannerMore'].forEach(function(id){
+        var b = document.getElementById(id);
+        if(!b) return;
+        b.addEventListener('click', function(ev){
+          var t = ev && ev.target;
+          if(t && t.getAttribute && t.getAttribute('data-update-dismiss')){
+            hkUpdateDismissed = true;
+            hkRenderUpdate();
+            return;
+          }
+          hkOpenUpdate();
+        });
+      });
+      (function(){
+        var btn = document.getElementById('updateCheckBtn');
+        if(btn) btn.addEventListener('click', function(){ hkCheckUpdate(); });
+      })();
+
       function gotoPage(name){
         pages.forEach(function(p){ p.classList.toggle('active', p.id === 'page-' + name); });
         navBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-goto') === name); });
         if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); }, 30); }
         else { stopLiveLoc(); }
-        if(name === 'more'){ renderToday(); renderProfile(); }
+        if(name === 'more'){ renderToday(); renderProfile(); hkRenderUpdate(); }
         if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         window.scrollTo(0, 0);
       }
@@ -4328,6 +4465,7 @@
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
+      hkCheckUpdate(); /* v2.7: silent on-open update check */
     })();
 
     </script>
