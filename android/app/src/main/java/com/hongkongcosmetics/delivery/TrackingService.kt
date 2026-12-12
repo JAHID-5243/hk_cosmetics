@@ -13,6 +13,10 @@ import android.content.pm.ServiceInfo
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -60,7 +64,7 @@ import java.util.Locale
  * a fresh GPS fix) are ignored so the published position never jumps
  * backwards.
  */
-class TrackingService : Service(), LocationListener {
+class TrackingService : Service(), LocationListener, SensorEventListener {
 
     private var locationManager: LocationManager? = null
     private var lastFix: Location? = null
@@ -147,6 +151,7 @@ class TrackingService : Service(), LocationListener {
         running = true
         startForegroundWithNotification()
         startListening()
+        startAccidentMonitors()
         heartbeatHandler.postDelayed(heartbeat, HEARTBEAT_MS)
     }
 
@@ -170,6 +175,13 @@ class TrackingService : Service(), LocationListener {
             }
         }
         heartbeatHandler.removeCallbacks(heartbeat)
+        try {
+            (getSystemService(Context.SENSOR_SERVICE) as? SensorManager)
+                ?.unregisterListener(this)
+        } catch (e: Exception) {
+            // ignore
+        }
+        AccidentMonitor.stopSoundMonitor()
         try {
             locationManager?.removeUpdates(this)
         } catch (e: Exception) {
@@ -234,7 +246,19 @@ class TrackingService : Service(), LocationListener {
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            // Accident bang listening needs the microphone FGS type
+            // on Android 14+; only claim it when permission is
+            // granted and the driver turned bang listening on —
+            // claiming it without permission would crash the start.
+            var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            if (Build.VERSION.SDK_INT >= 34 &&
+                AccidentMonitor.bangEnabled(this) &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(NOTIFICATION_ID, notification, types)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -396,6 +420,13 @@ class TrackingService : Service(), LocationListener {
         node.put("deliveredToday", state.optInt("deliveredToday", 0))
         node.put("pinnedToday", state.optInt("pinnedToday", 0))
         node.put("liveLinks", state.optJSONArray("liveLinks") ?: JSONArray())
+        // Accident Alert: family emergency contact rides the fleet
+        // node so the GM panel banner can show it. PATCH null
+        // deletes, so clearing the contact clears it here too.
+        val emergName = identity.optString("emergencyName")
+        val emergPhone = identity.optString("emergencyPhone")
+        node.put("emergencyName", if (emergName.isEmpty()) JSONObject.NULL else emergName)
+        node.put("emergencyPhone", if (emergPhone.isEmpty()) JSONObject.NULL else emergPhone)
         node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
         // v2.3: PATCH, not PUT — customer star feedback lives under
         // fleet/<personId>/feedback/<token>; a PUT would wipe it on
@@ -416,6 +447,63 @@ class TrackingService : Service(), LocationListener {
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
         LiveShare.writeAll(this, location.latitude, location.longitude, speedKmhOf(location), location.time, headingOf(location))
+    }
+
+    // ------------------------------------------------------------------
+    // Accident Alert: impact sensor + extreme-bang mic monitor.
+    // Both only trigger while DRIVING (recent GPS speed, or an
+    // active delivery run) so a dropped phone at home or a loud
+    // bang in the warehouse never alerts the company.
+    // ------------------------------------------------------------------
+
+    private fun drivingGate(): Boolean {
+        val fix = lastFix
+        if (fix != null && System.currentTimeMillis() - fix.time < 60_000 &&
+            fix.hasSpeed() && fix.speed >= 2.5f
+        ) return true
+        return Identity.fleetState(this).optBoolean("delivering", false)
+    }
+
+    private fun startAccidentMonitors() {
+        try {
+            val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (sm != null && accel != null) {
+                sm.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
+            }
+        } catch (e: Exception) {
+            // No accelerometer: bang + voice + manual SOS remain.
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            AccidentMonitor.startSoundMonitor(
+                this,
+                gate = { drivingGate() },
+                position = {
+                    val f = lastFix
+                    if (f != null) f.latitude to f.longitude else null to null
+                }
+            )
+        }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null || event.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
+        val v = event.values
+        if (v == null || v.size < 3) return
+        val g = AccidentMonitor.gForce(v[0], v[1], v[2])
+        if (g >= AccidentMonitor.IMPACT_G && drivingGate()) {
+            val f = lastFix
+            AccidentMonitor.trigger(
+                this, "impact",
+                f?.latitude, f?.longitude
+            )
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // Nothing to do.
     }
 
     companion object {
