@@ -693,6 +693,12 @@
             <p data-i18n="smsPermNote" style="margin-top:14px;">Allow SMS so the app can text your family automatically after an accident alert. Without it, you tap one button to send.</p>
             <button class="btn-cancel" type="button" id="smsPermBtn" data-i18n="smsPermBtn">Allow automatic family SMS</button>
             <p id="smsPermState" style="margin-top:8px;font-weight:700;"></p>
+            <div id="smsRestricted" style="display:none;margin-top:10px;">
+              <p data-i18n="smsRestrictedSteps" style="white-space:pre-line;font-weight:700;"></p>
+              <button class="btn-cancel" type="button" id="smsSettingsBtn" data-i18n="smsSettingsBtn">⚙️ Open app settings</button>
+            </div>
+            <button class="btn-cancel" type="button" id="smsTestBtn" data-i18n="smsTestBtn" style="margin-top:10px;">🧪 Send a test SMS now</button>
+            <p id="smsTestState" style="margin-top:8px;font-weight:700;"></p>
             <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, shout "Accident, help me, help me" and the alert starts. Say "Call 999" to open the dialler.</p>
             <button class="btn-cancel" type="button" id="voiceSosBtn" data-i18n="voiceBtnOff">🎤 Voice SOS listening: OFF</button>
             <p id="voiceSosState" style="margin-top:8px;font-weight:700;"></p>
@@ -1175,7 +1181,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 20;
+      var APP_VERSION_CODE = 21;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1350,6 +1356,18 @@
         smsPermBtn: 'Allow automatic family SMS',
         smsPermGranted: '✅ Automatic family SMS is allowed.',
         smsPermDenied: 'SMS not allowed — after an alert you tap one button to text your family.',
+        smsRestrictedSteps: '⚠️ If Allow is greyed out, do this:\n1) Tap "Allow automatic family SMS" above once\n2) Tap "Open app settings" below\n3) On the App info page tap ⋮ (top right) → "Allow restricted settings"\n4) Then Permissions → SMS → Allow\n5) Come back to the app',
+        smsSettingsBtn: '⚙️ Open app settings',
+        smsTestBtn: '🧪 Send a test SMS now',
+        smsTestSending: '⏳ Sending test SMS… please wait',
+        smsTestOk: '✅ Test SMS sent! Check the family phone.',
+        smsTestFail: '❌ Test SMS did not go ({code}). Check SIM balance / network and the number.',
+        smsTestNoNumber: '⚠️ Save the family number first — like +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ Allow SMS first — see the steps above.',
+        emergPhoneEmpty: '⚠️ Enter the family phone number — empty means no SMS. Like +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ Number looks wrong. Use the country code — like +8801XXXXXXXXX (Bangladesh) or +9715XXXXXXXX (UAE)',
+        sosFamilySmsSending: 'Texting your family…',
+        sosFamilySmsFail: '❌ Automatic SMS to your family failed — tap a button below to send it yourself.',
         voiceNote: 'Voice SOS: while this is on and the app is open, shout "Accident, help me, help me" and the alert starts. Say "Call 999" to open the dialler.',
         voiceBtnOff: '🎤 Voice SOS listening: OFF',
         voiceBtnOn: '🎤 Voice SOS listening: ON',
@@ -1371,6 +1389,7 @@
         sosFamilyAutoSent: '✅ SMS sent to your family.',
         sosClose: 'Close',
         sosSmsText: 'ACCIDENT ALERT: {name} may have had an accident and did not answer. Location: {link} Please call {phone}.',
+        sosSmsNoLoc: 'Location not available',
         bangNote: 'Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.',
         bangBtnOff: '🔊 Accident bang listening: OFF',
         bangBtnOn: '🔊 Accident bang listening: ON',
@@ -1554,6 +1573,18 @@
         smsPermBtn: 'السماح برسالة العائلة التلقائية',
         smsPermGranted: '✅ رسالة العائلة التلقائية مسموحة.',
         smsPermDenied: 'الرسائل غير مسموحة — بعد التنبيه تضغط زرًا واحدًا لمراسلة عائلتك.',
+        smsRestrictedSteps: '⚠️ إذا كان زر السماح رماديًا، افعل هذا:\n1) اضغط "السماح برسالة العائلة التلقائية" أعلاه مرة واحدة\n2) اضغط "فتح إعدادات التطبيق" أدناه\n3) في صفحة معلومات التطبيق اضغط ⋮ (أعلى اليمين) ← "السماح بالإعدادات المقيدة"\n4) ثم الأذونات ← الرسائل النصية ← السماح\n5) ارجع إلى التطبيق',
+        smsSettingsBtn: '⚙️ فتح إعدادات التطبيق',
+        smsTestBtn: '🧪 إرسال رسالة اختبار الآن',
+        smsTestSending: '⏳ جارٍ إرسال رسالة الاختبار… انتظر قليلًا',
+        smsTestOk: '✅ تم إرسال رسالة الاختبار! تحقق من هاتف العائلة.',
+        smsTestFail: '❌ لم تُرسل رسالة الاختبار ({code}). تحقق من رصيد الشريحة / الشبكة والرقم.',
+        smsTestNoNumber: '⚠️ احفظ رقم العائلة أولًا — مثل +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ اسمح بالرسائل أولًا — انظر الخطوات أعلاه.',
+        emergPhoneEmpty: '⚠️ أدخل رقم هاتف العائلة — الفراغ يعني لا رسالة. مثل +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ الرقم يبدو غير صحيح. استخدم رمز الدولة — مثل +8801XXXXXXXXX (بنغلاديش) أو +9715XXXXXXXX (الإمارات)',
+        sosFamilySmsSending: 'جارٍ مراسلة عائلتك…',
+        sosFamilySmsFail: '❌ فشلت الرسالة التلقائية إلى عائلتك — اضغط زرًا أدناه لإرسالها بنفسك.',
         voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، اصرخ "Accident, help me, help me" وسيبدأ التنبيه. قل "Call 999" لفتح الاتصال.',
         voiceBtnOff: '🎤 الاستماع للاستغاثة الصوتية: متوقف',
         voiceBtnOn: '🎤 الاستماع للاستغاثة الصوتية: يعمل',
@@ -1575,6 +1606,7 @@
         sosFamilyAutoSent: '✅ تم إرسال رسالة نصية إلى عائلتك.',
         sosClose: 'إغلاق',
         sosSmsText: 'تنبيه حادث: ربما تعرض {name} لحادث ولم يرد. الموقع: {link} يرجى الاتصال بـ {phone}.',
+        sosSmsNoLoc: 'الموقع غير متاح',
         bangNote: 'الاستماع لصوت الحادث: صوت انفجار شديد جدًا فقط (أعلى بكثير من إغلاق الباب) يبدأ التنبيه بنفسه — لا تحتاج إلى الكلام. راقب مقياس الصوت وأغلق الباب بقوة: يجب أن يبقى تحت الخط الأحمر.',
         bangBtnOff: '🔊 الاستماع لصوت الحادث: متوقف',
         bangBtnOn: '🔊 الاستماع لصوت الحادث: يعمل',
@@ -4402,13 +4434,57 @@
         }catch(e){}
         return undefined;
       }
-      function hkSosPos(){
-        var p = null;
-        if(typeof liveLocPos !== 'undefined' && liveLocPos) p = liveLocPos;
-        else if(typeof navLastFix !== 'undefined' && navLastFix) p = navLastFix;
-        else if(typeof liveLastFix !== 'undefined' && liveLastFix) p = liveLastFix;
-        return (p && typeof p.lat === 'number' && typeof p.lng === 'number') ? p : null;
+      var hkSosFreshPos = null; /* GPS fetched at SOS trigger (v3.2) */
+      function hkSosValidPos(p){
+        return (p && typeof p.lat === 'number' && typeof p.lng === 'number' &&
+          isFinite(p.lat) && isFinite(p.lng)) ? p : null;
       }
+      function hkSosRememberPos(p){
+        p = hkSosValidPos(p); if(!p) return null;
+        var rec = { lat: p.lat, lng: p.lng, t: p.t || Date.now() };
+        try{ localStorage.setItem('hk_last_pos_v1', JSON.stringify(rec)); }catch(e){}
+        return rec;
+      }
+      function hkSosStoredPos(){
+        try{ return hkSosValidPos(JSON.parse(localStorage.getItem('hk_last_pos_v1') || 'null')); }
+        catch(e){ return null; }
+      }
+      function hkSosPos(){
+        /* Freshest fix wins; every fix seen is persisted so a later
+           alert (Live off, map never opened) still has last-known. */
+        var cands = [hkSosFreshPos];
+        if(typeof navLastFix !== 'undefined') cands.push(navLastFix);
+        if(typeof liveLastFix !== 'undefined') cands.push(liveLastFix);
+        if(typeof liveLocPos !== 'undefined') cands.push(liveLocPos);
+        var best = null;
+        cands.forEach(function(f){
+          f = hkSosValidPos(f);
+          if(f && (!best || (f.t || 0) >= (best.t || 0))) best = f;
+        });
+        if(best) return hkSosRememberPos(best);
+        return hkSosStoredPos();
+      }
+      /* Fetch a FRESH GPS fix now (at trigger, and again at send if
+         still missing). cb(posOrNull) always called exactly once. */
+      function hkSosFetchPos(timeoutMs, cb){
+        var done = false;
+        function finish(p){
+          if(done) return; done = true;
+          if(p){ hkSosFreshPos = hkSosRememberPos(p); }
+          if(cb) cb(hkSosFreshPos || hkSosPos());
+        }
+        if(!navigator.geolocation){ finish(null); return; }
+        var guard = setTimeout(function(){ finish(null); }, (timeoutMs || 15000) + 2000);
+        try{
+          navigator.geolocation.getCurrentPosition(function(pos){
+            clearTimeout(guard);
+            finish({ lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() });
+          }, function(){ clearTimeout(guard); finish(null); },
+          { enableHighAccuracy: true, timeout: timeoutMs || 15000, maximumAge: 0 });
+        }catch(e){ clearTimeout(guard); finish(null); }
+      }
+      /* Keep last-known fresh while app is open. */
+      setInterval(function(){ hkSosPos(); }, 20000);
       function hkSosAlarm(on){
         try{
           if(on){
@@ -4463,6 +4539,7 @@
         if(sub){ sub.textContent = T('sosSendingIn'); sub.style.display = ''; }
         try{ hkSosBridge('keepScreenOn', true); }catch(e){}
         hkSosAlarm(true);
+        hkSosFetchPos(45000, null); /* fresh GPS during countdown */
         hkSosTick();
         if(hkSos.timer) clearInterval(hkSos.timer);
         hkSos.timer = setInterval(hkSosTick, 200);
@@ -4493,9 +4570,61 @@
         if(ov) ov.style.display = 'none';
         try{ hkSosBridge('keepScreenOn', false); }catch(e){}
       }
+      /* v3.2: emergency number cleanup/validation. Bengali digits,
+         spaces/dashes removed; BD 01XXXXXXXXX -> +8801XXXXXXXXX;
+         00 -> +; must end as +<country><number> or null. */
+      function hkNormalizePhone(raw){
+        var t = String(raw || '').replace(/[০-৯]/g, function(d){ return '০১২৩৪৫৬৭৮৯'.indexOf(d); })
+          .replace(/[\s\-().]/g, '');
+        if(!t) return null;
+        if(t.indexOf('00') === 0) t = '+' + t.slice(2);
+        else if(/^01[3-9]\d{8}$/.test(t)) t = '+880' + t.slice(1);
+        else if(/^8801[3-9]\d{8}$/.test(t)) t = '+' + t;
+        return /^\+\d{7,15}$/.test(t) ? t : null;
+      }
+      var hkSmsWait = null; /* 'test' | 'alert' | null */
+      var hkSmsWaitTimer = null;
+      var hkSosFamilyCache = null; /* {phone, text} for one-tap fallback */
+      function hkSmsWaitStart(kind){
+        hkSmsWait = kind;
+        if(hkSmsWaitTimer) clearTimeout(hkSmsWaitTimer);
+        hkSmsWaitTimer = setTimeout(function(){
+          if(hkSmsWait) window.HKOnSmsResult('timeout');
+        }, 90000);
+      }
+      function hkShowFamilyFallback(){
+        if(!hkSosFamilyCache) return;
+        var sms = document.getElementById('sosFamilySms');
+        if(sms){ sms.href = 'sms:' + hkSosFamilyCache.phone + '?&body=' + encodeURIComponent(hkSosFamilyCache.text); sms.style.display = ''; }
+        var wa = document.getElementById('sosFamilyWa');
+        if(wa){
+          wa.href = 'https://wa.me/' + hkSosFamilyCache.phone.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(hkSosFamilyCache.text);
+          wa.style.display = '';
+        }
+      }
+      /* v3.2: REAL sent result from native — no false success. */
+      window.HKOnSmsResult = function(code){
+        var kind = hkSmsWait;
+        hkSmsWait = null;
+        if(hkSmsWaitTimer){ clearTimeout(hkSmsWaitTimer); hkSmsWaitTimer = null; }
+        if(kind === 'test'){
+          var st = document.getElementById('smsTestState');
+          if(st) st.textContent = (code === 'ok') ? T('smsTestOk')
+            : fmt(T('smsTestFail'), { code: code || 'error' });
+        } else if(kind === 'alert'){
+          var note = document.getElementById('sosSentNote');
+          if(code === 'ok'){
+            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilyAutoSent');
+          } else {
+            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
+          }
+        }
+      };
       function hkSosFamilyText(payload){
         var link = (payload.lat != null && payload.lng != null)
-          ? 'https://www.google.com/maps?q=' + payload.lat + ',' + payload.lng : '';
+          ? 'https://www.google.com/maps?q=' + payload.lat + ',' + payload.lng
+          : T('sosSmsNoLoc'); /* never blank */
         return fmt(T('sosSmsText'), { name: payload.driverName || hkMyName(),
           link: link, phone: payload.phone || hkMyPhone() });
       }
@@ -4505,6 +4634,12 @@
         if(hkSos.timer){ clearInterval(hkSos.timer); hkSos.timer = null; }
         hkSosAlarm(false);
         var pos = hkSosPos();
+        /* No fix at all yet: one last fresh-GPS try (max ~12s) so
+           the SMS carries a real Maps link, not a blank. */
+        if(!pos){ hkSosFetchPos(12000, function(p){ hkSosSendNow(p); }); return; }
+        hkSosSendNow(pos);
+      }
+      function hkSosSendNow(pos){
         var payload = {
           type: 'accident', source: hkSos.source,
           ts: Date.now(),
@@ -4542,18 +4677,17 @@
            buttons. Test mode NEVER texts the family. */
         if(!hkSos.test && payload.emergencyPhone){
           var text = hkSosFamilyText(payload);
-          var auto = hkSosBridge('sendSms', payload.emergencyPhone, text);
+          var phone = hkNormalizePhone(payload.emergencyPhone) || payload.emergencyPhone;
+          hkSosFamilyCache = { phone: phone, text: text };
+          var auto = (hkSosBridge('smsPermissionState') === 'granted')
+            ? hkSosBridge('sendSms', phone, text) : undefined;
           if(auto === true){
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilyAutoSent');
+            /* Queued only — real result comes via HKOnSmsResult. */
+            hkSmsWaitStart('alert');
+            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsSending');
           } else {
-            var sms = document.getElementById('sosFamilySms');
-            if(sms){ sms.href = 'sms:' + payload.emergencyPhone + '?&body=' + encodeURIComponent(text); sms.style.display = ''; }
-            var wa = document.getElementById('sosFamilyWa');
-            if(wa){
-              wa.href = 'https://wa.me/' + payload.emergencyPhone.replace(/[^0-9]/g, '') +
-                '?text=' + encodeURIComponent(text);
-              wa.style.display = '';
-            }
+            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
           }
         }
       }
@@ -4595,6 +4729,8 @@
         var ss = document.getElementById('smsPermState');
         if(ss) ss.textContent = smsState === 'granted' ? T('smsPermGranted')
           : (smsState === 'denied' ? T('smsPermDenied') : '');
+        var rd = document.getElementById('smsRestricted');
+        if(rd) rd.style.display = (smsState === 'denied') ? '' : 'none';
         var vb = document.getElementById('voiceSosBtn');
         if(vb) vb.textContent = T(hkVoiceOn ? 'voiceBtnOn' : 'voiceBtnOff');
         var bb = document.getElementById('bangBtn');
@@ -4732,17 +4868,56 @@
         var emergSave = document.getElementById('emergSaveBtn');
         if(emergSave) emergSave.addEventListener('click', function(){
           if(!hkIdentity) return;
+          var m = document.getElementById('emergSavedMsg');
+          var rawPhone = (document.getElementById('emergPhone').value || '').trim();
+          var phone = hkNormalizePhone(rawPhone);
+          if(!rawPhone || !phone){
+            if(m){
+              m.textContent = T(!rawPhone ? 'emergPhoneEmpty' : 'emergPhoneInvalid');
+              m.style.color = '#c62828';
+              m.style.display = 'block';
+            }
+            return; /* do not save a number SMS can never reach */
+          }
+          document.getElementById('emergPhone').value = phone;
           hkIdentity.emergencyName = (document.getElementById('emergName').value || '').trim();
-          hkIdentity.emergencyPhone = (document.getElementById('emergPhone').value || '').trim();
+          hkIdentity.emergencyPhone = phone;
           saveIdentity();
           hkNativeSetIdentity();
-          var m = document.getElementById('emergSavedMsg');
-          if(m) m.style.display = 'block';
+          if(m){ m.textContent = T('emergSaved') + ' ' + phone; m.style.color = ''; m.style.display = 'block'; }
         });
         var smsBtn = document.getElementById('smsPermBtn');
         if(smsBtn) smsBtn.addEventListener('click', function(){
           hkSosBridge('requestSmsPermission');
           hkSosRenderSettings();
+        });
+        var smsSettingsBtn = document.getElementById('smsSettingsBtn');
+        if(smsSettingsBtn) smsSettingsBtn.addEventListener('click', function(){
+          hkSosBridge('openAppInfoSettings');
+        });
+        /* v3.2: REAL test SMS — bypasses the test-mode gate so the
+           driver can prove SMS actually goes before an emergency. */
+        var smsTestBtn = document.getElementById('smsTestBtn');
+        if(smsTestBtn) smsTestBtn.addEventListener('click', function(){
+          var st = document.getElementById('smsTestState');
+          var phone = hkNormalizePhone(hkIdentity && hkIdentity.emergencyPhone) ||
+            hkNormalizePhone((document.getElementById('emergPhone') || {}).value);
+          if(!phone){ if(st) st.textContent = T('smsTestNoNumber'); return; }
+          if(hkSosBridge('smsPermissionState') !== 'granted'){
+            if(st) st.textContent = T('smsTestNoPerm');
+            hkSosRenderSettings();
+            return;
+          }
+          if(st) st.textContent = T('smsTestSending');
+          hkSosFetchPos(12000, function(p){
+            var loc = p ? 'https://www.google.com/maps?q=' + p.lat + ',' + p.lng
+              : T('sosSmsNoLoc');
+            var text = '🧪 Test SMS from HK Cosmetics app — Accident Alert SMS is working. Location: ' +
+              loc + ' (' + (hkMyName() || 'Driver') + ')';
+            var queued = hkSosBridge('sendSms', phone, text);
+            if(queued === true) hkSmsWaitStart('test');
+            else if(st) st.textContent = fmt(T('smsTestFail'), { code: 'error' });
+          });
         });
         var voiceBtn = document.getElementById('voiceSosBtn');
         if(voiceBtn) voiceBtn.addEventListener('click', function(){
