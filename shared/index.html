@@ -1181,7 +1181,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 21;
+      var APP_VERSION_CODE = 22;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1383,7 +1383,7 @@
         sosSentNote: 'The company panel has your location. Help is being arranged.',
         sosTestBadge: '🧪 TEST — no real alert',
         sosTestSentTitle: '🧪 Test finished',
-        sosTestSentNote: 'That was only a test. The company panel shows a grey TEST. No family SMS was sent.',
+        sosTestSentNote: 'That was only a test. The company panel shows a grey TEST. A clearly marked TEST SMS goes to the family number so the automatic path can be proved.',
         sosFamilySms: '✉️ Text my family',
         sosFamilyWa: 'Send family WhatsApp',
         sosFamilyAutoSent: '✅ SMS sent to your family.',
@@ -1600,7 +1600,7 @@
         sosSentNote: 'لوحة الشركة لديها موقعك. يتم ترتيب المساعدة.',
         sosTestBadge: '🧪 اختبار — لا تنبيه حقيقي',
         sosTestSentTitle: '🧪 انتهى الاختبار',
-        sosTestSentNote: 'كان هذا مجرد اختبار. تعرض لوحة الشركة اختبارًا رماديًا. لم تُرسل رسالة للعائلة.',
+        sosTestSentNote: 'كان هذا مجرد اختبار. تعرض لوحة الشركة اختبارًا رماديًا. تُرسل رسالة اختبار واضحة إلى رقم العائلة لإثبات الإرسال التلقائي.',
         sosFamilySms: '✉️ راسل عائلتي',
         sosFamilyWa: 'أرسل واتساب للعائلة',
         sosFamilyAutoSent: '✅ تم إرسال رسالة نصية إلى عائلتك.',
@@ -4417,7 +4417,7 @@
          a big dial button only — never auto-dialled. Manual
          SOS button and test mode = same flow, same 60 s
          countdown. Test mode alert status
-         "test" (grey on the panel), NO family SMS. */
+         "test" (grey on the panel), family SMS marked TEST ONLY. */
       var hkSos = { active: false, sent: false, source: '', test: false,
                     deadline: 0, timer: null, lastAction: '', alertPayload: null };
       var hkVoiceOn = false, hkVoiceAutoSuppressed = false;
@@ -4582,6 +4582,26 @@
         else if(/^8801[3-9]\d{8}$/.test(t)) t = '+' + t;
         return /^\+\d{7,15}$/.test(t) ? t : null;
       }
+      /* v3.3: ONE emergency-number source for test AND automatic
+         SMS. Test button used to also read the input field while
+         the automatic path only read hkIdentity — a typed-but-
+         unsaved (or stale-identity) number made test SMS work and
+         automatic SMS silently skip. Check identity, re-read
+         stored identity, then the input field. */
+      function hkEmergencyPhone(){
+        var cands = [hkIdentity && hkIdentity.emergencyPhone];
+        try{
+          var stored = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null');
+          if(stored) cands.push(stored.emergencyPhone);
+        }catch(e){}
+        var ep = document.getElementById('emergPhone');
+        if(ep) cands.push(ep.value);
+        for(var i = 0; i < cands.length; i++){
+          var n = hkNormalizePhone(cands[i]);
+          if(n) return n;
+        }
+        return '';
+      }
       var hkSmsWait = null; /* 'test' | 'alert' | null */
       var hkSmsWaitTimer = null;
       var hkSosFamilyCache = null; /* {phone, text} for one-tap fallback */
@@ -4614,9 +4634,9 @@
         } else if(kind === 'alert'){
           var note = document.getElementById('sosSentNote');
           if(code === 'ok'){
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilyAutoSent');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilyAutoSent');
           } else {
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsFail');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
             hkShowFamilyFallback();
           }
         }
@@ -4646,7 +4666,7 @@
           lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
           driverName: hkMyName(), phone: hkMyPhone(),
           emergencyName: (hkIdentity && hkIdentity.emergencyName) || '',
-          emergencyPhone: (hkIdentity && hkIdentity.emergencyPhone) || '',
+          emergencyPhone: hkEmergencyPhone(),
           status: hkSos.test ? 'test' : 'active'
         };
         hkSos.alertPayload = payload;
@@ -4674,9 +4694,12 @@
         hkSosShow('sosOkBtn', false);
         hkSosShow('sosCloseBtn', true);
         /* Family: automatic SMS when allowed; otherwise one-tap
-           buttons. Test mode NEVER texts the family. */
-        if(!hkSos.test && payload.emergencyPhone){
-          var text = hkSosFamilyText(payload);
+           buttons. v3.3: test countdown ALSO sends, clearly
+           marked TEST — otherwise the automatic path could never
+           be proved and looked broken (Jahid's report). */
+        if(payload.emergencyPhone){
+          var text = (hkSos.test ? '🧪 TEST ONLY — not a real accident. ' : '') +
+            hkSosFamilyText(payload);
           var phone = hkNormalizePhone(payload.emergencyPhone) || payload.emergencyPhone;
           hkSosFamilyCache = { phone: phone, text: text };
           var auto = (hkSosBridge('smsPermissionState') === 'granted')
@@ -4684,11 +4707,15 @@
           if(auto === true){
             /* Queued only — real result comes via HKOnSmsResult. */
             hkSmsWaitStart('alert');
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsSending');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsSending');
           } else {
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilySmsFail');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
             hkShowFamilyFallback();
           }
+        } else if(note){
+          /* Never silent: say why no SMS went. */
+          note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') +
+            ' ' + T('smsTestNoNumber');
         }
       }
       /* Voice phrases (Jahid): "Accident, help me, help me" is the
