@@ -366,7 +366,9 @@
       .place-row.map-selected{border-color:var(--teal);background:var(--teal-soft);}
       .pin-wrap{background:none;border:none;}
       .pin{width:30px;height:30px;border-radius:50%;background:#e4572e;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.95rem;}
-      .car-badge{width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
+      /* v3.0: 3D Hiace van marker (no badge circle, like Google
+         Maps vehicle); the SVG carries its own ground shadow. */
+      .car-badge{width:74px;height:74px;background:none;border:none;display:flex;align-items:center;justify-content:center;line-height:1;}
       /* v2.0: inner truck glyph rotates so the front faces along
          the road (same badge as viewer + GM panel). */
       .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
@@ -1159,7 +1161,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 18;
+      var APP_VERSION_CODE = 19;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2607,20 +2609,62 @@
            delivery car, not a dot — the swap happens on the next fix
            after the run starts/ends, on both position markers (the
            map-page dot and the live-navigation dot). */
-        /* v2.0: top-down truck (blue cab = front, pointing up =
-           north) inside the badge, so rotating the glyph by the
-           heading makes the front face along the road — the 🚚
-           emoji faces sideways and cannot show direction. Same
-           badge as the customer viewer and GM panel. */
-        var HK_TRUCK_SVG = '<svg viewBox="0 0 24 24" width="23" height="23" aria-hidden="true">' +
-              '<rect x="5.5" y="8" width="13" height="12.5" rx="2" fill="#f59e0b" stroke="#92400e" stroke-width="1.2"/>' +
-              '<rect x="7" y="2" width="10" height="6.5" rx="2" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2"/>' +
-              '<rect x="8.8" y="3.4" width="6.4" height="2.6" rx="1" fill="#bfdbfe"/></svg>';
+        /* v3.0: 3D-look white Toyota Hiace delivery van (own SVG
+           artwork), nose pointing UP = north, shaded sides +
+           ground shadow like the Google Maps vehicle, so rotating
+           by the heading makes the front face along the road.
+           Same van on customer viewer and GM panel. */
+        var HK_TRUCK_SVG = '<svg viewBox="0 0 48 48" width="72" height="72" aria-hidden="true">' +
+      /* ground shadow (offset down-right = 3D lift) */
+              '<ellipse cx="25" cy="26.5" rx="11" ry="17.5" fill="rgba(15,23,42,.28)"/>' +
+      /* wheels peeking out at the four corners */
+              '<rect x="11.6" y="12" width="4" height="7.5" rx="1.8" fill="#111827"/>' +
+              '<rect x="32.4" y="12" width="4" height="7.5" rx="1.8" fill="#111827"/>' +
+              '<rect x="11.6" y="33" width="4" height="7.5" rx="1.8" fill="#111827"/>' +
+              '<rect x="32.4" y="33" width="4" height="7.5" rx="1.8" fill="#111827"/>' +
+      /* mirrors */
+              '<ellipse cx="12.8" cy="14.5" rx="1.7" ry="2.6" fill="#1f2937"/>' +
+              '<ellipse cx="35.2" cy="14.5" rx="1.7" ry="2.6" fill="#1f2937"/>' +
+      /* white Hiace body, nose (front) pointing UP = north */
+              '<path d="M17.5 5.5 Q24 3.2 30.5 5.5 L33 11 L33.6 37.5 Q33.6 43 28.6 43 L19.4 43 Q14.4 43 14.4 37.5 L15 11 Z" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>' +
+      /* right-side shading + left highlight = 3D form */
+              '<path d="M30.5 5.5 L33 11 L33.6 37.5 Q33.6 43 28.6 43 L27 43 L27.4 8 Z" fill="#cbd5e1" opacity=".75"/>' +
+              '<path d="M17.5 5.5 L20 4.6 L19.6 43 L19.4 43 Q14.4 43 14.4 37.5 L15 11 Z" fill="#ffffff" opacity=".9"/>' +
+      /* HK-blue side stripes */
+              '<rect x="15.3" y="20" width="1.2" height="19" fill="#2563eb"/>' +
+              '<rect x="31.5" y="20" width="1.2" height="19" fill="#1d4ed8"/>' +
+      /* windshield glass with shine */
+              '<path d="M17.6 10.6 Q24 8.6 30.4 10.6 L31.2 16.4 Q24 14.8 16.8 16.4 Z" fill="#155e8a" stroke="#0f2f47" stroke-width="1"/>' +
+              '<path d="M19 10.4 L23 9.6 L20.4 15.4 L17.8 15.9 Z" fill="#bae6fd" opacity=".85"/>' +
+      /* front door glass: driver + passenger windows beside the windshield (cargo body stays solid, NO side/middle glass) */
+              '<path d="M15.0 10.8 L16.9 16.2 L17.0 19.8 L15.2 19.8 Q14.8 15 15.0 10.8 Z" fill="#155e8a" stroke="#0f2f47" stroke-width=".8"/>' +
+              '<path d="M33.0 10.8 L31.1 16.2 L31.0 19.8 L32.8 19.8 Q33.2 15 33.0 10.8 Z" fill="#155e8a" stroke="#0f2f47" stroke-width=".8"/>' +
+              '<path d="M15.5 12.2 L16.5 16 L16.6 19 L15.6 19 Z" fill="#bae6fd" opacity=".7"/>' +
+              '<path d="M32.5 12.2 L31.5 16 L31.4 19 L32.4 19 Z" fill="#bae6fd" opacity=".55"/>' +
+      /* front door seams below the door glass */
+              '<path d="M15.2 19.8 L17.0 19.8 M31.0 19.8 L32.8 19.8" stroke="#94a3b8" stroke-width=".8" fill="none"/>' +
+      /* solid white cargo body (panel van: NO cargo side/middle glass; glass only at front windshield + front doors) + roof ribs */
+              '<rect x="17.4" y="17.6" width="13.2" height="23.6" rx="2" fill="#f4f7fb" stroke="#c3cedd" stroke-width="1"/>' +
+              '<path d="M20.4 18.6 L20.4 40.2 M24 18.4 L24 40.4 M27.6 18.6 L27.6 40.2" stroke="#d3dce8" stroke-width="1.1" fill="none"/>' +
+      /* FINAL body lettering (Jahid: boro kore): line 1 big HK, line 2 Cosmetics Trading, blue bold, as large as the cargo body allows */
+'<g transform="rotate(-90 24 29.4)">' +
+              '<text x="24" y="26.2" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="9.8" font-weight="900" letter-spacing=".5" fill="#1d4ed8">HK</text>' +
+              '<text x="24" y="33.5" text-anchor="middle" dominant-baseline="central" font-family="Arial,Helvetica,sans-serif" font-size="4.5" font-weight="900" fill="#1d4ed8" transform="translate(24 33.5) scale(.565 1) translate(-24 -33.5)">Cosmetics Trading</text></g>' +
+      /* sliding-door outline (right side) */
+              '<path d="M28.6 23 L32.4 23 L32.5 33.5 L28.6 33.5" fill="none" stroke="#94a3b8" stroke-width=".9"/>' +
+      /* solid rear doors (no rear glass) + tail lights */
+              '<path d="M24 37.9 L24 42.5 M18.2 37.9 L29.8 37.9" fill="none" stroke="#94a3b8" stroke-width=".9"/>' +
+              '<rect x="15.2" y="40.6" width="2.6" height="1.8" rx=".7" fill="#dc2626"/>' +
+              '<rect x="30.2" y="40.6" width="2.6" height="1.8" rx=".7" fill="#dc2626"/>' +
+      /* headlights + front bumper line */
+              '<ellipse cx="18" cy="8.2" rx="1.7" ry="1.1" fill="#fde68a" stroke="#d97706" stroke-width=".6"/>' +
+              '<ellipse cx="30" cy="8.2" rx="1.7" ry="1.1" fill="#fde68a" stroke="#d97706" stroke-width=".6"/>' +
+              '<path d="M16.4 9.4 Q24 7.4 31.6 9.4" fill="none" stroke="#94a3b8" stroke-width="1"/></svg>';
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
             html: '<div class="car-badge"><div class="hk-truck-rot">' + HK_TRUCK_SVG + '</div></div>',
-            iconSize: [38, 38], iconAnchor: [19, 19]
+            iconSize: [74, 74], iconAnchor: [37, 37]
           });
         }
         /* Face both position markers along the travel direction:
