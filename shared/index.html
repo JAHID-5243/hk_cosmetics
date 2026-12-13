@@ -179,6 +179,17 @@
         font-family:inherit;font-size:1.25rem;font-weight:800;cursor:pointer;
       }
       .sos-btn:active{background:#8e1414;}
+      /* v3.1 Live ON/OFF: big clear duty switch (Map + More) */
+      .live-btn{
+        display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+        background:#1e8e3e;color:#fff;border:none;border-radius:16px;
+        padding:16px;margin:12px 0 4px;box-shadow:var(--shadow);
+        font-family:inherit;font-size:1.15rem;font-weight:800;cursor:pointer;line-height:1.35;
+      }
+      .live-btn:active{filter:brightness(.85);}
+      .live-btn.off{background:#616161;}
+      .track-pill.off{opacity:.75;}
+      .track-pill.off .dot{background:#9e9e9e;}
       #sosOverlay{
         position:fixed;inset:0;z-index:9999;display:none;
         background:#7f0000;color:#fff;text-align:center;
@@ -495,7 +506,7 @@
             <div>
             <div style="font-weight:800;color:var(--teal);font-size:.95rem;line-height:1.3;">Hong Kong Cosmetics Trading<br><span style="font-weight:700;">Smart Delivery Services</span></div>
             <h2 id="greetTitle">Hello</h2>
-            <div class="track-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="trackingOn">Tracking ON</span></div>
+            <div class="track-pill" id="trackPill"><span class="dot" aria-hidden="true"></span><span id="trackPillText">Tracking ON</span></div>
             </div>
           </div>
           <div class="corner-btns">
@@ -509,6 +520,7 @@
             <span class="ub-text" data-i18n="updateBanner">🔄 New update available — tap to update</span>
             <span class="ub-x" data-update-dismiss="1" aria-hidden="true">✖</span>
           </button>
+          <button type="button" class="live-btn" id="liveBtnMap">🔴 Live ON</button>
           <button type="button" class="sos-btn" id="sosBtn" data-i18n="sosBtn">🆘 Accident / SOS</button>
           <h3 class="sec-title" data-i18n="mapTitle">🗺️ Map &amp; delivery</h3>
 
@@ -661,7 +673,9 @@
 
           <div class="card">
             <h4 data-i18n="trackingTitle">Location tracking</h4>
-            <p id="trackStateLine" data-i18n="trackingStateOn">Your live location is shared with the company panel.</p>
+            <p id="trackStateLine">Your live location is shared with the company panel.</p>
+            <button type="button" class="live-btn" id="liveBtnMore">🔴 Live ON</button>
+            <p data-i18n="liveNote" style="margin-top:8px;">Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.</p>
             <p data-i18n="batteryNote" style="margin-top:8px;">If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.</p>
           </div>
 
@@ -1161,7 +1175,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 19;
+      var APP_VERSION_CODE = 20;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1288,8 +1302,14 @@
         nameRequired: 'Please enter your name',
         phoneRequired: 'Please enter your phone number',
         trackingOn: 'Tracking ON',
+        trackingOff: 'Live OFF',
         trackingTitle: 'Location tracking',
         trackingStateOn: 'Your live location is shared with the company panel.',
+        trackingStateOff: 'Live is OFF — nobody can see your location.',
+        liveBtnOn: '🔴 Live ON — company can see you · tap to turn OFF',
+        liveBtnOff: '⚪ Live OFF — nobody can see you · tap to turn ON',
+        liveNote: 'Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.',
+        liveOffConfirm: 'Turn Live OFF? The company panel and customer links will stop seeing your location. Accident Alert will still work.',
         batteryNote: 'If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.',
         updateBanner: '🔄 New update available — tap to update',
         updateTitle: '🔄 App update',
@@ -1486,8 +1506,14 @@
         nameRequired: 'يرجى إدخال اسمك',
         phoneRequired: 'يرجى إدخال رقم هاتفك',
         trackingOn: 'التتبّع يعمل',
+        trackingOff: 'المباشر متوقف',
         trackingTitle: 'تتبّع الموقع',
         trackingStateOn: 'تتمّ مشاركة موقعك المباشر مع لوحة الشركة.',
+        trackingStateOff: 'المباشر متوقف — لا أحد يرى موقعك.',
+        liveBtnOn: '🔴 المباشر يعمل — الشركة تراك · اضغط للإيقاف',
+        liveBtnOff: '⚪ المباشر متوقف — لا أحد يراك · اضغط للتشغيل',
+        liveNote: 'وقت الدوام أبقِ المباشر يعمل. بعد الدوام أوقفه — لا أحد يرى موقعك. تنبيه الحوادث يعمل حتى والمباشر متوقف.',
+        liveOffConfirm: 'إيقاف المباشر؟ لوحة الشركة وروابط العملاء ستتوقف عن رؤية موقعك. تنبيه الحوادث سيبقى يعمل.',
         batteryNote: 'إذا توقّف التتبّع يومًا، اسمح لهذا التطبيق بالعمل في الخلفية من إعدادات بطارية الهاتف. سأل التطبيق عن ذلك مرة عند الإعداد.',
         updateBanner: '🔄 يتوفر تحديث جديد — اضغط للتحديث',
         updateTitle: '🔄 تحديث التطبيق',
@@ -1608,6 +1634,7 @@
         if(typeof renderChatCard === 'function') renderChatCard(); /* v2.6: re-translate chat into the new UI language */
         if(typeof hkRenderUpdate === 'function') hkRenderUpdate(); /* v2.7: banner/status follow language */
         if(typeof hkSosRenderSettings === 'function') hkSosRenderSettings(); /* accident alert card follows language */
+        if(typeof hkRenderLive === 'function') hkRenderLive(); /* v3.1 Live button follows language */
         renderToday();
         renderProfile();
         renderLoginMode();
@@ -1712,6 +1739,50 @@
           if(window.HKNative && typeof window.HKNative.startTracking === 'function') window.HKNative.startTracking();
         }catch(e){}
       }
+      /* ---------- v3.1 Live ON/OFF (duty switch) ----------
+         Default ON. OFF: native side stops fleet + customer-link
+         publishing and writes one final offline/stopped state;
+         Accident Alert keeps working. Choice persists in
+         localStorage here AND natively (service honours it with
+         the page dead / after reboot). Native is authoritative
+         on enterApp when the bridge exists. */
+      var hkLiveOn = true;
+      try{ hkLiveOn = localStorage.getItem('hk_live_on_v1') !== '0'; }catch(e){}
+      function hkRenderLive(){
+        var label = T(hkLiveOn ? 'liveBtnOn' : 'liveBtnOff');
+        ['liveBtnMap', 'liveBtnMore'].forEach(function(id){
+          var b = document.getElementById(id);
+          if(b){ b.textContent = label; b.classList.toggle('off', !hkLiveOn); }
+        });
+        var pill = document.getElementById('trackPill');
+        if(pill) pill.classList.toggle('off', !hkLiveOn);
+        var pt = document.getElementById('trackPillText');
+        if(pt) pt.textContent = T(hkLiveOn ? 'trackingOn' : 'trackingOff');
+        var sl = document.getElementById('trackStateLine');
+        if(sl) sl.textContent = T(hkLiveOn ? 'trackingStateOn' : 'trackingStateOff');
+      }
+      function hkSetLive(on){
+        hkLiveOn = !!on;
+        try{ localStorage.setItem('hk_live_on_v1', hkLiveOn ? '1' : '0'); }catch(e){}
+        try{
+          if(window.HKNative && typeof window.HKNative.setLive === 'function')
+            window.HKNative.setLive(hkLiveOn);
+        }catch(e){}
+        hkRenderLive();
+        hkSyncFleetState();
+      }
+      function hkToggleLive(){
+        if(hkLiveOn && !window.confirm(T('liveOffConfirm'))) return;
+        hkSetLive(!hkLiveOn);
+      }
+      ['liveBtnMap', 'liveBtnMore'].forEach(function(id){
+        var b = document.getElementById(id);
+        if(b) b.addEventListener('click', hkToggleLive);
+      });
+      window.HKLive = {
+        state: function(){ return hkLiveOn ? 'on' : 'off'; },
+        set: hkSetLive, render: hkRenderLive
+      };
       /* v1.2: the person's currently ACTIVE customer live links,
          for the fleet node — [{token, kind:'me'|'stop', label}] —
          so the GM panel can find each link's chat thread. Mirrors
@@ -1749,7 +1820,7 @@
          counters, and from liveSyncNativeTargets (every target
          change re-syncs). */
       function hkSyncFleetState(){
-        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday(), liveLinks: hkLiveLinks() };
+        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday(), liveLinks: hkLiveLinks(), liveOn: hkLiveOn };
         if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && delRun.orderIds.length){
           var idx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
           var p = (typeof pinById === 'function') ? pinById(delRun.orderIds[idx]) : null;
@@ -4859,6 +4930,15 @@
         document.body.classList.add('in-app');
         inApp = true;
         hkNativeSetIdentity();
+        /* v3.1: native Live choice is authoritative (survives
+           page data clears); fall back to localStorage. */
+        try{
+          if(window.HKNative && typeof window.HKNative.liveState === 'function'){
+            hkLiveOn = window.HKNative.liveState() !== 'off';
+            try{ localStorage.setItem('hk_live_on_v1', hkLiveOn ? '1' : '0'); }catch(e){}
+          }
+        }catch(e){}
+        hkRenderLive();
         hkNativeStartTracking();
         hkSyncFleetState();
         /* v1.5: a run restored after update/restart resumes
