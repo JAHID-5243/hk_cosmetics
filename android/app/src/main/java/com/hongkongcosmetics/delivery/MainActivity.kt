@@ -3,8 +3,11 @@ package com.hongkongcosmetics.delivery
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -99,6 +103,32 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val pendingSpeech = mutableListOf<Pair<String, String>>()
+
+    // v3.2 SMS sent-result tracking: sendId -> [partsLeft, firstErrorCode].
+    // The page is told the REAL result (ok / no service / radio off / ...)
+    // instead of a false "sent" the moment the radio accepts the message.
+    private val smsPending = mutableMapOf<Int, IntArray>()
+    private var smsSendSeq = 0
+    private val smsSentReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val id = intent?.getIntExtra(EXTRA_SMS_ID, -1) ?: -1
+            var done: Int? = null
+            synchronized(smsPending) {
+                val st = smsPending[id] ?: return
+                if (resultCode != Activity.RESULT_OK && st[1] == 0) st[1] = resultCode
+                st[0]--
+                if (st[0] <= 0) { smsPending.remove(id); done = st[1] }
+            }
+            val err = done ?: return
+            if (err == 0) {
+                Log.i(TAG, "SMS sent OK (id=$id)")
+                pushSmsResult("ok")
+            } else {
+                Log.e(TAG, "SMS send failed (id=$id, resultCode=$err)")
+                pushSmsResult(smsErrorName(err))
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -196,6 +226,15 @@ class MainActivity : Activity() {
             ) {
                 startTrackingService()
             }
+        }
+
+        // v3.2: listen for real SMS sent results.
+        val smsFilter = IntentFilter(ACTION_SMS_SENT)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(smsSentReceiver, smsFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(smsSentReceiver, smsFilter)
         }
 
         webView.loadUrl("file:///android_asset/index.html")
@@ -374,17 +413,46 @@ class MainActivity : Activity() {
         }
 
         /**
-         * Automatic family SMS after an alert. Returns false when
-         * permission is missing — the page then shows one-tap
-         * SMS/WhatsApp buttons instead (honest fallback).
+         * v3.2: open this app's App info page, where Android hides
+         * "Allow restricted settings" (⋮ menu) for sideloaded apps —
+         * without it the SMS Allow switch stays greyed out.
+         */
+        @JavascriptInterface
+        fun openAppInfoSettings() {
+            mainHandler.post {
+                try {
+                    val i = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + packageName)
+                    )
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(i)
+                } catch (e: Exception) {
+                    Log.e(TAG, "openAppInfoSettings failed", e)
+                }
+            }
+        }
+
+        /**
+         * Automatic family SMS after an alert (also used by the
+         * v3.2 test-SMS button). Returns true only when the message
+         * was QUEUED with the radio — the real result arrives via
+         * window.HKOnSmsResult(code): "ok", "no_service",
+         * "radio_off", "null_pdu", "generic", "limit_exceeded" or
+         * "error". Returns false when permission is missing — the
+         * page then shows one-tap SMS/WhatsApp buttons instead
+         * (honest fallback).
          */
         @JavascriptInterface
         fun sendSms(number: String, text: String): Boolean {
-            val num = number.trim()
+            val num = number.replace(Regex("[\\s\\-().]"), "")
             if (num.isEmpty() || text.isBlank()) return false
             if (checkSelfPermission(Manifest.permission.SEND_SMS) !=
                 PackageManager.PERMISSION_GRANTED
-            ) return false
+            ) {
+                Log.e(TAG, "sendSms: SEND_SMS permission not granted")
+                return false
+            }
             return try {
                 val sms: SmsManager = if (Build.VERSION.SDK_INT >= 31) {
                     getSystemService(SmsManager::class.java)
@@ -393,9 +461,30 @@ class MainActivity : Activity() {
                     SmsManager.getDefault()
                 }
                 val parts = sms.divideMessage(text)
-                sms.sendMultipartTextMessage(num, null, parts, null, null)
+                val id = synchronized(smsPending) {
+                    smsSendSeq++
+                    smsPending[smsSendSeq] = intArrayOf(parts.size, 0)
+                    smsSendSeq
+                }
+                val sentIntents = ArrayList<PendingIntent>(parts.size)
+                for (idx in parts.indices) {
+                    val i = Intent(ACTION_SMS_SENT).setPackage(packageName)
+                    i.putExtra(EXTRA_SMS_ID, id)
+                    i.putExtra(EXTRA_SMS_PART, idx)
+                    sentIntents.add(
+                        PendingIntent.getBroadcast(
+                            this@MainActivity, id * 100 + idx, i,
+                            PendingIntent.FLAG_UPDATE_CURRENT or
+                                PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+                }
+                sms.sendMultipartTextMessage(num, null, parts, sentIntents, null)
+                Log.i(TAG, "SMS queued to $num in ${parts.size} part(s), id=$id")
                 true
             } catch (e: Exception) {
+                Log.e(TAG, "sendSms failed", e)
+                pushSmsResult("error")
                 false
             }
         }
@@ -746,6 +835,26 @@ class MainActivity : Activity() {
         }
     }
 
+    /** v3.2: real SMS sent result -> page (window.HKOnSmsResult). */
+    private fun pushSmsResult(code: String) {
+        if (!::webView.isInitialized || !pageLoaded) return
+        val js = "if (window.HKOnSmsResult) { window.HKOnSmsResult(" +
+            JSONObject.quote(code) + "); }"
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                webView.evaluateJavascript(js, null)
+            }
+        }
+    }
+
+    private fun smsErrorName(code: Int): String = when (code) {
+        SmsManager.RESULT_ERROR_NO_SERVICE -> "no_service"
+        SmsManager.RESULT_ERROR_RADIO_OFF -> "radio_off"
+        SmsManager.RESULT_ERROR_NULL_PDU -> "null_pdu"
+        SmsManager.RESULT_ERROR_LIMIT_EXCEEDED -> "limit_exceeded"
+        else -> "generic"
+    }
+
     private fun pushSosPermission() {
         if (!::webView.isInitialized || !pageLoaded) return
         runOnUiThread {
@@ -1010,7 +1119,15 @@ class MainActivity : Activity() {
         if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // v3.2: returning from App info / restricted-settings — let the
+        // page re-render the SMS permission state right away.
+        pushSosPermission()
+    }
+
     override fun onDestroy() {
+        try { unregisterReceiver(smsSentReceiver) } catch (e: Exception) { }
         if (activeActivity?.get() === this) {
             activeActivity = null
         }
@@ -1037,6 +1154,12 @@ class MainActivity : Activity() {
         private const val REQ_BANG_MIC = 1007
 
         const val EXTRA_SOS = "hk_sos_trigger"
+
+        // v3.2 SMS sent-result broadcast.
+        private const val TAG = "HKCosmetics"
+        private const val ACTION_SMS_SENT = "com.hongkongcosmetics.delivery.SMS_SENT"
+        private const val EXTRA_SMS_ID = "hk_sms_id"
+        private const val EXTRA_SMS_PART = "hk_sms_part"
 
         private var activeActivity: WeakReference<MainActivity>? = null
 
