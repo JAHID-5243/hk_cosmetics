@@ -30,10 +30,14 @@ import java.util.Locale
 /**
  * The always-on fleet tracking service — the heart of this app.
  *
- * Started the moment a person logs in (setup) and never stopped for
- * duty purposes: there is no pause and no off switch (GM
- * requirement). It runs as a persistent foreground service with an
- * honest notification ("HK Cosmetics — location tracking is ON"), is
+ * Started the moment a person logs in (setup). Since v3.1 the
+ * driver has a Live ON/OFF switch (default ON): OFF stops fleet
+ * and customer-link position publishing (one final offline fleet
+ * write + stopped customer nodes), but this service keeps running
+ * so Accident Alert impact/bang monitoring and its GPS position
+ * keep working off duty. It runs as a persistent foreground
+ * service with an honest notification (tracking ON, or Live OFF —
+ * accident alert only), is
  * restarted after a reboot by [BootReceiver], and is revived by
  * [TrackingWatchdog] if the phone's battery management kills it. The
  * honest limits are the same as every GPS tracker app: it stops only
@@ -81,7 +85,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // Re-write the last known fix so "connected now" on the
             // panel stays true even when the person has not moved.
             applyLocationMode()
-            val fix = lastFix
+            // v3.1: Live OFF publishes nothing (accident monitors
+            // are independent and keep running).
+            val fix = if (Identity.liveOn(this@TrackingService)) lastFix else null
             if (fix != null) {
                 writeFleet(fix, force = true)
                 // v1.5: customer live nodes get the heartbeat too —
@@ -159,6 +165,15 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         if (!Identity.exists(this)) {
             stopSelf()
             return START_NOT_STICKY
+        }
+        // v3.1: Live toggled in the page — refresh the honest
+        // notification text; turning ON republishes at once.
+        if (intent?.action == ACTION_REFRESH) {
+            try { startForegroundWithNotification() } catch (e: Exception) { }
+            if (Identity.liveOn(this)) {
+                val fix = lastFix
+                if (fix != null) { writeFleet(fix, force = true); maybeWriteLive(fix) }
+            }
         }
         return START_STICKY
     }
@@ -239,7 +254,12 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
         val notification: Notification = builder
             .setContentTitle("HK Cosmetics")
-            .setContentText("Location tracking is ON — the company panel can see this phone")
+            .setContentText(
+                if (Identity.liveOn(this))
+                    "Location tracking is ON — the company panel can see this phone"
+                else
+                    "Live is OFF — nobody can see your location. Accident Alert still works"
+            )
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setContentIntent(openIntent)
             .setOngoing(true)
@@ -278,7 +298,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         locationManager = lm
-        fastMode = LiveShare.hasTargets(this)
+        fastMode = Identity.liveOn(this) && LiveShare.hasTargets(this)
         requestUpdates(lm)
         // Seed with the last known fix so the panel sees the phone at
         // once instead of waiting for the first fresh fix.
@@ -321,7 +341,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
      * the mode follows the run without the page having to poke us.
      */
     private fun applyLocationMode() {
-        val wantFast = LiveShare.hasTargets(this)
+        val wantFast = Identity.liveOn(this) && LiveShare.hasTargets(this)
         if (wantFast == fastMode) return
         val lm = locationManager ?: return
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
@@ -384,6 +404,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
      * heartbeat forces a write either way.
      */
     private fun writeFleet(location: Location, force: Boolean) {
+        if (!Identity.liveOn(this)) return // v3.1 Live OFF: publish nothing
         val now = System.currentTimeMillis()
         val lastLoc = lastFleetWriteLoc
         val minInterval = if (fastMode) FLEET_FAST_WRITE_MIN_INTERVAL_MS else FLEET_WRITE_MIN_INTERVAL_MS
@@ -414,6 +435,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("battery", if (battery >= 0) battery else JSONObject.NULL)
         node.put("ts", now)
         node.put("online", true)
+        node.put("liveOn", true)
         node.put("delivering", state.optBoolean("delivering", false))
         node.put("nextName", state.optString("nextName", ""))
         node.put("remaining", state.optInt("remaining", 0))
@@ -437,6 +459,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
     /** Customer live-link writes: ≥4 s apart or ≥10 m moved, targets only. */
     private fun maybeWriteLive(location: Location) {
+        if (!Identity.liveOn(this)) return // v3.1 Live OFF
         if (!LiveShare.hasTargets(this)) return
         val now = System.currentTimeMillis()
         val lastLoc = lastLiveWriteLoc
@@ -522,6 +545,52 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         private const val HEARTBEAT_MS = 60_000L
         private const val LIVE_WRITE_MIN_INTERVAL_MS = 4_000L
         private const val LIVE_WRITE_MIN_MOVE_M = 10f
+
+        const val ACTION_REFRESH = "com.hongkongcosmetics.delivery.REFRESH_LIVE_STATE"
+
+        /** Re-post the notification (and republish at once if ON). */
+        fun refresh(context: Context) {
+            val intent = Intent(context, TrackingService::class.java)
+            intent.action = ACTION_REFRESH
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (e: Exception) {
+                // Background start refused: next app open fixes it.
+            }
+        }
+
+        /**
+         * v3.1: driver turned Live OFF. One final fleet write so
+         * the panel shows "Live OFF" at once (position keys nulled
+         * — off duty means not on the map), and customer nodes are
+         * marked stopped. Feedback/alert children survive (PATCH).
+         */
+        fun publishLiveOff(context: Context) {
+            val identity = Identity.identity(context) ?: return
+            val now = System.currentTimeMillis()
+            val node = JSONObject()
+            node.put("id", identity.optString("personId"))
+            node.put("name", identity.optString("name"))
+            node.put("phone", identity.optString("phone"))
+            node.put("role", identity.optString("role", "driver"))
+            node.put("lat", JSONObject.NULL)
+            node.put("lng", JSONObject.NULL)
+            node.put("speedKmh", JSONObject.NULL)
+            node.put("heading", JSONObject.NULL)
+            node.put("moving", false)
+            node.put("ts", now)
+            node.put("online", false)
+            node.put("liveOn", false)
+            node.put("delivering", false)
+            node.put("nextName", "")
+            node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
+            FbClient.patch("fleet/" + identity.optString("personId"), node)
+            LiveShare.writeStopped(context)
+        }
 
         @Volatile
         var running: Boolean = false

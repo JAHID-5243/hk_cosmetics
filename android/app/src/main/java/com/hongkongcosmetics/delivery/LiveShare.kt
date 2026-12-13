@@ -120,6 +120,8 @@ object LiveShare {
      * never written again.
      */
     fun writeAll(context: Context, lat: Double, lng: Double, speedKmh: Int?, fixTs: Long = System.currentTimeMillis(), heading: Int? = null) {
+        // v3.1: Live OFF — customer links get no new positions.
+        if (!Identity.liveOn(context)) return
         val arr = targets(context.applicationContext)
         if (arr.length() == 0) return
         val ts = System.currentTimeMillis()
@@ -128,6 +130,27 @@ object LiveShare {
             val id = t.optString("id")
             if (id.isEmpty()) continue
             FbClient.patch("live/$id", buildNode(t, lat, lng, speedKmh, ts, fixTs, heading))
+        }
+    }
+
+    /**
+     * v3.1: driver turned Live OFF — mark every customer node
+     * stopped (liveOff:true, speed 0) once, keeping the last
+     * position, so viewers show "live location is off" instead of
+     * a frozen "on its way". Chat child survives (PATCH).
+     */
+    fun writeStopped(context: Context) {
+        val arr = targets(context.applicationContext)
+        val ts = System.currentTimeMillis()
+        for (i in 0 until arr.length()) {
+            val t = arr.optJSONObject(i) ?: continue
+            val id = t.optString("id")
+            if (id.isEmpty()) continue
+            val node = JSONObject()
+            node.put("liveOff", true)
+            node.put("speedKmh", 0)
+            node.put("ts", ts)
+            FbClient.patch("live/$id", node)
         }
     }
 
@@ -190,6 +213,7 @@ object LiveShare {
             )
             node.put("lang", t.optString("lang", "en"))
             node.put("done", false)
+            node.put("liveOff", false)
         } else {
             node.put("kind", "me")
             node.put("name", t.optString("name", "Driver"))
@@ -200,6 +224,7 @@ object LiveShare {
             node.put("heading", headingVal)
             node.put("ts", ts)
             node.put("fixTs", fixTs)
+            node.put("liveOff", false)
             // Optional delivery fields pass through (present only
             // while a run is active); a field absent, null or empty
             // in the target goes as JSON null, so a finished run's

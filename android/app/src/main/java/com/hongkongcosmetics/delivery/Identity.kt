@@ -13,9 +13,12 @@ import org.json.JSONObject
  *
  * The page owns the identity (created at first setup: name, phone,
  * role, and a device-generated personId) and hands it over through
- * the HKNative.setIdentity bridge call. Tracking is "wanted" exactly
- * while an identity exists — login = tracked; there is deliberately
- * no off switch and no pause (GM requirement). The PIN itself never
+ * the HKNative.setIdentity bridge call. Live publishing is ON by
+ * default from login; since v3.1 the driver has a Live ON/OFF
+ * switch (duty on, off-duty off — privacy). The choice is
+ * persisted here so the service honours it with the page dead and
+ * across reboots/updates. Accident Alert is NOT tied to it. The
+ * PIN itself never
  * leaves the page; only its hash lives in the page's localStorage.
  *
  * The delivery state ({delivering, nextName, remaining,
@@ -30,6 +33,7 @@ object Identity {
     private const val KEY_FLEET_STATE = "fleet_state_json"
     const val KEY_BATT_EXEMPT_ASKED = "batt_exempt_asked"
     const val KEY_LIVE_TARGETS = "live_targets_json"
+    const val KEY_LIVE_ON = "live_on"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -55,6 +59,15 @@ object Identity {
         } catch (e: Exception) {
             // Malformed JSON from the page: keep the previous identity.
         }
+    }
+
+    /** v3.1 Live ON/OFF: default ON (duty). OFF stops fleet/live
+     *  position publishing only — Accident Alert keeps working. */
+    fun liveOn(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LIVE_ON, true)
+
+    fun setLiveOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_LIVE_ON, on).apply()
     }
 
     fun fleetState(context: Context): JSONObject {

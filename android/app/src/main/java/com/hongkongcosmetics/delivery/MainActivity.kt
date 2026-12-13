@@ -52,6 +52,8 @@ import org.json.JSONObject
  *        permissions (once, at setup) and start [TrackingService];
  *        from login on, tracking never stops for duty purposes
  *      isTracking()        -> whether the service is running now
+ *      liveState()/setLive(on) -> v3.1 Live ON/OFF (default ON);
+ *        OFF stops fleet/customer publishing, Accident Alert stays
  *      setLiveTargets(json)/clearLiveTarget(id) -> the customer
  *        live-link targets the service writes natively (see LiveShare)
  *      keepScreenOn(on)    -> FLAG_KEEP_SCREEN_ON while a delivery
@@ -269,6 +271,28 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun isTracking(): Boolean = TrackingService.isRunning()
+
+        /** v3.1 Live ON/OFF state: "on" (default, duty) or "off". */
+        @JavascriptInterface
+        fun liveState(): String =
+            if (Identity.liveOn(this@MainActivity)) "on" else "off"
+
+        /**
+         * v3.1: turn Live on/off. OFF persists the choice, writes
+         * the final offline fleet node + stopped customer nodes,
+         * and refreshes the notification; the service itself keeps
+         * running for Accident Alert. ON republishes at once.
+         */
+        @JavascriptInterface
+        fun setLive(on: Boolean): String {
+            Identity.setLiveOn(this@MainActivity, on)
+            if (!on) TrackingService.publishLiveOff(this@MainActivity)
+            mainHandler.post {
+                TrackingService.refresh(this@MainActivity)
+                if (on) startTrackingService()
+            }
+            return if (on) "on" else "off"
+        }
 
         /**
          * Hand the tracking service the live-location targets
