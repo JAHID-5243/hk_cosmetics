@@ -383,6 +383,13 @@
       /* v2.0: inner truck glyph rotates so the front faces along
          the road (same badge as viewer + GM panel). */
       .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
+      /* v3.6: driver photo on the van front glass + car number on
+         its plate. The wrap is exactly the 84x45 van image, inside
+         the rotating element, so overlays turn with the van. */
+      .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
+      .hk-van-photo{position:absolute;left:20px;top:5px;width:17px;height:17px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
+      .hk-van-plate{position:absolute;left:1px;bottom:1px;max-width:30px;overflow:hidden;white-space:nowrap;background:#fff;color:#111;border:1px solid #999;border-radius:2px;padding:0 2px;font-size:5.5px;font-weight:800;letter-spacing:.2px;line-height:1.5;}
+      #speedPill{position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
       .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
@@ -536,6 +543,7 @@
             </div>
             <div class="map-wrap" id="mapWrap">
               <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+              <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
                 <p id="searchMsg" style="display:none;"></p>
@@ -647,6 +655,8 @@
             <div class="row-item"><span class="ic" aria-hidden="true">👤</span><span data-i18n="nameLabel">Name</span><span class="val" id="profileName">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🖼️</span><span data-i18n="profilePhotoLabel">Profile photo</span><span class="val"><img id="profilePhotoImg" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;display:none;vertical-align:middle;" /></span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🚐</span><span data-i18n="carNumberLabel">Car number</span><span class="val" id="profileCar">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
             <button class="btn-primary" type="button" id="profileEditBtn" data-i18n="editProfileBtn">✏️ Edit name &amp; phone</button>
             <div id="profileEditBox" style="display:none;">
@@ -655,6 +665,11 @@
                 <input id="editName" type="text" autocomplete="name" />
                 <label for="editPhone" data-i18n="phoneLabel">Phone number</label>
                 <input id="editPhone" type="tel" autocomplete="tel" />
+                <label for="editCar" data-i18n="carNumberLabel">Car number</label>
+                <input id="editCar" type="text" autocomplete="off" placeholder="Dubai B 24592" />
+                <label for="editPhoto" data-i18n="profilePhotoLabel">Profile photo</label>
+                <input id="editPhoto" type="file" accept="image/*" />
+                <img id="editPhotoPreview" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:none;margin-top:8px;" />
               </div>
               <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
               <button class="btn-primary" type="button" id="profileSaveBtn" data-i18n="saveBtn">Save</button>
@@ -1210,7 +1225,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 24;
+      var APP_VERSION_CODE = 25;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1369,7 +1384,9 @@
         legsTitle: 'Today\'s delivery trips',
         legsEmpty: 'No delivery trips recorded yet today.',
         profileTitle: 'My profile',
-        editProfileBtn: '✏️ Edit name & phone',
+        editProfileBtn: '✏️ Edit name, phone, photo & car',
+        profilePhotoLabel: 'Profile photo', carNumberLabel: 'Car number',
+        delEmergencyFirst: '🚨 Emergency — first', delEmergencyNote: '🚨 Emergency delivery first: {name}',
         saveBtn: 'Save',
         cancelBtn: 'Cancel',
         profileSaved: 'Saved ✓',
@@ -1720,6 +1737,16 @@
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
       function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
+      function hkMyPhoto(){ return (hkIdentity && hkIdentity.photo) ? hkIdentity.photo : ''; }
+      function hkMyCar(){ return (hkIdentity && hkIdentity.carNumber) ? hkIdentity.carNumber : ''; }
+      function hkEscAttr(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+      /* v3.6 van with driver photo on front glass + plate text */
+      function hkVanHtml(){
+        var photo = hkMyPhoto(), car = hkMyCar();
+        return '<div class="hk-van-wrap">' + HK_TRUCK_SVG +
+          (photo ? '<img class="hk-van-photo" src="' + hkEscAttr(photo) + '" alt="" />' : '') +
+          (car ? '<span class="hk-van-plate">' + hkEscAttr(car) + '</span>' : '') + '</div>';
+      }
       /* v2.3: the fleet personId, published on customer live nodes
          as driverId so the viewer can file star feedback under
          fleet/<driverId>/feedback/<token> after delivery. */
@@ -1790,7 +1817,8 @@
               role: hkIdentity.role || 'driver', personId: hkIdentity.personId || '',
               pinHash: hkIdentity.pinHash || '',
               emergencyName: hkIdentity.emergencyName || '',
-              emergencyPhone: hkIdentity.emergencyPhone || ''
+              emergencyPhone: hkIdentity.emergencyPhone || '',
+              photo: hkIdentity.photo || '', carNumber: hkIdentity.carNumber || ''
             }));
           }
         }catch(e){}
@@ -1900,6 +1928,9 @@
         var ph = document.getElementById('profilePhone'); if(ph) ph.textContent = hkIdentity.phone || '\u2014';
         var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
         var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
+        var carEl = document.getElementById('profileCar'); if(carEl) carEl.textContent = hkIdentity.carNumber || '\u2014';
+        var phImg = document.getElementById('profilePhotoImg');
+        if(phImg){ if(hkIdentity.photo){ phImg.src = hkIdentity.photo; phImg.style.display = ''; } else phImg.style.display = 'none'; }
       }
       /* v2.1: fix a name/phone typed wrong at first setup (Jahid's
          own profile said "Ahid"). Save writes the same identity
@@ -1915,17 +1946,43 @@
         var msg = document.getElementById('profileEditMsg');
         if(msg) msg.style.display = 'none';
       }
+      var hkPendingPhoto = null;
       var profileEditBtn = document.getElementById('profileEditBtn');
       if(profileEditBtn) profileEditBtn.addEventListener('click', function(){
         if(!hkIdentity) return;
         var en = document.getElementById('editName'); if(en) en.value = hkIdentity.name || '';
         var ep = document.getElementById('editPhone'); if(ep) ep.value = hkIdentity.phone || '';
+        var ec = document.getElementById('editCar'); if(ec) ec.value = hkIdentity.carNumber || '';
+        hkPendingPhoto = null;
+        var pv = document.getElementById('editPhotoPreview');
+        if(pv){ if(hkIdentity.photo){ pv.src = hkIdentity.photo; pv.style.display = ''; } else pv.style.display = 'none'; }
         var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'none';
         profileEditShow(true);
         if(en && en.focus) en.focus();
       });
       var profileCancelBtn = document.getElementById('profileCancelBtn');
       if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      var editPhotoInput = document.getElementById('editPhoto');
+      if(editPhotoInput) editPhotoInput.addEventListener('change', function(){
+        var f = editPhotoInput.files && editPhotoInput.files[0]; if(!f) return;
+        var reader = new FileReader();
+        reader.onload = function(){
+          var img = new Image();
+          img.onload = function(){
+            /* centre-crop square, shrink to 160px JPEG (~10-25 KB)
+               so the photo can ride in identity/live/fleet nodes
+               without eating mobile data on every publish. */
+            var side = Math.min(img.width, img.height);
+            var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
+            cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
+            hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
+            var pv2 = document.getElementById('editPhotoPreview');
+            if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(f);
+      });
       var profileSaveBtn = document.getElementById('profileSaveBtn');
       if(profileSaveBtn) profileSaveBtn.addEventListener('click', function(){
         if(!hkIdentity) return;
@@ -1938,6 +1995,9 @@
         }
         hkIdentity.name = name;
         hkIdentity.phone = phone;
+        var ecEl = document.getElementById('editCar');
+        hkIdentity.carNumber = ecEl ? (ecEl.value || '').trim().slice(0, 20) : (hkIdentity.carNumber || '');
+        if(hkPendingPhoto) hkIdentity.photo = hkPendingPhoto;
         saveIdentity();
         currentName = name;
         renderGreeting();
@@ -2750,7 +2810,7 @@
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
-            html: '<div class="car-badge"><div class="hk-truck-rot">' + HK_TRUCK_SVG + '</div></div>',
+            html: '<div class="car-badge"><div class="hk-truck-rot">' + hkVanHtml() + '</div></div>',
             iconSize: [88, 88], iconAnchor: [44, 44]
           });
         }
@@ -2980,6 +3040,7 @@
         function pruneDelRun(){
           if(!delRun) return;
           var curId = delRun.orderIds[delRun.idx];
+          if(delRun.emergencyId === curId) delRun.emergencyId = null;
           var keep = [];
           delRun.orderIds.forEach(function(id, i){ if(pinById(id)) keep.push(i); });
           if(keep.length === delRun.orderIds.length) return;
@@ -3018,6 +3079,14 @@
               : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
             left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
             row.appendChild(left);
+            if(i > delRun.idx){
+              var eb = document.createElement('button');
+              eb.type = 'button'; eb.className = 'link-btn';
+              eb.textContent = T('delEmergencyFirst');
+              eb.setAttribute('data-emergency-id', id);
+              (function(eid){ eb.addEventListener('click', function(e){ e.stopPropagation(); delEmergencyFirst(eid); }); })(id);
+              row.appendChild(eb);
+            }
             if(typeof delLiveTokens !== 'undefined' && delLiveTokens && delLiveTokens[id]){
               var cb = document.createElement('a');
               cb.className = 'link-btn cust-link-btn';
@@ -3193,11 +3262,52 @@
           if(!delRun || !delRun.orderIds) return [];
           return delRun.orderIds.slice(delRun.idx);
         }
+        function delSeqLegs(fromPos, ids){
+          var legs = [], cur = fromPos;
+          ids.forEach(function(id){
+            var p = pinById(id);
+            if(!p || !cur){ legs.push({ distance: 0, duration: 0 }); return; }
+            var d = navDistM(cur, p);
+            legs.push({ distance: d, duration: d / 8.33 });
+            cur = p;
+          });
+          return legs;
+        }
+        /* v3.6 EMERGENCY delivery: promote any remaining stop to
+           FIRST (e.g. #3 -> #1); every other stop renumbers
+           automatically and customer pages get the new ahead/ETA
+           through the normal target re-sync. The emergency stop
+           stays first through live re-plans until it is done. */
+        function delEmergencyFirst(id){
+          if(!delRun || !delRun.orderIds) return;
+          var at = delRun.orderIds.indexOf(id);
+          if(at <= delRun.idx) return;
+          delRun.orderIds.splice(at, 1);
+          delRun.orderIds.splice(delRun.idx, 0, id);
+          delRun.emergencyId = id;
+          var pos = delCurrentPos() || delRun.startPos;
+          var prefixLegs = delRun.legs.slice(0, delRun.idx);
+          delRun.legs = prefixLegs.concat(delSeqLegs(pos, delRemainingIds()));
+          delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
+          delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
+          delRun.geometry = null;
+          delRun.planAnchor = pos ? { lat: pos.lat, lng: pos.lng } : delRun.planAnchor;
+          delRun.lastReplanTs = Date.now();
+          saveDelRun();
+          drawDelRoute(true);
+          renderDelivery();
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+          var p = pinById(id);
+          agentNote('delEmergencyNote', { name: p ? p.name : '' });
+          if(pos) delReplan(pos);
+        }
         function delReplan(pos){
           if(!delRun || !pos) return;
           var ids = delRemainingIds();
           if(!ids.length) return;
-          var stops = ids.map(pinById).filter(Boolean);
+          var emergId = (delRun.emergencyId && ids.indexOf(delRun.emergencyId) !== -1) ? delRun.emergencyId : null;
+          var planIds = emergId ? ids.filter(function(x){ return x !== emergId; }) : ids;
+          var stops = planIds.map(pinById).filter(Boolean);
           if(!stops.length) return;
           if(delReplanning){ delReplanQueued = true; return; }
           delReplanning = true;
@@ -3205,7 +3315,7 @@
           var idsKey = ids.join(',');
           var fromIdx = delRun.idx;
           delRun.lastReplanTs = Date.now();
-          osrmTripPlan(pos, stops).then(function(plan){
+          osrmTripPlan(emergId ? (pinById(emergId) || pos) : pos, stops).then(function(plan){
             delReplanning = false;
             var fresh = (seq === delReplanSeq && delRun && delRun.idx === fromIdx &&
               delRemainingIds().join(',') === idsKey);
@@ -3223,8 +3333,13 @@
             }
             var prefixIds = delRun.orderIds.slice(0, delRun.idx);
             var prefixLegs = delRun.legs.slice(0, delRun.idx);
-            delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
-            delRun.legs = prefixLegs.concat(plan.legs);
+            if(emergId){
+              delRun.orderIds = prefixIds.concat([emergId]).concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(delSeqLegs(pos, [emergId])).concat(plan.legs);
+            } else {
+              delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(plan.legs);
+            }
             delRun.totalDistance = delRun.legs.reduce(function(s, l){ return s + (l.distance || 0); }, 0);
             delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
             delRun.fallback = plan.fallback;
@@ -3632,7 +3747,7 @@
         function liveBuildTargets(){
           var list = [];
           if(liveMeOn && liveMeToken){
-            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), lang: curLang };
+            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(), lang: curLang };
             var rf = liveMeRunFields();
             if(rf){
               meT.nextName = rf.nextName; meT.nextLat = rf.nextLat; meT.nextLng = rf.nextLng;
@@ -3655,7 +3770,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: terminal write pending — never publish over it */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
                 etaMin: (cumDur > 0) ? Math.max(1, Math.round(cumDur / 60)) : null,
@@ -3677,7 +3792,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: see above */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng, ahead: aheadR++, etaMin: null, lang: curLang
               });
             });
@@ -3759,7 +3874,7 @@
                fields go as null when no run is active (the server
                deletes them), and the node's chat child survives. */
             var mePayload = {
-              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
+              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
               heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
@@ -3782,7 +3897,7 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               fbPatch(tok, {
-                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
+                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
                 heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
@@ -3834,7 +3949,7 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
@@ -4323,6 +4438,24 @@
          Heading: the GPS heading when moving, else the bearing of
          travel once he has actually moved — never jitter at a
          standstill. */
+      var hkSpeedShown = 0, hkSpeedTarget = 0, hkSpeedRaf = null;
+      function hkSmoothSpeed(kmh){
+        hkSpeedTarget = Math.max(0, kmh || 0);
+        if(hkSpeedRaf) return;
+        var step = function(){
+          hkSpeedRaf = null;
+          hkSpeedShown += (hkSpeedTarget - hkSpeedShown) * 0.18;
+          if(Math.abs(hkSpeedTarget - hkSpeedShown) < 0.6) hkSpeedShown = hkSpeedTarget;
+          var txt = Math.round(hkSpeedShown) + ' km/h';
+          var pill = document.getElementById('speedPill');
+          if(pill) pill.textContent = txt;
+          var sl = document.getElementById('navSpeedLine');
+          if(sl) sl.textContent = T('navSpeed') + ': ' + txt;
+          if(hkSpeedShown !== hkSpeedTarget && typeof requestAnimationFrame === 'function')
+            hkSpeedRaf = requestAnimationFrame(step);
+        };
+        if(typeof requestAnimationFrame === 'function') hkSpeedRaf = requestAnimationFrame(step); else step();
+      }
       function hkNavOnFix(pos){
         if(!pos || !pos.coords) return;
         var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -4342,7 +4475,7 @@
             hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
           }
         }
-        if(kmh != null) hkNavSpeedKmh = kmh;
+        if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh); }
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
