@@ -392,7 +392,7 @@
          the rotating element, so overlays turn with the van. */
       .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
       .hk-van-photo{position:absolute;left:20px;top:5px;width:17px;height:17px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
-      .hk-van-plate{position:absolute;left:1px;bottom:1px;max-width:30px;overflow:hidden;white-space:nowrap;background:#fff;color:#111;border:1px solid #999;border-radius:2px;padding:0 2px;font-size:5.5px;font-weight:800;letter-spacing:.2px;line-height:1.5;}
+      .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
       #speedPill{position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
@@ -1230,7 +1230,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 28;
+      var APP_VERSION_CODE = 29;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
