@@ -457,7 +457,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         FbClient.patch("fleet/" + identity.optString("personId"), node)
     }
 
-    /** Customer live-link writes: ≥4 s apart or ≥10 m moved, targets only. */
+    /** Customer live-link writes: ≥2 s apart or ≥5 m moved (v3.4 smooth movement; only while customer links active), targets only. */
     private fun maybeWriteLive(location: Location) {
         if (!Identity.liveOn(this)) return // v3.1 Live OFF
         if (!LiveShare.hasTargets(this)) return
@@ -540,11 +540,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         private const val MOVING_SPEED_MS = 1.0f         // ~3.6 km/h counts as moving
         private const val FLEET_WRITE_MIN_INTERVAL_MS = 12_000L
         private const val FLEET_WRITE_MIN_MOVE_M = 25f
-        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 5_000L
-        private const val FLEET_FAST_WRITE_MIN_MOVE_M = 15f
+        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 3_000L
+        private const val FLEET_FAST_WRITE_MIN_MOVE_M = 10f
         private const val HEARTBEAT_MS = 60_000L
-        private const val LIVE_WRITE_MIN_INTERVAL_MS = 4_000L
-        private const val LIVE_WRITE_MIN_MOVE_M = 10f
+        private const val LIVE_WRITE_MIN_INTERVAL_MS = 2_000L
+        private const val LIVE_WRITE_MIN_MOVE_M = 5f
 
         const val ACTION_REFRESH = "com.hongkongcosmetics.delivery.REFRESH_LIVE_STATE"
 
