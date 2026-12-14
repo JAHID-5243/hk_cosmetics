@@ -537,7 +537,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         return Identity.fleetState(this).optBoolean("delivering", false)
     }
 
-    /** Sound (bang/shout) gate v3.7: recent real driving speed
+    /** Sound (bang-only) gate v3.7: recent real driving speed
      *  only — a door slam while stopped on a delivery run must
      *  never trigger. Recent (60 s) so a crash that stops the
      *  van still counts. Impact keeps the wider drivingGate. */

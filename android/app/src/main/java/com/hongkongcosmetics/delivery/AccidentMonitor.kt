@@ -28,19 +28,19 @@ import kotlin.math.sqrt
  *     amplitude near clipping. The threshold is deliberately
  *     HIGH: a normal door slam / horn / road noise must stay
  *     below it; only a shocking accident bang crosses it, so the
- *     driver does not need to speak. Jahid's scale (v3.7):
- *     bang ~500 (near-max only), loud shout ~50, voice phrase
- *     ~10 (phrase stays sensitive, in MainActivity).
- *     Sensitivity: "low" (DEFAULT, bang peak >= 0.99 of full
- *     scale, about -0.1 dBFS, sustained + high RMS) or
- *     "medium" (peak >= 0.97, about -0.3 dBFS). A separate
- *     shout tier needs peak >= 0.92 AND RMS >= 0.40 sustained
- *     ~1 s. Door slam / horn / talking must not trigger.
+ *     driver does not need to speak. Jahid's rule (v3.7):
+ *     ONLY a very loud sustained bang reacts — shouting must
+ *     NOT react, however loud. Sensitivity: "low" (DEFAULT,
+ *     bang peak >= 0.99 of full scale, about -0.1 dBFS,
+ *     sustained + high RMS) or "medium" (peak >= 0.97, about
+ *     -0.3 dBFS). Door slam / horn / talking / shouting must
+ *     not trigger.
  *     Phone mics vary a lot, so the page shows a LIVE sound
  *     meter (More + test mode) with the red alert line for
  *     calibration: slam the door, it must stay below the line.
- * The third trigger, the voice phrase "Accident, help me, help
- * me", lives in MainActivity's SpeechRecognizer.
+ * The third trigger, the voice phrase "help me" (soft or
+ * loud; "Accident, help me" too), lives in MainActivity's
+ * SpeechRecognizer. Other speech does not react.
  *
  * On a trigger this object stores a pending flag (so a closed
  * page still opens the countdown on next launch), vibrates, and
@@ -252,8 +252,6 @@ object AccidentMonitor {
                 val buf = ShortArray(1024)
                 var hotBuffers = 0
                 var hotSince = 0L
-                var shoutBuffers = 0
-                var shoutSince = 0L
                 while (soundWanted) {
                     // Voice SOS owns the mic while listening.
                     if (voiceActive(appContext) || !bangEnabled(appContext)) {
@@ -285,10 +283,9 @@ object AccidentMonitor {
                     // at 1024/16kHz) within 700 ms, driving only
                     // (gate = recent speed). Door slam = short
                     // peak, low/decaying RMS -> rejected. Horn /
-                    // talking / music peaks stay below 0.99.
-                    // Shout ~50: peak >= 0.92 AND RMS >= 0.40
-                    // sustained >= 16 buffers (~1 s) — only a very
-                    // loud sustained shout, not normal talking.
+                    // talking / music / shouting peaks stay
+                    // below 0.99. NO shout tier: shouting alone
+                    // must never react (Jahid, v3.7).
                     val now = System.currentTimeMillis()
                     if (peakNorm >= bangThresholdPeak(appContext) &&
                         rmsNorm >= bangThresholdRms(appContext)
@@ -298,21 +295,10 @@ object AccidentMonitor {
                         if (hotBuffers >= 6 && now - hotSince <= 700 && gate()) {
                             val (lat, lng) = position()
                             trigger(appContext, "bang", lat, lng)
-                            hotBuffers = 0; shoutBuffers = 0
+                            hotBuffers = 0
                         }
                     } else if (now - hotSince > 700) {
                         hotBuffers = 0
-                    }
-                    if (peakNorm >= 0.92 && rmsNorm >= 0.40) {
-                        if (shoutBuffers == 0) shoutSince = now
-                        shoutBuffers++
-                        if (shoutBuffers >= 16 && now - shoutSince <= 1400 && gate()) {
-                            val (lat, lng) = position()
-                            trigger(appContext, "bang", lat, lng)
-                            shoutBuffers = 0; hotBuffers = 0
-                        }
-                    } else if (now - shoutSince > 1400) {
-                        shoutBuffers = 0
                     }
                 }
             } catch (e: Exception) {
