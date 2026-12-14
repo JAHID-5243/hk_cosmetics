@@ -668,7 +668,8 @@
                 <label for="editCar" data-i18n="carNumberLabel">Car number</label>
                 <input id="editCar" type="text" autocomplete="off" placeholder="Dubai B 24592" />
                 <label for="editPhoto" data-i18n="profilePhotoLabel">Profile photo</label>
-                <input id="editPhoto" type="file" accept="image/*" />
+                <button class="btn-primary" type="button" id="editPhotoBtn">📷 Choose profile photo</button>
+                <input id="editPhoto" type="file" accept="image/*" style="display:none;" />
                 <img id="editPhotoPreview" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:none;margin-top:8px;" />
               </div>
               <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
@@ -1225,7 +1226,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 26;
+      var APP_VERSION_CODE = 27;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1962,25 +1963,40 @@
       });
       var profileCancelBtn = document.getElementById('profileCancelBtn');
       if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      function hkSetPendingPhoto(src){
+        var img = new Image();
+        img.onload = function(){
+          var side = Math.min(img.width, img.height);
+          var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
+          cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
+          hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
+          var pv2 = document.getElementById('editPhotoPreview');
+          if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
+        };
+        img.onerror = function(){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = 'Photo could not be read — try another photo.'; msg.style.display = 'block'; }
+        };
+        img.src = src;
+      }
+      /* v3.8: native picker first (WebView file input needs host
+         onShowFileChooser; bridge fallback always works), file
+         input as browser fallback. */
+      window.HKOnPhotoPicked = function(dataUri){ if(dataUri) hkSetPendingPhoto(dataUri); };
+      var editPhotoBtn = document.getElementById('editPhotoBtn');
+      if(editPhotoBtn) editPhotoBtn.addEventListener('click', function(){
+        if(window.HKNative && typeof window.HKNative.pickPhoto === 'function'){
+          try{ window.HKNative.pickPhoto(); return; }catch(e){}
+        }
+        var inp = document.getElementById('editPhoto'); if(inp) inp.click();
+      });
       var editPhotoInput = document.getElementById('editPhoto');
       if(editPhotoInput) editPhotoInput.addEventListener('change', function(){
-        var f = editPhotoInput.files && editPhotoInput.files[0]; if(!f) return;
+        var f = editPhotoInput.files && editPhotoInput.files[0];
+        editPhotoInput.value = '';
+        if(!f) return;
         var reader = new FileReader();
-        reader.onload = function(){
-          var img = new Image();
-          img.onload = function(){
-            /* centre-crop square, shrink to 160px JPEG (~10-25 KB)
-               so the photo can ride in identity/live/fleet nodes
-               without eating mobile data on every publish. */
-            var side = Math.min(img.width, img.height);
-            var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
-            cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
-            hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
-            var pv2 = document.getElementById('editPhotoPreview');
-            if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
-          };
-          img.src = reader.result;
-        };
+        reader.onload = function(){ hkSetPendingPhoto(reader.result); };
         reader.readAsDataURL(f);
       });
       var profileSaveBtn = document.getElementById('profileSaveBtn');
