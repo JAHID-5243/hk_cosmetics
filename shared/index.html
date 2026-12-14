@@ -720,8 +720,8 @@
             <p data-i18n="bangNote" style="margin-top:14px;">Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.</p>
             <button class="btn-cancel" type="button" id="bangBtn" data-i18n="bangBtnOff">🔊 Accident bang listening: OFF</button>
             <div style="display:flex;gap:8px;margin-top:10px;">
-              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
-              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: High</button>
+              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Low (extreme bang only)</button>
+              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
             </div>
             <p id="bangState" style="margin-top:8px;font-weight:700;"></p>
             <div style="margin-top:10px;">
@@ -1225,7 +1225,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 25;
+      var APP_VERSION_CODE = 26;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1439,8 +1439,8 @@
         bangNote: 'Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.',
         bangBtnOff: '🔊 Accident bang listening: OFF',
         bangBtnOn: '🔊 Accident bang listening: ON',
-        bangSensMed: 'Sensitivity: Medium (very loud only)',
-        bangSensHigh: 'Sensitivity: High',
+        bangSensMed: 'Sensitivity: Low (extreme bang only)',
+        bangSensHigh: 'Sensitivity: Medium (very loud only)',
         bangMeterLabel: '🎚️ Live sound level (for testing)',
         bangMeterOff: 'Sound meter off — turn on bang listening first.',
         bangMeterNow: 'Sound now: {db} dB · loudest: {hold} dB · red line = alert level',
@@ -1656,8 +1656,8 @@
         bangNote: 'الاستماع لصوت الحادث: صوت انفجار شديد جدًا فقط (أعلى بكثير من إغلاق الباب) يبدأ التنبيه بنفسه — لا تحتاج إلى الكلام. راقب مقياس الصوت وأغلق الباب بقوة: يجب أن يبقى تحت الخط الأحمر.',
         bangBtnOff: '🔊 الاستماع لصوت الحادث: متوقف',
         bangBtnOn: '🔊 الاستماع لصوت الحادث: يعمل',
-        bangSensMed: 'الحساسية: متوسطة (الصوت العالي جدًا فقط)',
-        bangSensHigh: 'الحساسية: عالية',
+        bangSensMed: 'الحساسية: منخفضة (الانفجار الشديد فقط)',
+        bangSensHigh: 'الحساسية: متوسطة (الصوت العالي جدًا فقط)',
         bangMeterLabel: '🎚️ مستوى الصوت المباشر (للاختبار)',
         bangMeterOff: 'مقياس الصوت متوقف — شغّل الاستماع لصوت الحادث أولاً.',
         bangMeterNow: 'الصوت الآن: {db} dB · الأعلى: {hold} dB · الخط الأحمر = مستوى التنبيه',
@@ -4584,9 +4584,9 @@
                     deadline: 0, timer: null, lastAction: '', alertPayload: null };
       var hkVoiceOn = false, hkVoiceAutoSuppressed = false;
       var hkBangOn = false;
-      var hkBangSens = 'medium';
-      try{ hkBangSens = localStorage.getItem('hk_bang_sens_v1') || 'medium'; }catch(e){}
-      if(hkBangSens !== 'high') hkBangSens = 'medium';
+      var hkBangSens = 'low'; /* v3.7 default Low; old v1 medium/high reset */
+      try{ hkBangSens = localStorage.getItem('hk_bang_sens_v2') || 'low'; }catch(e){}
+      if(hkBangSens !== 'medium') hkBangSens = 'low';
       var hkMeterTimer = null;
 
       function hkSosBridge(name){
@@ -4926,8 +4926,8 @@
         if(bb) bb.textContent = T(hkBangOn ? 'bangBtnOn' : 'bangBtnOff');
         var med = document.getElementById('bangSensMed');
         var high = document.getElementById('bangSensHigh');
-        if(med) med.style.borderColor = hkBangSens === 'medium' ? 'var(--teal)' : '';
-        if(high) high.style.borderColor = hkBangSens === 'high' ? 'var(--teal)' : '';
+        if(med) med.style.borderColor = hkBangSens === 'low' ? 'var(--teal)' : '';
+        if(high) high.style.borderColor = hkBangSens === 'medium' ? 'var(--teal)' : '';
         hkMeterRender();
       }
       function hkVoiceSet(on, auto){
@@ -4971,7 +4971,7 @@
          (0 = loudest the mic can hear). Red line = alert level
          for the chosen sensitivity. Door slam must stay left of
          it; an extreme bang crosses it. */
-      function hkBangThresholdDb(){ return hkBangSens === 'high' ? -2 : -1; }
+      function hkBangThresholdDb(){ return hkBangSens === 'medium' ? -0.3 : -0.1; }
       function hkMeterRender(){
         var raw = hkSosBridge('soundLevel');
         var lvl = null;
@@ -5117,14 +5117,14 @@
         if(bangBtn) bangBtn.addEventListener('click', function(){ hkBangSet(!hkBangOn); });
         var med = document.getElementById('bangSensMed');
         if(med) med.addEventListener('click', function(){
-          hkBangSens = 'medium';
-          try{ localStorage.setItem('hk_bang_sens_v1', hkBangSens); }catch(e){}
+          hkBangSens = 'low';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
           if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
         });
         var high = document.getElementById('bangSensHigh');
         if(high) high.addEventListener('click', function(){
-          hkBangSens = 'high';
-          try{ localStorage.setItem('hk_bang_sens_v1', hkBangSens); }catch(e){}
+          hkBangSens = 'medium';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
           if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
         });
       })();
