@@ -181,8 +181,10 @@ object LiveShare {
             node.put("driverName", t.optString("driverName"))
             // v2.3: fleet personId so the viewer can file star
             // feedback under fleet/<driverId>/feedback/<token>.
-            node.put("driverId", t.optString("driverId").ifEmpty { JSONObject.NULL })
+            node.put("driverId", if (t.optString("driverId").isEmpty()) JSONObject.NULL else t.optString("driverId"))
             node.put("phone", phoneVal(t))
+            node.put("photo", if (t.optString("photo").isEmpty()) JSONObject.NULL else t.optString("photo"))
+            node.put("carNumber", if (t.optString("carNumber").isEmpty()) JSONObject.NULL else t.optString("carNumber"))
             node.put("driverLat", lat)
             node.put("driverLng", lng)
             node.put("speedKmh", speedVal)
@@ -218,6 +220,8 @@ object LiveShare {
             node.put("kind", "me")
             node.put("name", t.optString("name", "Driver"))
             node.put("phone", phoneVal(t))
+            node.put("photo", if (t.optString("photo").isEmpty()) JSONObject.NULL else t.optString("photo"))
+            node.put("carNumber", if (t.optString("carNumber").isEmpty()) JSONObject.NULL else t.optString("carNumber"))
             node.put("lat", lat)
             node.put("lng", lng)
             node.put("speedKmh", speedVal)

@@ -470,6 +470,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("name", identity.optString("name"))
         node.put("phone", identity.optString("phone"))
         node.put("role", identity.optString("role", "driver"))
+        node.put("photo", if (identity.optString("photo").isEmpty()) JSONObject.NULL else identity.optString("photo"))
+        node.put("carNumber", if (identity.optString("carNumber").isEmpty()) JSONObject.NULL else identity.optString("carNumber"))
         node.put("lat", location.latitude)
         node.put("lng", location.longitude)
         node.put("speedKmh", kmh ?: JSONObject.NULL)
