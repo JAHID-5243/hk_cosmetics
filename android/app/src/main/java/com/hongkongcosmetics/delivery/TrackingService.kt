@@ -537,6 +537,16 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         return Identity.fleetState(this).optBoolean("delivering", false)
     }
 
+    /** Sound (bang/shout) gate v3.7: recent real driving speed
+     *  only — a door slam while stopped on a delivery run must
+     *  never trigger. Recent (60 s) so a crash that stops the
+     *  van still counts. Impact keeps the wider drivingGate. */
+    private fun soundGate(): Boolean {
+        val fix = lastFix ?: return false
+        return System.currentTimeMillis() - fix.time < 60_000 &&
+            fix.hasSpeed() && fix.speed >= 2.5f
+    }
+
     private fun startAccidentMonitors() {
         try {
             val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -552,7 +562,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         ) {
             AccidentMonitor.startSoundMonitor(
                 this,
-                gate = { drivingGate() },
+                gate = { soundGate() },
                 position = {
                     val f = lastFix
                     if (f != null) f.latitude to f.longitude else null to null

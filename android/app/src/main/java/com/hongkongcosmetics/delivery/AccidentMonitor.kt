@@ -28,9 +28,14 @@ import kotlin.math.sqrt
  *     amplitude near clipping. The threshold is deliberately
  *     HIGH: a normal door slam / horn / road noise must stay
  *     below it; only a shocking accident bang crosses it, so the
- *     driver does not need to speak. Sensitivity setting:
- *     "medium" (default, peak >= 0.94 of full scale, about
- *     -0.5 dBFS) or "high" (peak >= 0.80, about -2 dBFS).
+ *     driver does not need to speak. Jahid's scale (v3.7):
+ *     bang ~500 (near-max only), loud shout ~50, voice phrase
+ *     ~10 (phrase stays sensitive, in MainActivity).
+ *     Sensitivity: "low" (DEFAULT, bang peak >= 0.99 of full
+ *     scale, about -0.1 dBFS, sustained + high RMS) or
+ *     "medium" (peak >= 0.97, about -0.3 dBFS). A separate
+ *     shout tier needs peak >= 0.92 AND RMS >= 0.40 sustained
+ *     ~1 s. Door slam / horn / talking must not trigger.
  *     Phone mics vary a lot, so the page shows a LIVE sound
  *     meter (More + test mode) with the red alert line for
  *     calibration: slam the door, it must stay below the line.
@@ -60,7 +65,7 @@ object AccidentMonitor {
     private const val NOTIFICATION_ID = 3002
 
     private const val KEY_BANG_ON = "bang_monitor_on"
-    private const val KEY_BANG_SENS = "bang_sensitivity"
+    private const val KEY_BANG_SENS = "bang_sensitivity_v2" // v3.7: old medium/high reset to Low
     private const val KEY_VOICE_ACTIVE = "voice_sos_active"
     private const val KEY_PENDING = "pending_sos_json"
     private const val KEY_LAST_TRIGGER = "sos_last_trigger_ms"
@@ -84,16 +89,20 @@ object AccidentMonitor {
     fun setBangEnabled(context: Context, on: Boolean, sensitivity: String) {
         prefs(context).edit()
             .putBoolean(KEY_BANG_ON, on)
-            .putString(KEY_BANG_SENS, if (sensitivity == "high") "high" else "medium")
+            .putString(KEY_BANG_SENS, if (sensitivity == "medium") "medium" else "low")
             .apply()
     }
 
     fun sensitivity(context: Context): String =
-        if (prefs(context).getString(KEY_BANG_SENS, "medium") == "high") "high" else "medium"
+        if (prefs(context).getString(KEY_BANG_SENS, "low") == "medium") "medium" else "low"
 
-    /** Peak-amplitude trigger level, 0..1 of full scale. */
+    /** Bang peak trigger, 0..1 full scale: near clipping only. */
     fun bangThresholdPeak(context: Context): Double =
-        if (sensitivity(context) == "high") 0.80 else 0.94
+        if (sensitivity(context) == "medium") 0.97 else 0.99
+
+    /** Bang must also sustain: RMS floor rejects clicks/slams. */
+    fun bangThresholdRms(context: Context): Double =
+        if (sensitivity(context) == "medium") 0.45 else 0.55
 
     fun bangThresholdDb(context: Context): Double =
         20.0 * log10(bangThresholdPeak(context))
@@ -243,6 +252,8 @@ object AccidentMonitor {
                 val buf = ShortArray(1024)
                 var hotBuffers = 0
                 var hotSince = 0L
+                var shoutBuffers = 0
+                var shoutSince = 0L
                 while (soundWanted) {
                     // Voice SOS owns the mic while listening.
                     if (voiceActive(appContext) || !bangEnabled(appContext)) {
@@ -256,30 +267,52 @@ object AccidentMonitor {
                         continue
                     }
                     var peak = 0
+                    var sumSq = 0.0
                     for (i in 0 until read) {
                         val v = kotlin.math.abs(buf[i].toInt())
                         if (v > peak) peak = v
+                        val n = buf[i] / 32768.0
+                        sumSq += n * n
                     }
                     val peakNorm = peak / 32768.0
+                    val rmsNorm = sqrt(sumSq / read)
                     val db = if (peakNorm > 0) 20.0 * log10(peakNorm) else -60.0
                     lastPeakDb = maxOf(-60.0, db)
                     if (lastPeakDb > holdPeakDb) holdPeakDb = lastPeakDb
 
-                    // Extreme-bang rule: peak at/over the HIGH
-                    // threshold in at least 2 buffers within
-                    // 400 ms (a real crash bang sustains/clips;
-                    // a single click does not), while driving.
+                    // v3.7 Jahid scale — bang ~500: near-max peak
+                    // AND high RMS sustained >= 6 buffers (~384 ms
+                    // at 1024/16kHz) within 700 ms, driving only
+                    // (gate = recent speed). Door slam = short
+                    // peak, low/decaying RMS -> rejected. Horn /
+                    // talking / music peaks stay below 0.99.
+                    // Shout ~50: peak >= 0.92 AND RMS >= 0.40
+                    // sustained >= 16 buffers (~1 s) — only a very
+                    // loud sustained shout, not normal talking.
                     val now = System.currentTimeMillis()
-                    if (peakNorm >= bangThresholdPeak(appContext)) {
+                    if (peakNorm >= bangThresholdPeak(appContext) &&
+                        rmsNorm >= bangThresholdRms(appContext)
+                    ) {
                         if (hotBuffers == 0) hotSince = now
                         hotBuffers++
-                        if (hotBuffers >= 2 && now - hotSince <= 400 && gate()) {
+                        if (hotBuffers >= 6 && now - hotSince <= 700 && gate()) {
                             val (lat, lng) = position()
                             trigger(appContext, "bang", lat, lng)
-                            hotBuffers = 0
+                            hotBuffers = 0; shoutBuffers = 0
                         }
-                    } else if (now - hotSince > 400) {
+                    } else if (now - hotSince > 700) {
                         hotBuffers = 0
+                    }
+                    if (peakNorm >= 0.92 && rmsNorm >= 0.40) {
+                        if (shoutBuffers == 0) shoutSince = now
+                        shoutBuffers++
+                        if (shoutBuffers >= 16 && now - shoutSince <= 1400 && gate()) {
+                            val (lat, lng) = position()
+                            trigger(appContext, "bang", lat, lng)
+                            shoutBuffers = 0; hotBuffers = 0
+                        }
+                    } else if (now - shoutSince > 1400) {
+                        shoutBuffers = 0
                     }
                 }
             } catch (e: Exception) {
