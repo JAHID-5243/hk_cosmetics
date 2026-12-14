@@ -78,6 +78,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     private var lastLiveWriteMs = 0L
     private var lastLiveWriteLoc: Location? = null
     private var fastMode = false
+    // v3.5 battery/data: adaptive location mode.
+    // active=moving+customer links, wait=stopped+links,
+    // cruise=moving no links, idle=stopped, off=Live OFF.
+    private var locMode = ""
+    private var lastMovingMs = 0L
 
     private val heartbeatHandler = Handler(Looper.getMainLooper())
     private val heartbeat = object : Runnable {
@@ -88,7 +93,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // v3.1: Live OFF publishes nothing (accident monitors
             // are independent and keep running).
             val fix = if (Identity.liveOn(this@TrackingService)) lastFix else null
-            if (fix != null) {
+            // v3.5: heartbeat write only when due for the mode
+            // (idle 4 min instead of every 60 s); panel connected
+            // window widened to match.
+            val hbDue = System.currentTimeMillis() - lastFleetWriteMs >= heartbeatIntervalMs()
+            if (fix != null && hbDue) {
                 writeFleet(fix, force = true)
                 // v1.5: customer live nodes get the heartbeat too —
                 // before, only fleet was re-written, so if GPS fixes
@@ -298,7 +307,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         locationManager = lm
-        fastMode = Identity.liveOn(this) && LiveShare.hasTargets(this)
+        locMode = desiredMode()
+        fastMode = locMode == "active"
         requestUpdates(lm)
         // Seed with the last known fix so the panel sees the phone at
         // once instead of waiting for the first fresh fix.
@@ -318,19 +328,38 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
     }
 
+    private fun desiredMode(): String {
+        if (!Identity.liveOn(this)) return "off"
+        val moving = System.currentTimeMillis() - lastMovingMs < 90_000
+        val targets = LiveShare.hasTargets(this)
+        return when {
+            targets && moving -> "active"
+            targets -> "wait"
+            moving -> "cruise"
+            else -> "idle"
+        }
+    }
+    private fun heartbeatIntervalMs(): Long = when (locMode) {
+        "idle" -> 240_000L
+        "cruise" -> 120_000L
+        else -> HEARTBEAT_MS
+    }
     private fun requestUpdates(lm: LocationManager) {
-        val minTime = if (fastMode) FAST_MIN_TIME_MS else MIN_TIME_MS
-        val minDist = if (fastMode) FAST_MIN_DISTANCE_M else MIN_DISTANCE_M
+        // v3.5: GPS+network both at 5 s all day was the main drain.
+        // Moving modes use GPS only; stopped modes sample slowly.
+        val (minTime, minDist, useNetwork) = when (locMode) {
+            "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
+            "wait" -> Triple(15_000L, 20f, true)
+            "cruise" -> Triple(10_000L, 25f, false)
+            "off" -> Triple(120_000L, 100f, true)
+            else -> Triple(60_000L, 50f, true) // idle
+        }
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
-        } catch (e: Exception) {
-            // GPS provider may be unavailable; network provider below may still work.
-        }
-        try {
+        } catch (e: Exception) { }
+        if (useNetwork) try {
             lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, minTime, minDist, this)
-        } catch (e: Exception) {
-            // ignore
-        }
+        } catch (e: Exception) { }
     }
 
     /**
@@ -341,15 +370,16 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
      * the mode follows the run without the page having to poke us.
      */
     private fun applyLocationMode() {
-        val wantFast = Identity.liveOn(this) && LiveShare.hasTargets(this)
-        if (wantFast == fastMode) return
+        val want = desiredMode()
+        fastMode = want == "active"
+        if (want == locMode) return
         val lm = locationManager ?: return
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-        fastMode = wantFast
+        locMode = want
         try {
             lm.removeUpdates(this)
         } catch (e: Exception) {
@@ -364,6 +394,10 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         // — the customer's truck then sits still and jumps. Ignore it.
         val prev = lastFix
         if (prev != null && location.time < prev.time) return
+        if ((location.hasSpeed() && location.speed >= 1.4f) ||
+            (prev != null && prev.distanceTo(location) >= 30f)) {
+            lastMovingMs = System.currentTimeMillis()
+        }
         lastFix = location
         applyLocationMode()
         writeFleet(location, force = false)
@@ -407,8 +441,18 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         if (!Identity.liveOn(this)) return // v3.1 Live OFF: publish nothing
         val now = System.currentTimeMillis()
         val lastLoc = lastFleetWriteLoc
-        val minInterval = if (fastMode) FLEET_FAST_WRITE_MIN_INTERVAL_MS else FLEET_WRITE_MIN_INTERVAL_MS
-        val minMove = if (fastMode) FLEET_FAST_WRITE_MIN_MOVE_M else FLEET_WRITE_MIN_MOVE_M
+        val minInterval = when (locMode) {
+            "active" -> FLEET_FAST_WRITE_MIN_INTERVAL_MS
+            "cruise" -> 30_000L
+            "wait" -> 30_000L
+            else -> 240_000L
+        }
+        val minMove = when (locMode) {
+            "active" -> FLEET_FAST_WRITE_MIN_MOVE_M
+            "cruise" -> 50f
+            "wait" -> 25f
+            else -> 50f
+        }
         if (!force && lastLoc != null &&
             now - lastFleetWriteMs < minInterval &&
             lastLoc.distanceTo(location) < minMove
@@ -463,9 +507,13 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         if (!LiveShare.hasTargets(this)) return
         val now = System.currentTimeMillis()
         val lastLoc = lastLiveWriteLoc
+        // v3.5: stopped with links: publish on real movement or
+        // every 30 s, not every 2 s standing at a delivery.
+        val liveInterval = if (locMode == "wait") 30_000L else LIVE_WRITE_MIN_INTERVAL_MS
+        val liveMove = if (locMode == "wait") 15f else LIVE_WRITE_MIN_MOVE_M
         val due = lastLoc == null ||
-            now - lastLiveWriteMs >= LIVE_WRITE_MIN_INTERVAL_MS ||
-            lastLoc.distanceTo(location) >= LIVE_WRITE_MIN_MOVE_M
+            (now - lastLiveWriteMs >= liveInterval && lastLoc.distanceTo(location) >= liveMove) ||
+            (locMode != "wait" && lastLoc.distanceTo(location) >= liveMove)
         if (!due) return
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
@@ -492,7 +540,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             if (sm != null && accel != null) {
-                sm.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
+                sm.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
             }
         } catch (e: Exception) {
             // No accelerometer: bang + voice + manual SOS remain.

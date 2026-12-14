@@ -100,12 +100,19 @@ object FbClient {
             conn.readTimeout = 10000
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
+            // v3.5: keep-alive so frequent small writes reuse one
+            // TLS connection instead of a new handshake each time
+            // (big data/battery saving on mobile data).
+            conn.setRequestProperty("Connection", "keep-alive")
             val body = node.toString().toByteArray(Charsets.UTF_8)
             conn.outputStream.use { it.write(body) }
             val code = conn.responseCode
             if (code !in 200..299) throw RuntimeException("fb http $code")
-        } finally {
-            conn.disconnect()
+            // Drain body so the connection returns to the pool.
+            try { conn.inputStream.use { it.readBytes() } } catch (e: Exception) { }
+        } catch (e: Exception) {
+            try { conn.disconnect() } catch (e2: Exception) { }
+            throw e
         }
     }
 }
