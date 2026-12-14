@@ -25,16 +25,21 @@ import android.speech.tts.TextToSpeech
 import android.telephony.SmsManager
 import android.view.View
 import android.view.WindowManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
+import android.webkit.ValueCallback
 import android.webkit.WebViewClient
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import org.json.JSONObject
 
@@ -78,6 +83,11 @@ import org.json.JSONObject
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
+    // v3.8 profile photo: WebView file inputs do NOTHING unless the
+    // host implements onShowFileChooser — that was why tapping the
+    // photo option did nothing for Jahid.
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
 
@@ -194,6 +204,28 @@ class MainActivity : Activity() {
         }
 
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = filePathCallback
+                val intent = try {
+                    fileChooserParams?.createIntent()
+                } catch (e: Exception) { null } ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                }
+                return try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQ_FILE_CHOOSER)
+                    true
+                } catch (e: Exception) {
+                    fileChooserCallback = null
+                    false
+                }
+            }
+
             // The map page asks for the phone's location through the
             // browser geolocation API. Ask Android for permission
             // first, then answer the page's prompt.
@@ -383,6 +415,26 @@ class MainActivity : Activity() {
             val u = url.trim()
             if (!u.startsWith("https://") && !u.startsWith("http://")) return
             mainHandler.post { openExternalLink(u) }
+        }
+
+        /**
+         * v3.8 JS fallback: native photo picker that returns a
+         * downscaled JPEG data URI via window.HKOnPhotoPicked —
+         * works even if the WebView file input misbehaves.
+         */
+        @JavascriptInterface
+        fun pickPhoto() {
+            mainHandler.post {
+                try {
+                    val i = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE); type = "image/*"
+                    }
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(i, REQ_PHOTO_PICK)
+                } catch (e: Exception) {
+                    pushPhotoPicked("")
+                }
+            }
         }
 
         // ---- Accident Alert bridge ----
@@ -1072,6 +1124,53 @@ class MainActivity : Activity() {
     // Activity plumbing
     // ------------------------------------------------------------------
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_FILE_CHOOSER -> {
+                val cb = fileChooserCallback; fileChooserCallback = null
+                val uris = if (resultCode == Activity.RESULT_OK) {
+                    WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                } else null
+                cb?.onReceiveValue(uris)
+            }
+            REQ_PHOTO_PICK -> {
+                val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+                if (uri == null) { pushPhotoPicked(""); return }
+                Thread {
+                    var out = ""
+                    try {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            val bmp = BitmapFactory.decodeStream(input)
+                            if (bmp != null) {
+                                val maxSide = 512
+                                val scale = minOf(1f, maxSide.toFloat() / maxOf(bmp.width, bmp.height))
+                                val scaled = if (scale < 1f) Bitmap.createScaledBitmap(
+                                    bmp, (bmp.width * scale).toInt().coerceAtLeast(1),
+                                    (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+                                val baos = ByteArrayOutputStream()
+                                scaled.compress(Bitmap.CompressFormat.JPEG, 85, baos)
+                                out = "data:image/jpeg;base64," +
+                                    Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                            }
+                        }
+                    } catch (e: Exception) { Log.e(TAG, "photo pick failed", e) }
+                    pushPhotoPicked(out)
+                }.start()
+            }
+        }
+    }
+
+    private fun pushPhotoPicked(dataUri: String) {
+        if (!::webView.isInitialized) return
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) webView.evaluateJavascript(
+                "if(window.HKOnPhotoPicked){window.HKOnPhotoPicked(" +
+                    JSONObject.quote(dataUri) + ");}", null)
+        }
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -1152,6 +1251,8 @@ class MainActivity : Activity() {
         private const val REQ_SMS = 1005
         private const val REQ_VOICE_MIC = 1006
         private const val REQ_BANG_MIC = 1007
+        private const val REQ_FILE_CHOOSER = 1008
+        private const val REQ_PHOTO_PICK = 1009
 
         const val EXTRA_SOS = "hk_sos_trigger"
 
