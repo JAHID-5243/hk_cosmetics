@@ -83,6 +83,12 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // cruise=moving no links, idle=stopped, off=Live OFF.
     private var locMode = ""
     private var lastMovingMs = 0L
+    // v4.5: foreground notification is silent and rebuilt only
+    // when Live ON/OFF state actually changes. Repeated service
+    // starts reuse the cached notification (onlyAlertOnce), so
+    // HONOR does not dong-dong on every refresh/watchdog start.
+    private var notificationLiveOn: Boolean? = null
+    private var cachedNotification: Notification? = null
 
     private val heartbeatHandler = Handler(Looper.getMainLooper())
     private val heartbeat = object : Runnable {
@@ -235,44 +241,69 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // ------------------------------------------------------------------
 
     private fun startForegroundWithNotification() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Location tracking",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            channel.description = "Shown while your live location is shared with the company panel"
-            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            nm.createNotificationChannel(channel)
-        }
-
-        val openIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val builder: Notification.Builder =
+        val liveOn = Identity.liveOn(this)
+        val cached = cachedNotification
+        val notification: Notification
+        if (cached != null && notificationLiveOn == liveOn) {
+            // Same state: reuse exact notification, do not rebuild
+            // or re-alert. startForeground below still satisfies
+            // Android's foreground-service start requirement.
+            notification = cached
+        } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                Notification.Builder(this, CHANNEL_ID)
-            } else {
-                @Suppress("DEPRECATION")
-                Notification.Builder(this)
+                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                // New silent channel id: an existing channel's
+                // sound/importance cannot be lowered by the app,
+                // so v4.5 moves to a fresh LOW/no-sound channel
+                // and deletes the old donging one.
+                try { nm.deleteNotificationChannel(OLD_CHANNEL_ID) } catch (e: Exception) { }
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Location tracking",
+                    NotificationManager.IMPORTANCE_LOW
+                )
+                channel.description = "Shown while your live location is shared with the company panel"
+                channel.setSound(null, null)
+                channel.enableVibration(false)
+                channel.enableLights(false)
+                channel.setShowBadge(false)
+                nm.createNotificationChannel(channel)
             }
 
-        val notification: Notification = builder
-            .setContentTitle("HK Cosmetics")
-            .setContentText(
-                if (Identity.liveOn(this))
-                    "Location tracking is ON — the company panel can see this phone"
-                else
-                    "Live is OFF — nobody can see your location. Accident Alert still works"
+            val openIntent = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentIntent(openIntent)
-            .setOngoing(true)
-            .build()
+
+            val builder: Notification.Builder =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Notification.Builder(this, CHANNEL_ID)
+                } else {
+                    @Suppress("DEPRECATION")
+                    Notification.Builder(this)
+                }
+
+            notification = builder
+                .setContentTitle("HK Cosmetics")
+                .setContentText(
+                    if (liveOn)
+                        "Location tracking is ON — the company panel can see this phone"
+                    else
+                        "Live is OFF — nobody can see your location. Accident Alert still works"
+                )
+                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
+                .setContentIntent(openIntent)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setDefaults(0)
+                .setSound(null)
+                .setVibrate(null)
+                .build()
+            cachedNotification = notification
+            notificationLiveOn = liveOn
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             // Accident bang listening needs the microphone FGS type
@@ -590,7 +621,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     companion object {
-        private const val CHANNEL_ID = "hk_tracking"
+        private const val CHANNEL_ID = "hk_tracking_silent"
+        private const val OLD_CHANNEL_ID = "hk_tracking"
         private const val NOTIFICATION_ID = 3001
 
         private const val MIN_TIME_MS = 5_000L           // idle: ask for a fix every ~5 s
