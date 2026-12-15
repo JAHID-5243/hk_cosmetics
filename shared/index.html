@@ -1279,7 +1279,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 34;
+      var APP_VERSION_CODE = 35;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1916,6 +1916,7 @@
             window.HKNative.setLive(hkLiveOn);
         }catch(e){}
         hkRenderLive();
+        if(!hkLiveOn && typeof hkVoiceSet === 'function' && typeof hkVoiceOn !== 'undefined' && hkVoiceOn) hkVoiceSet(false, true);
         if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         hkSyncFleetState();
       }
@@ -5184,7 +5185,7 @@
          A manual OFF during the run is respected until it ends. */
       function hkSosOnFleetState(st){
         var delivering = !!(st && st.delivering);
-        if(delivering && !hkVoiceOn && !hkVoiceAutoSuppressed){
+        if(delivering && hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){
           if(hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         }
         if(delivering && !hkBangOn){
@@ -5200,7 +5201,7 @@
           wantVoice = localStorage.getItem('hk_voice_sos_v1') === '1';
           wantBang = localStorage.getItem('hk_bang_sos_v1') === '1';
         }catch(e){}
-        if(wantVoice && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
+        if(wantVoice && hkLiveOn && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         if(wantBang && hkSosBridge('bangState') === 'granted') hkBangSet(true);
         var pending = hkSosBridge('getPendingSos');
         if(pending){
