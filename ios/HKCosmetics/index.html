@@ -1283,7 +1283,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 36;
+      var APP_VERSION_CODE = 37;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4703,25 +4703,48 @@
            sends the current map view to it. */
         var trafficBtn = document.getElementById('trafficBtn');
         var trafficFrame = document.getElementById('trafficFrame');
-        if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
-          var view = { lat: 25.27, lng: 55.35, zoom: 12 };
+        var trafficSyncTimer = null;
+        function trafficView(){
+          var view = { lat: 25.27, lng: 55.35, zoom: 12, heading: 0 };
           try{
             if(leafletMap && leafletMap.gl){
               var c = leafletMap.gl.getCenter();
               if(c){ view.lat = c.lat; view.lng = c.lng; }
               view.zoom = leafletMap.getZoom();
+              view.heading = (typeof leafletMap.hkBearing === 'function') ?
+                leafletMap.hkBearing() : leafletMap.gl.getBearing();
             }
           }catch(e){}
+          return view;
+        }
+        function sendTrafficView(){
+          if(!trafficFrame || !trafficFrame.contentWindow ||
+             !trafficFrame.classList.contains('hk-show')) return;
+          var view = trafficView();
+          trafficFrame.contentWindow.postMessage(
+            { type: 'hk-traffic-view', lat: view.lat, lng: view.lng,
+              zoom: view.zoom, heading: view.heading }, '*');
+        }
+        if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
+          var view = trafficView();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
             trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?lat=' +
               encodeURIComponent(view.lat) + '&lng=' + encodeURIComponent(view.lng) +
-              '&zoom=' + encodeURIComponent(view.zoom);
-          } else if(show && trafficFrame.contentWindow){
-            trafficFrame.contentWindow.postMessage(
-              { type: 'hk-traffic-view', lat: view.lat, lng: view.lng, zoom: view.zoom }, '*');
+              '&zoom=' + encodeURIComponent(view.zoom) +
+              '&heading=' + encodeURIComponent(view.heading);
           }
           trafficFrame.classList.toggle('hk-show', show);
+          if(show){
+            sendTrafficView();
+            if(trafficSyncTimer) clearInterval(trafficSyncTimer);
+            /* Keep Google centred and heading-up while driving,
+               without reloading the iframe or Google map. */
+            trafficSyncTimer = setInterval(sendTrafficView, 700);
+          } else if(trafficSyncTimer){
+            clearInterval(trafficSyncTimer);
+            trafficSyncTimer = null;
+          }
           trafficBtn.classList.toggle('ctl-on', show);
           trafficBtn.textContent = show ? '✕' : '🚦';
           trafficBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
