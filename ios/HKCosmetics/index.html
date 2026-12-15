@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>HK Cosmetics</title>
+    <title>Hong Kong Cosmetics Trading — Smart Delivery Services</title>
+<meta property="og:title" content="Hong Kong Cosmetics Trading — Smart Delivery Services" />
+<meta property="og:description" content="Your delivery is coming — see live where the driver is." />
+<meta property="og:type" content="website" />
+<meta name="description" content="Hong Kong Cosmetics Trading — Smart Delivery Services. Your delivery is coming — see live where the driver is." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -99,7 +103,7 @@
       }
       .login-band .brand-logo{width:78px;height:78px;border-radius:19px;border:2px solid rgba(255,255,255,.85);box-shadow:0 4px 14px rgba(0,0,0,.25);display:block;}
       .topbar .brand-logo-sm{width:42px;height:42px;border-radius:12px;flex-shrink:0;}
-      .login-band h1{font-size:2rem;margin:10px 0 4px;line-height:1.2;}
+      .login-band h1{font-size:1.6rem;margin:10px 0 4px;line-height:1.2;}
       .login-band p{margin:0;font-size:1.05rem;opacity:.92;}
       .login-card{
         background:var(--surface);
@@ -158,6 +162,71 @@
       }
       .card h4{margin:0 0 6px;font-size:1.12rem;}
       .card p{margin:0;color:var(--ink-soft);line-height:1.5;}
+      /* v2.7: in-app update banner (top of Map + More) */
+      .update-banner{
+        display:none;align-items:center;gap:10px;width:100%;text-align:start;
+        background:var(--teal);color:#fff;border:none;border-radius:16px;
+        padding:14px 16px;margin:14px 0 4px;box-shadow:var(--shadow);
+        font-family:inherit;font-size:1.05rem;font-weight:800;line-height:1.35;cursor:pointer;
+      }
+      .update-banner .ub-text{flex:1;}
+      .update-banner .ub-x{
+        flex-shrink:0;width:34px;height:34px;border-radius:50%;
+        background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;
+        font-size:1rem;font-weight:700;
+      }
+      /* Accident Alert SOS: big red button + full-screen overlay */
+      .sos-btn{
+        display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+        background:#c62828;color:#fff;border:none;border-radius:16px;
+        padding:16px;margin:12px 0 4px;box-shadow:var(--shadow);
+        font-family:inherit;font-size:1.25rem;font-weight:800;cursor:pointer;
+      }
+      .sos-btn:active{background:#8e1414;}
+      /* v3.1 Live ON/OFF: big clear duty switch (Map + More) */
+      .live-btn{
+        display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+        background:#1e8e3e;color:#fff;border:none;border-radius:16px;
+        padding:16px;margin:12px 0 4px;box-shadow:var(--shadow);
+        font-family:inherit;font-size:1.15rem;font-weight:800;cursor:pointer;line-height:1.35;
+      }
+      .live-btn:active{filter:brightness(.85);}
+      .live-btn.off{background:#616161;}
+      .track-pill.off{opacity:.75;}
+      .track-pill.off .dot{background:#9e9e9e;}
+      #sosOverlay{
+        position:fixed;inset:0;z-index:9999;display:none;
+        background:#7f0000;color:#fff;text-align:center;
+        padding:28px 20px;overflow-y:auto;
+      }
+      #sosOverlay.sos-test{background:#37474f;}
+      #sosOverlay .sos-badge{
+        display:none;background:#ffeb3b;color:#000;font-weight:800;
+        border-radius:999px;padding:6px 18px;font-size:1.05rem;margin-bottom:10px;
+      }
+      #sosOverlay h2{font-size:2.4rem;margin:8px 0 4px;line-height:1.15;}
+      #sosOverlay .sos-sub{font-size:1.2rem;font-weight:700;opacity:.95;margin:6px 0;}
+      #sosCount{font-size:5.2rem;font-weight:800;line-height:1.05;margin:14px 0;}
+      .sos-ok{
+        display:block;width:100%;max-width:520px;margin:18px auto 0;
+        background:#1e8e3e;color:#fff;border:none;border-radius:20px;
+        padding:26px 16px;font-family:inherit;font-size:1.7rem;font-weight:800;cursor:pointer;
+      }
+      .sos-call999{
+        display:block;width:100%;max-width:520px;margin:14px auto 0;box-sizing:border-box;
+        background:#fff;color:#b71c1c;border:none;border-radius:20px;text-decoration:none;
+        padding:20px 16px;font-size:1.45rem;font-weight:800;
+      }
+      .sos-family{
+        display:block;width:100%;max-width:520px;margin:12px auto 0;box-sizing:border-box;
+        background:#ffeb3b;color:#000;border-radius:16px;text-decoration:none;
+        padding:16px;font-size:1.2rem;font-weight:800;
+      }
+      .sos-close{
+        display:block;width:100%;max-width:520px;margin:16px auto 0;
+        background:transparent;color:#fff;border:2px solid #fff;border-radius:16px;
+        padding:14px;font-family:inherit;font-size:1.15rem;font-weight:800;cursor:pointer;
+      }
       .quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
       .quick{
         display:flex;align-items:center;gap:12px;text-align:left;
@@ -221,6 +290,10 @@
       .btn-primary{
         width:100%;min-height:54px;margin-top:14px;border:none;border-radius:14px;
         background:var(--teal);color:#fff;font-size:1.12rem;font-weight:700;
+      }
+      .btn-cancel{
+        width:100%;min-height:54px;margin-top:10px;border:2px solid var(--line);border-radius:14px;
+        background:var(--surface);color:var(--ink);font-size:1.12rem;font-weight:700;font-family:inherit;
       }
       .trip-item{
         display:flex;justify-content:space-between;gap:10px;align-items:center;
@@ -289,6 +362,8 @@
       #mapZoomCtl{top:118px;}
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.45rem;}
+      #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:25;display:none;background:#e8e4e6;}
+      #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;background:none;border:none;cursor:pointer;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
       .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
@@ -308,7 +383,19 @@
       .place-row.map-selected{border-color:var(--teal);background:var(--teal-soft);}
       .pin-wrap{background:none;border:none;}
       .pin{width:30px;height:30px;border-radius:50%;background:#e4572e;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:.95rem;}
-      .car-badge{width:34px;height:34px;border-radius:50%;background:#fff;border:3px solid #9333ea;box-shadow:0 0 8px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;}
+      /* v3.0: 3D Hiace van marker (no badge circle, like Google
+         Maps vehicle); the SVG carries its own ground shadow. */
+      .car-badge{width:88px;height:88px;background:none;border:none;display:flex;align-items:center;justify-content:center;line-height:1;}
+      /* v2.0: inner truck glyph rotates so the front faces along
+         the road (same badge as viewer + GM panel). */
+      .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
+      /* v3.6: driver photo on the van front glass + car number on
+         its plate. The wrap is exactly the 84x45 van image, inside
+         the rotating element, so overlays turn with the van. */
+      .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
+      .hk-van-photo{position:absolute;left:20px;top:5px;width:17px;height:17px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
+      .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
+      #speedPill{position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
       .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
@@ -331,6 +418,7 @@
       .chat-msg{max-width:82%;padding:8px 11px;border-radius:14px;font-size:.97rem;line-height:1.4;overflow-wrap:anywhere;}
       .chat-msg .cm-who{display:block;font-size:.76rem;font-weight:700;opacity:.75;margin-bottom:2px;}
       .chat-msg .cm-time{display:block;font-size:.72rem;opacity:.6;margin-top:3px;}
+      .chat-msg .cm-orig{display:block;font-size:.82em;opacity:.72;margin-top:3px;}
       .cm-cust{align-self:flex-start;background:var(--surface2);border:1px solid var(--line);border-start-start-radius:4px;}
       .cm-gm{align-self:flex-start;background:#e8f3e2;border:1px solid #b7d9a8;border-start-start-radius:4px;}
       @media (prefers-color-scheme: dark){.cm-gm{background:#274a1e;border-color:#3f612f;}}
@@ -379,8 +467,8 @@
       <div class="wrap">
         <div class="login-band">
           <img class="brand-logo" src="logo.png" alt="HK Cosmetics" />
-          <h1>Hongkong Cosmetics</h1>
-          <p data-i18n="appTagline">Live location &amp; delivery — Hongkong Cosmetics.</p>
+          <h1>Hong Kong Cosmetics Trading<br><span style="font-size:.72em;font-weight:700;">Smart Delivery Services</span></h1>
+          <p data-i18n="appTagline">Live location &amp; delivery for the company.</p>
         </div>
 
         <div class="lang-box">
@@ -429,8 +517,9 @@
           <div style="display:flex;gap:10px;align-items:center;">
             <img class="brand-logo-sm" src="logo.png" alt="" aria-hidden="true" />
             <div>
+            <div style="font-weight:800;color:var(--teal);font-size:.95rem;line-height:1.3;">Hong Kong Cosmetics Trading<br><span style="font-weight:700;">Smart Delivery Services</span></div>
             <h2 id="greetTitle">Hello</h2>
-            <div class="track-pill"><span class="dot" aria-hidden="true"></span><span data-i18n="trackingOn">Tracking ON</span></div>
+            <div class="track-pill" id="trackPill"><span class="dot" aria-hidden="true"></span><span id="trackPillText">Tracking ON</span></div>
             </div>
           </div>
           <div class="corner-btns">
@@ -440,6 +529,12 @@
 
         <!-- ===== MAP ===== -->
         <section class="page active" id="page-map">
+          <button type="button" class="update-banner" id="updateBannerMap" style="display:none;">
+            <span class="ub-text" data-i18n="updateBanner">🔄 New update available — tap to update</span>
+            <span class="ub-x" data-update-dismiss="1" aria-hidden="true">✖</span>
+          </button>
+          <button type="button" class="live-btn" id="liveBtnMap">🔴 Live ON</button>
+          <button type="button" class="sos-btn" id="sosBtn" data-i18n="sosBtn">🆘 Accident / SOS</button>
           <h3 class="sec-title" data-i18n="mapTitle">🗺️ Map &amp; delivery</h3>
 
           <div class="card" id="agentCard">
@@ -454,6 +549,8 @@
             </div>
             <div class="map-wrap" id="mapWrap">
               <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+              <iframe id="trafficFrame" title="Google live traffic" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
                 <p id="searchMsg" style="display:none;"></p>
@@ -464,6 +561,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
                 <button type="button" id="recenterBtn" aria-label="Recenter">◎</button>
               </div>
@@ -544,6 +642,9 @@
               </div>
               <button type="button" class="link-btn" id="delStopBtn" data-i18n="delStopRun" style="margin-top:6px;">✖ Stop delivery</button>
             </div>
+            <div id="delPendingBox" style="display:none;margin-top:10px;background:#fff8e1;border-radius:12px;padding:12px;">
+              <div id="delPendingList"></div>
+            </div>
           </div>
 
           <div class="card" id="chatCard" style="display:none;">
@@ -554,6 +655,10 @@
 
         <!-- ===== MORE ===== -->
         <section class="page" id="page-more">
+          <button type="button" class="update-banner" id="updateBannerMore" style="display:none;">
+            <span class="ub-text" data-i18n="updateBanner">🔄 New update available — tap to update</span>
+            <span class="ub-x" data-update-dismiss="1" aria-hidden="true">✖</span>
+          </button>
           <h3 class="sec-title" data-i18n="moreTitle">☰ More</h3>
 
           <div class="card">
@@ -561,7 +666,28 @@
             <div class="row-item"><span class="ic" aria-hidden="true">👤</span><span data-i18n="nameLabel">Name</span><span class="val" id="profileName">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🖼️</span><span data-i18n="profilePhotoLabel">Profile photo</span><span class="val"><img id="profilePhotoImg" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;display:none;vertical-align:middle;" /></span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🚐</span><span data-i18n="carNumberLabel">Car number</span><span class="val" id="profileCar">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
+            <button class="btn-primary" type="button" id="profileEditBtn" data-i18n="editProfileBtn">✏️ Edit name &amp; phone</button>
+            <div id="profileEditBox" style="display:none;">
+              <div class="fld">
+                <label for="editName" data-i18n="yourName">Your name</label>
+                <input id="editName" type="text" autocomplete="name" />
+                <label for="editPhone" data-i18n="phoneLabel">Phone number</label>
+                <input id="editPhone" type="tel" autocomplete="tel" />
+                <label for="editCar" data-i18n="carNumberLabel">Car number</label>
+                <input id="editCar" type="text" autocomplete="off" placeholder="Dubai B 24592" />
+                <label for="editPhoto" data-i18n="profilePhotoLabel">Profile photo</label>
+                <button class="btn-primary" type="button" id="editPhotoBtn">📷 Choose profile photo</button>
+                <input id="editPhoto" type="file" accept="image/*" style="display:none;" />
+                <img id="editPhotoPreview" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:none;margin-top:8px;" />
+              </div>
+              <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
+              <button class="btn-primary" type="button" id="profileSaveBtn" data-i18n="saveBtn">Save</button>
+              <button class="btn-cancel" type="button" id="profileCancelBtn" data-i18n="cancelBtn">Cancel</button>
+            </div>
+            <p id="profileSavedMsg" style="display:none;margin-top:10px;font-weight:700;color:var(--teal);" data-i18n="profileSaved">Saved ✓</p>
           </div>
 
           <div class="card">
@@ -574,8 +700,58 @@
 
           <div class="card">
             <h4 data-i18n="trackingTitle">Location tracking</h4>
-            <p id="trackStateLine" data-i18n="trackingStateOn">Your live location is shared with the company panel.</p>
+            <p id="trackStateLine">Your live location is shared with the company panel.</p>
+            <button type="button" class="live-btn" id="liveBtnMore">🔴 Live ON</button>
+            <p data-i18n="liveNote" style="margin-top:8px;">Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.</p>
             <p data-i18n="batteryNote" style="margin-top:8px;">If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.</p>
+          </div>
+
+          <div class="card">
+            <h4 data-i18n="sosCardTitle">🆘 Accident Alert</h4>
+            <p data-i18n="sosCardNote">If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.</p>
+            <div class="fld">
+              <label for="emergName" data-i18n="emergName">Family emergency contact name</label>
+              <input id="emergName" type="text" autocomplete="name" />
+              <label for="emergPhone" data-i18n="emergPhone">Family emergency phone number</label>
+              <input id="emergPhone" type="tel" autocomplete="tel" />
+            </div>
+            <button class="btn-primary" type="button" id="emergSaveBtn" data-i18n="emergSave">Save emergency contact</button>
+            <p id="emergSavedMsg" style="display:none;margin-top:10px;font-weight:700;color:var(--teal);" data-i18n="emergSaved">Saved ✓</p>
+            <p data-i18n="smsPermNote" style="margin-top:14px;">Allow SMS so the app can text your family automatically after an accident alert. Without it, you tap one button to send.</p>
+            <button class="btn-cancel" type="button" id="smsPermBtn" data-i18n="smsPermBtn">Allow automatic family SMS</button>
+            <p id="smsPermState" style="margin-top:8px;font-weight:700;"></p>
+            <div id="smsRestricted" style="display:none;margin-top:10px;">
+              <p data-i18n="smsRestrictedSteps" style="white-space:pre-line;font-weight:700;"></p>
+              <button class="btn-cancel" type="button" id="smsSettingsBtn" data-i18n="smsSettingsBtn">⚙️ Open app settings</button>
+            </div>
+            <button class="btn-cancel" type="button" id="smsTestBtn" data-i18n="smsTestBtn" style="margin-top:10px;">🧪 Send a test SMS now</button>
+            <p id="smsTestState" style="margin-top:8px;font-weight:700;"></p>
+            <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.</p>
+            <button class="btn-cancel" type="button" id="voiceSosBtn" data-i18n="voiceBtnOff">🎤 Voice SOS listening: OFF</button>
+            <p id="voiceSosState" style="margin-top:8px;font-weight:700;"></p>
+            <p data-i18n="bangNote" style="margin-top:14px;">Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.</p>
+            <button class="btn-cancel" type="button" id="bangBtn" data-i18n="bangBtnOff">🔊 Accident bang listening: OFF</button>
+            <div style="display:flex;gap:8px;margin-top:10px;">
+              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Low (extreme bang only)</button>
+              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
+            </div>
+            <p id="bangState" style="margin-top:8px;font-weight:700;"></p>
+            <div style="margin-top:10px;">
+              <div style="font-weight:700;" data-i18n="bangMeterLabel">🎚️ Live sound level (for testing)</div>
+              <div style="position:relative;height:22px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px;">
+                <div id="bangMeterFill" style="height:100%;width:0%;background:#1e8e3e;"></div>
+                <div id="bangMeterLine" style="position:absolute;top:0;bottom:0;width:3px;background:#c62828;"></div>
+              </div>
+              <p id="bangMeterText" style="margin-top:6px;font-weight:700;">—</p>
+            </div>
+            <p data-i18n="testSosNote" style="margin-top:14px;">Try it safely: test mode shows the countdown and a grey TEST on the company panel — no real alert, no family SMS.</p>
+            <button class="btn-cancel" type="button" id="testSosBtn" data-i18n="testSosBtn">🧪 Test accident alert</button>
+          </div>
+
+          <div class="card">
+            <h4 data-i18n="updateTitle">🔄 App update</h4>
+            <p id="updateStatus"></p>
+            <button class="btn-primary" type="button" id="updateCheckBtn" data-i18n="updateCheckBtn">Check for update</button>
           </div>
 
           <div class="lang-box" style="margin:0 0 12px;">
@@ -585,10 +761,32 @@
               <button class="lang-btn" type="button" data-lang="ar">العربية</button>
             </div>
           </div>
-          <p style="text-align:center;color:var(--ink-soft);font-size:.9rem;">HK Cosmetics · Hongkong Cosmetics Trading</p>
+          <p style="text-align:center;color:var(--ink-soft);font-size:.9rem;">Hong Kong Cosmetics Trading — Smart Delivery Services</p>
         </section>
 
       </div>
+    </div>
+
+    <!-- Accident Alert overlay: full-screen, above everything -->
+    <div id="sosOverlay" role="alertdialog" aria-modal="true">
+      <span class="sos-badge" id="sosTestBadge" data-i18n="sosTestBadge">🧪 TEST — no real alert</span>
+      <h2 id="sosTitle" data-i18n="sosAreYouOk">🆘 Are you OK?</h2>
+      <p class="sos-sub" id="sosSub" data-i18n="sosSendingIn">Alert sends to the company + your family in</p>
+      <div id="sosCount">60</div>
+      <div id="sosMeterBox" style="display:none;max-width:520px;margin:10px auto 0;">
+        <div style="font-weight:800;" data-i18n="bangMeterLabel">🎚️ Live sound level (for testing)</div>
+        <div style="position:relative;height:24px;background:rgba(255,255,255,.25);border-radius:8px;overflow:hidden;margin-top:6px;">
+          <div id="sosMeterFill" style="height:100%;width:0%;background:#ffeb3b;"></div>
+          <div id="sosMeterLine" style="position:absolute;top:0;bottom:0;width:3px;background:#fff;"></div>
+        </div>
+        <p id="sosMeterText" style="font-weight:800;margin:6px 0 0;">—</p>
+      </div>
+      <p class="sos-sub" id="sosSentNote" style="display:none;"></p>
+      <button type="button" class="sos-ok" id="sosOkBtn" data-i18n="sosImOk">✅ I am OK</button>
+      <a class="sos-call999" id="sosCall999" href="tel:999" data-i18n="sosCall999">📞 Call 999</a>
+      <a class="sos-family" id="sosFamilySms" href="#" style="display:none;" data-i18n="sosFamilySms">✉️ Text my family</a>
+      <a class="sos-family" id="sosFamilyWa" href="#" target="_blank" rel="noopener" style="display:none;background:#25d366;color:#fff;" data-i18n="sosFamilyWa">Send family WhatsApp</a>
+      <button type="button" class="sos-close" id="sosCloseBtn" style="display:none;" data-i18n="sosClose">Close</button>
     </div>
 
     <!-- bottom navigation -->
@@ -627,6 +825,7 @@
           this.handlers = { click: [], popupopen: [] };
           this.currentPopup = null;
           this.hkOnGesture = null;
+          this.hkOnRotate = null; /* v2.0: bearing changed */
           this.gl = new maplibregl.Map({
             container: id,
             style: { version: 8, sources: {}, layers: [
@@ -636,7 +835,7 @@
             maxZoom: 19, minZoom: 3, maxPitch: 60,
             attributionControl: false,
             dragRotate: true, touchPitch: true,
-            fadeDuration: 80, collectResourceTiming: false
+            fadeDuration: 80, collectResourceTiming: false, maxTileCacheSize: 256 /* v3.5: reuse tiles, less re-download */
           });
           this.gl.touchZoomRotate.enableRotation();
           this.loaded = false;
@@ -656,6 +855,11 @@
                 try{ self.hkOnGesture(evName); }catch(err){}
               }
             });
+          });
+          this.gl.on('rotate', function(){
+            if(typeof self.hkOnRotate === 'function'){
+              try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
+            }
           });
         }
         MapWrap.prototype.whenLoaded = function(fn){
@@ -720,6 +924,9 @@
         MapWrap.prototype.hkZoomBy = function(delta){
           try{ this.gl.easeTo({ zoom: this.gl.getZoom() + delta, duration: 300, essential: true }); }catch(e){}
         };
+        MapWrap.prototype.hkBearing = function(){
+          try{ return (typeof this.gl.getBearing === 'function') ? this.gl.getBearing() : 0; }catch(e){ return 0; }
+        };
         MapWrap.prototype.hkHeight = function(){
           try{ return this.gl.getContainer().clientHeight || 380; }catch(e){ return 380; }
         };
@@ -762,6 +969,7 @@
           this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
           this.opts = opts || {};
           this.map = null; this.group = null; this.popupHtml = null; this.popup = null;
+          this.rotation = null; /* v2.0: truck facing, deg clockwise from north */
           this.el = document.createElement('div');
           this.el.className = 'hk-marker';
           if(this.opts.interactive === false) this.el.style.pointerEvents = 'none';
@@ -799,6 +1007,27 @@
             this.el.innerHTML = '<div class="hk-default-pin">📍</div>';
             this.el.className = 'hk-marker' + (keep.length ? ' ' + keep.join(' ') : '');
           }
+          this._applyRotation();
+        };
+        /* v2.0: rotate ONLY the inner truck glyph (badge circle
+           stays put); callers pass heading - mapBearing so the
+           front points along the road in follow, north and free
+           modes alike. Shortest-arc so it never spins the long way. */
+        Marker.prototype._applyRotation = function(){
+          if(this.rotation == null || !this.el.querySelector) return;
+          var rot = this.el.querySelector('.hk-truck-rot');
+          if(rot) rot.style.transform = 'rotate(' + this.rotation + 'deg)';
+        };
+        Marker.prototype.setRotation = function(deg){
+          if(typeof deg !== 'number' || !isFinite(deg)) return this;
+          var next = ((deg % 360) + 360) % 360;
+          if(this.rotation != null){
+            var diff = ((next - this.rotation + 540) % 360) - 180;
+            next = this.rotation + diff;
+          }
+          this.rotation = next;
+          this._applyRotation();
+          return this;
         };
         Marker.prototype._ensureGl = function(){
           if(this.glMarker || !this.map) return;
@@ -823,6 +1052,81 @@
           if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
           return this;
         };
+    /* v4.1 fully smooth vehicle movement — dead reckoning.
+       Old glide reached the last fix then FROZE until the next
+       fix (stop-start on the customer phone, worse when GPS /
+       network / battery mode made publish gaps of 5-15 s).
+       Now: velocity is estimated from successive fixes, the
+       marker keeps rolling past the last fix along that velocity
+       with gentle decay (never a hard freeze), and each frame
+       eases toward the predicted position, so motion is
+       continuous at any publish cadence. Duplicate poll targets
+       no longer restart/slow the glide. Big jumps (>2 km) snap. */
+    Marker.prototype.setLatLngSmooth = function(latlng, durMs, onStep){
+      var to = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+      var from = this.latlng;
+      if(!from || typeof requestAnimationFrame !== 'function'){ return this.setLatLng(to); }
+      var cosLat = Math.cos(from.lat*Math.PI/180);
+      function distM(a,b){ var dLat=(b.lat-a.lat)*111320, dLng=(b.lng-a.lng)*111320*cosLat; return Math.sqrt(dLat*dLat+dLng*dLng); }
+      if(distM(from,to) > 2000){
+        if(this._glideId!=null) cancelAnimationFrame(this._glideId);
+        this._glideId=null; this._drVel=null; this._drFix=null; this._drFixAt=0;
+        return this.setLatLng(to);
+      }
+      var now=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+      if(onStep) this._glideCb=onStep;
+      /* duplicate target (poll re-render of the same fix): keep
+         rolling, do not restart anything */
+      if(this._drFix && distM(this._drFix,to) < 0.5) return this;
+      if(this._drFix && this._drFixAt){
+        var dtFix = now - this._drFixAt;
+        var dFix = distM(this._drFix,to);
+        if(dtFix >= 400 && dtFix <= 20000 && dFix >= 2){
+          var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
+          var spd = dFix/(dtFix/1000); /* m/s */
+          if(spd <= 45){ /* ignore GPS teleports */
+            this._drVel = this._drVel
+              ? { lat:this._drVel.lat*0.45+iv.lat*0.55, lng:this._drVel.lng*0.45+iv.lng*0.55 }
+              : iv;
+          }
+        } else if(dFix < 2 && this._drVel){
+          this._drVel = { lat:this._drVel.lat*0.4, lng:this._drVel.lng*0.4 };
+        }
+      }
+      this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now;
+      this._glideTo = to;
+      var self=this;
+      if(this._glideId==null){
+        var lastT = now;
+        var step=function(t){
+          self._glideId=null;
+          var dt = Math.min(100, Math.max(1, t-lastT)); lastT=t;
+          var cur = self.latlng; if(!cur || !self._drFix) return;
+          var age = t - self._drFixAt;
+          /* predicted position: last fix + velocity extrapolated
+             with exponential decay (tau 5.5 s, so at most ~5.5 s
+             worth of travel past the fix — no runaway if the
+             van actually stopped or the link died) */
+          var ext = self._drVel ? Math.min(15000, 6000*(1-Math.exp(-Math.max(0,age)/6000)) + 0.3*Math.max(0,age-6000)) : 0;
+          var want = self._drVel
+            ? { lat:self._drFix.lat+self._drVel.lat*ext, lng:self._drFix.lng+self._drVel.lng*ext }
+            : self._drFix;
+          /* critically-damped ease toward predicted position:
+             continuous velocity, no freeze, no jump on new fix */
+          var k = 1-Math.exp(-dt/850);
+          var gp = { lat:cur.lat+(want.lat-cur.lat)*k, lng:cur.lng+(want.lng-cur.lng)*k };
+          self.setLatLng([gp.lat,gp.lng]);
+          if(self._glideCb) try{ self._glideCb(gp); }catch(e){}
+          var remaining = distM(gp,want);
+          var velMs = self._drVel ? Math.sqrt(Math.pow(self._drVel.lat*111320,2)+Math.pow(self._drVel.lng*111320*cosLat,2))*1000 : 0;
+          if(remaining > 0.25 || (velMs > 0.8 && age < 30000)){
+            self._glideId=requestAnimationFrame(step);
+          }
+        };
+        this._glideId=requestAnimationFrame(step);
+      }
+      return this;
+    };
         Marker.prototype.setIcon = function(icon){
           this.opts.icon = icon;
           this._renderIcon();
@@ -974,11 +1278,18 @@
          in this page. Swap both at go-live (see README). */
       var HK_FIREBASE_BASE = 'https://hk-cosmetics-live-default-rtdb.firebaseio.com';
       var HK_VIEWER_BASE = 'https://jahid-5243.github.io/hk-live/?id=';
+      /* v2.7 in-app update checker: APP_VERSION_CODE must match
+         android versionCode in EVERY build, and version.json on
+         hk-live must be bumped (versionCode + apkUrl) at EVERY
+         release — see RELEASE_CHECKLIST.md. Drivers on older
+         builds then see a one-tap update banner. */
+      var APP_VERSION_CODE = 36;
+      var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
         speech: 'en-US',
         greeting: 'Hello, ',
-        appTagline: 'Map, chat and traffic — all in one app, even without internet.',
+        appTagline: 'Live location & delivery for the company.',
         langLabel: 'Choose your language',
         yourName: 'Your name',
         pinLabel: 'PIN number',
@@ -1016,6 +1327,8 @@
         navLoading: '🔍 Finding the route…',
         navSummary: 'Distance {d} — about {m} minutes',
         navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
+        trafficBtn: 'Google live traffic',
+        trafficClose: 'Back to the delivery map',
         navClose: '✖ Close route',
         navError: 'Could not get the route — internet is needed. Try again.',
         navGeoError: 'Your current location is not available — turn location on and try again.',
@@ -1076,10 +1389,12 @@
         delNextIs: "Next: {name}",
         delAllDone: "All deliveries done 🎉",
         delArrivedAt: "You've arrived — {name}",
-        delAutoNote: "✓ {name} — completed automatically when you arrived",
+        delAutoNote: "✓ {name} — pin closed and delivery done shown automatically after 10 minutes",
+        delPendingCloseIn: "📍 {name} — arrived. Pin stays open and delivery done is not shown yet; both close/show by themselves in {m} min.",
+        delCloseNow: "✓ Close pin & show done now",
         delPlanTitle: "Today's order:",
         delCustLink: "🔗 Send customer link",
-        delCustText: "Your delivery is coming — see live where the driver is: {link}",
+        delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nYour delivery is coming — see live where the driver is: {link}",
         liveNoServer: "⚠️ The customer links could not be created on the server — that needs internet. The delivery itself runs fine; only the live links will not go.",
         chatTitle: "💬 Customer messages",
         chatMeLink: "My live link",
@@ -1099,9 +1414,21 @@
         nameRequired: 'Please enter your name',
         phoneRequired: 'Please enter your phone number',
         trackingOn: 'Tracking ON',
+        trackingOff: 'Live OFF',
         trackingTitle: 'Location tracking',
         trackingStateOn: 'Your live location is shared with the company panel.',
+        trackingStateOff: 'Live is OFF — nobody can see your location.',
+        liveBtnOn: '🔴 Live ON — company can see you · tap to turn OFF',
+        liveBtnOff: '⚪ Live OFF — nobody can see you · tap to turn ON',
+        liveNote: 'Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.',
+        liveOffConfirm: 'Turn Live OFF? The company panel and customer links will stop seeing your location. Accident Alert will still work.',
         batteryNote: 'If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.',
+        updateBanner: '🔄 New update available — tap to update',
+        updateTitle: '🔄 App update',
+        updateCheckBtn: 'Check for update',
+        updateChecking: 'Checking…',
+        updateUpToDate: '✅ Your app is up to date.',
+        updateAvailable: '🔄 A new update is available — tap the blue banner above to update.',
         agentTitle: '🤖 Agent',
         agentIdle: 'Watching. A location shared to this app is saved as a pin by itself — no typing.',
         agentPinSaved: 'Agent: pin saved — {name}',
@@ -1119,12 +1446,73 @@
         legsTitle: 'Today\'s delivery trips',
         legsEmpty: 'No delivery trips recorded yet today.',
         profileTitle: 'My profile',
-        fbText: 'The live map could not load. Check the internet connection and reopen the app.'
+        editProfileBtn: '✏️ Edit name, phone, photo & car',
+        profilePhotoLabel: 'Profile photo', carNumberLabel: 'Car number',
+        delEmergencyFirst: '🚨 Emergency — first', delEmergencyNote: '🚨 Emergency delivery first: {name}',
+        saveBtn: 'Save',
+        cancelBtn: 'Cancel',
+        profileSaved: 'Saved ✓',
+        fbText: 'The live map could not load. Check the internet connection and reopen the app.',
+        sosBtn: '🆘 Accident / SOS',
+        sosCardTitle: '🆘 Accident Alert',
+        sosCardNote: 'If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.',
+        emergName: 'Family emergency contact name',
+        emergPhone: 'Family emergency phone number',
+        emergSave: 'Save emergency contact',
+        emergSaved: 'Saved ✓',
+        smsPermNote: 'Allow SMS so the app can text your family automatically after an accident alert. Without it, you tap one button to send.',
+        smsPermBtn: 'Allow automatic family SMS',
+        smsPermGranted: '✅ Automatic family SMS is allowed.',
+        smsPermDenied: 'SMS not allowed — after an alert you tap one button to text your family.',
+        smsRestrictedSteps: '⚠️ If Allow is greyed out, do this:\n1) Tap "Allow automatic family SMS" above once\n2) Tap "Open app settings" below\n3) On the App info page tap ⋮ (top right) → "Allow restricted settings"\n4) Then Permissions → SMS → Allow\n5) Come back to the app',
+        smsSettingsBtn: '⚙️ Open app settings',
+        smsTestBtn: '🧪 Send a test SMS now',
+        smsTestSending: '⏳ Sending test SMS… please wait',
+        smsTestOk: '✅ Test SMS sent! Check the family phone.',
+        smsTestFail: '❌ Test SMS did not go ({code}). Check SIM balance / network and the number.',
+        smsTestNoNumber: '⚠️ Save the family number first — like +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ Allow SMS first — see the steps above.',
+        emergPhoneEmpty: '⚠️ Enter the family phone number — empty means no SMS. Like +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ Number looks wrong. Use the country code — like +8801XXXXXXXXX (Bangladesh) or +9715XXXXXXXX (UAE)',
+        sosFamilySmsSending: 'Texting your family…',
+        sosFamilySmsFail: '❌ Automatic SMS to your family failed — tap a button below to send it yourself.',
+        voiceNote: 'Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.',
+        voiceBtnOff: '🎤 Voice SOS listening: OFF',
+        voiceBtnOn: '🎤 Voice SOS listening: ON',
+        voiceDenied: 'Microphone not allowed — voice SOS cannot listen.',
+        voiceUnsupported: 'Voice SOS is not available on this phone.',
+        testSosNote: 'Try it safely: test mode shows the countdown and a grey TEST on the company panel — no real alert, no family SMS.',
+        testSosBtn: '🧪 Test accident alert',
+        sosAreYouOk: '🆘 Are you OK?',
+        sosSendingIn: 'Alert sends to the company + your family in',
+        sosImOk: '✅ I am OK',
+        sosCall999: '📞 Call 999',
+        sosSentTitle: '🚨 Alert sent',
+        sosSentNote: 'The company panel has your location. Help is being arranged.',
+        sosTestBadge: '🧪 TEST — no real alert',
+        sosTestSentTitle: '🧪 Test finished',
+        sosTestSentNote: 'That was only a test. The company panel shows a grey TEST. A clearly marked TEST SMS goes to the family number so the automatic path can be proved.',
+        sosFamilySms: '✉️ Text my family',
+        sosFamilyWa: 'Send family WhatsApp',
+        sosFamilyAutoSent: '✅ SMS sent to your family.',
+        sosClose: 'Close',
+        sosSmsText: 'ACCIDENT ALERT: {name} may have had an accident and did not answer. Location: {link} Please call {phone}.',
+        sosSmsNoLoc: 'Location not available',
+        bangNote: 'Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.',
+        bangBtnOff: '🔊 Accident bang listening: OFF',
+        bangBtnOn: '🔊 Accident bang listening: ON',
+        bangSensMed: 'Sensitivity: Low (extreme bang only)',
+        bangSensHigh: 'Sensitivity: Medium (very loud only)',
+        bangMeterLabel: '🎚️ Live sound level (for testing)',
+        bangMeterOff: 'Sound meter off — turn on bang listening first.',
+        bangMeterNow: 'Sound now: {db} dB · loudest: {hold} dB · red line = alert level',
+        bangDenied: 'Microphone not allowed — bang listening cannot work.',
+        bangUnsupported: 'Bang listening is not available on this phone.'
       },
         ar: {
         speech: 'ar-AE',
         greeting: 'مرحبًا، ',
-        appTagline: 'الخريطة والدردشة وحركة المرور — كل شيء في تطبيق واحد، حتى بدون إنترنت.',
+        appTagline: 'الموقع المباشر والتوصيل للشركة.',
         langLabel: 'اختر لغتك',
         yourName: 'اسمك',
         pinLabel: 'رقم PIN',
@@ -1162,6 +1550,8 @@
         navLoading: '🔍 جارٍ البحث عن الطريق…',
         navSummary: 'المسافة {d} — حوالي {m} دقيقة',
         navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
+        trafficBtn: 'حركة المرور المباشرة من Google',
+        trafficClose: 'عودة إلى خريطة التوصيل',
         navClose: '✖ إغلاق الطريق',
         navError: 'تعذّر جلب الطريق — يلزم اتصال بالإنترنت. حاول مرة أخرى.',
         navGeoError: 'موقعك الحالي غير متاح — فعّل الموقع وحاول مرة أخرى.',
@@ -1222,10 +1612,12 @@
         delNextIs: "التالي: {name}",
         delAllDone: "اكتملت كل التوصيلات 🎉",
         delArrivedAt: "لقد وصلت — {name}",
-        delAutoNote: "✓ {name} — اكتمل تلقائيًا عند وصولك",
+        delAutoNote: "✓ {name} — أُغلق الدبوس وظهر اكتمال التوصيل تلقائيًا بعد 10 دقائق",
+        delPendingCloseIn: "📍 {name} — وصلت. يبقى الدبوس مفتوحًا ولا يظهر اكتمال التوصيل بعد؛ سيُغلق ويظهر تلقائيًا خلال {m} دقيقة.",
+        delCloseNow: "✓ أغلق الدبوس وأظهر الاكتمال الآن",
         delPlanTitle: "ترتيب اليوم:",
         delCustLink: "🔗 إرسال رابط العميل",
-        delCustText: "طلبك في الطريق — شاهد مباشرة أين السائق: {link}",
+        delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nطلبك في الطريق — شاهد مباشرة أين السائق: {link}",
         liveNoServer: "⚠️ تعذّر إنشاء روابط العملاء على الخادم — يحتاج ذلك إلى إنترنت. التسليم نفسه يعمل بشكل طبيعي؛ فقط الروابط المباشرة لن تصل.",
         chatTitle: "💬 رسائل العملاء",
         chatMeLink: "رابطي المباشر",
@@ -1245,9 +1637,21 @@
         nameRequired: 'يرجى إدخال اسمك',
         phoneRequired: 'يرجى إدخال رقم هاتفك',
         trackingOn: 'التتبّع يعمل',
+        trackingOff: 'المباشر متوقف',
         trackingTitle: 'تتبّع الموقع',
         trackingStateOn: 'تتمّ مشاركة موقعك المباشر مع لوحة الشركة.',
+        trackingStateOff: 'المباشر متوقف — لا أحد يرى موقعك.',
+        liveBtnOn: '🔴 المباشر يعمل — الشركة تراك · اضغط للإيقاف',
+        liveBtnOff: '⚪ المباشر متوقف — لا أحد يراك · اضغط للتشغيل',
+        liveNote: 'وقت الدوام أبقِ المباشر يعمل. بعد الدوام أوقفه — لا أحد يرى موقعك. تنبيه الحوادث يعمل حتى والمباشر متوقف.',
+        liveOffConfirm: 'إيقاف المباشر؟ لوحة الشركة وروابط العملاء ستتوقف عن رؤية موقعك. تنبيه الحوادث سيبقى يعمل.',
         batteryNote: 'إذا توقّف التتبّع يومًا، اسمح لهذا التطبيق بالعمل في الخلفية من إعدادات بطارية الهاتف. سأل التطبيق عن ذلك مرة عند الإعداد.',
+        updateBanner: '🔄 يتوفر تحديث جديد — اضغط للتحديث',
+        updateTitle: '🔄 تحديث التطبيق',
+        updateCheckBtn: 'التحقق من وجود تحديث',
+        updateChecking: 'جارٍ التحقق…',
+        updateUpToDate: '✅ تطبيقك محدّث.',
+        updateAvailable: '🔄 يتوفر تحديث جديد — اضغط الشريط الأزرق أعلاه للتحديث.',
         agentTitle: '🤖 الوكيل',
         agentIdle: 'يراقب. أي موقع يُشارك إلى هذا التطبيق يُحفظ كدبوس تلقائيًا — دون كتابة.',
         agentPinSaved: 'الوكيل: تم حفظ الدبوس — {name}',
@@ -1265,7 +1669,66 @@
         legsTitle: 'رحلات توصيل اليوم',
         legsEmpty: 'لا رحلات توصيل مسجّلة بعد اليوم.',
         profileTitle: 'ملفي الشخصي',
-        fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.'
+        editProfileBtn: '✏️ تعديل الاسم ورقم الهاتف',
+        saveBtn: 'حفظ',
+        cancelBtn: 'إلغاء',
+        profileSaved: 'تم الحفظ ✓',
+        fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.',
+        sosBtn: '🆘 حادث / استغاثة',
+        sosCardTitle: '🆘 تنبيه الحوادث',
+        sosCardNote: 'إذا شعر التطبيق بصدمة قوية، أو قلت "help me" بصوت منخفض أو مرتفع، سيسألك "هل أنت بخير؟" — وإذا لم ترد خلال دقيقة واحدة، يصل تنبيه مع موقعك إلى لوحة الشركة وعائلتك.',
+        emergName: 'اسم جهة اتصال الطوارئ من العائلة',
+        emergPhone: 'رقم هاتف الطوارئ للعائلة',
+        emergSave: 'حفظ جهة اتصال الطوارئ',
+        emergSaved: 'تم الحفظ ✓',
+        smsPermNote: 'اسمح بالرسائل النصية حتى يرسل التطبيق رسالة لعائلتك تلقائيًا بعد تنبيه الحادث. بدونها تضغط زرًا واحدًا للإرسال.',
+        smsPermBtn: 'السماح برسالة العائلة التلقائية',
+        smsPermGranted: '✅ رسالة العائلة التلقائية مسموحة.',
+        smsPermDenied: 'الرسائل غير مسموحة — بعد التنبيه تضغط زرًا واحدًا لمراسلة عائلتك.',
+        smsRestrictedSteps: '⚠️ إذا كان زر السماح رماديًا، افعل هذا:\n1) اضغط "السماح برسالة العائلة التلقائية" أعلاه مرة واحدة\n2) اضغط "فتح إعدادات التطبيق" أدناه\n3) في صفحة معلومات التطبيق اضغط ⋮ (أعلى اليمين) ← "السماح بالإعدادات المقيدة"\n4) ثم الأذونات ← الرسائل النصية ← السماح\n5) ارجع إلى التطبيق',
+        smsSettingsBtn: '⚙️ فتح إعدادات التطبيق',
+        smsTestBtn: '🧪 إرسال رسالة اختبار الآن',
+        smsTestSending: '⏳ جارٍ إرسال رسالة الاختبار… انتظر قليلًا',
+        smsTestOk: '✅ تم إرسال رسالة الاختبار! تحقق من هاتف العائلة.',
+        smsTestFail: '❌ لم تُرسل رسالة الاختبار ({code}). تحقق من رصيد الشريحة / الشبكة والرقم.',
+        smsTestNoNumber: '⚠️ احفظ رقم العائلة أولًا — مثل +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ اسمح بالرسائل أولًا — انظر الخطوات أعلاه.',
+        emergPhoneEmpty: '⚠️ أدخل رقم هاتف العائلة — الفراغ يعني لا رسالة. مثل +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ الرقم يبدو غير صحيح. استخدم رمز الدولة — مثل +8801XXXXXXXXX (بنغلاديش) أو +9715XXXXXXXX (الإمارات)',
+        sosFamilySmsSending: 'جارٍ مراسلة عائلتك…',
+        sosFamilySmsFail: '❌ فشلت الرسالة التلقائية إلى عائلتك — اضغط زرًا أدناه لإرسالها بنفسك.',
+        voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، قل "help me" بصوت منخفض أو مرتفع وسيبدأ التنبيه. الصراخ بكلمات أخرى لن يبدأه. قل "Call 999" لفتح الاتصال.',
+        voiceBtnOff: '🎤 الاستماع للاستغاثة الصوتية: متوقف',
+        voiceBtnOn: '🎤 الاستماع للاستغاثة الصوتية: يعمل',
+        voiceDenied: 'الميكروفون غير مسموح — الاستغاثة الصوتية لا تستطيع الاستماع.',
+        voiceUnsupported: 'الاستغاثة الصوتية غير متاحة على هذا الهاتف.',
+        testSosNote: 'جرّب بأمان: وضع الاختبار يعرض العد التنازلي واختبارًا رماديًا على لوحة الشركة — لا تنبيه حقيقي ولا رسالة للعائلة.',
+        testSosBtn: '🧪 اختبار تنبيه الحادث',
+        sosAreYouOk: '🆘 هل أنت بخير؟',
+        sosSendingIn: 'سيُرسل التنبيه إلى الشركة وعائلتك خلال',
+        sosImOk: '✅ أنا بخير',
+        sosCall999: '📞 اتصل بـ 999',
+        sosSentTitle: '🚨 تم إرسال التنبيه',
+        sosSentNote: 'لوحة الشركة لديها موقعك. يتم ترتيب المساعدة.',
+        sosTestBadge: '🧪 اختبار — لا تنبيه حقيقي',
+        sosTestSentTitle: '🧪 انتهى الاختبار',
+        sosTestSentNote: 'كان هذا مجرد اختبار. تعرض لوحة الشركة اختبارًا رماديًا. تُرسل رسالة اختبار واضحة إلى رقم العائلة لإثبات الإرسال التلقائي.',
+        sosFamilySms: '✉️ راسل عائلتي',
+        sosFamilyWa: 'أرسل واتساب للعائلة',
+        sosFamilyAutoSent: '✅ تم إرسال رسالة نصية إلى عائلتك.',
+        sosClose: 'إغلاق',
+        sosSmsText: 'تنبيه حادث: ربما تعرض {name} لحادث ولم يرد. الموقع: {link} يرجى الاتصال بـ {phone}.',
+        sosSmsNoLoc: 'الموقع غير متاح',
+        bangNote: 'الاستماع لصوت الحادث: صوت انفجار شديد جدًا فقط (أعلى بكثير من إغلاق الباب) يبدأ التنبيه بنفسه — لا تحتاج إلى الكلام. راقب مقياس الصوت وأغلق الباب بقوة: يجب أن يبقى تحت الخط الأحمر.',
+        bangBtnOff: '🔊 الاستماع لصوت الحادث: متوقف',
+        bangBtnOn: '🔊 الاستماع لصوت الحادث: يعمل',
+        bangSensMed: 'الحساسية: منخفضة (الانفجار الشديد فقط)',
+        bangSensHigh: 'الحساسية: متوسطة (الصوت العالي جدًا فقط)',
+        bangMeterLabel: '🎚️ مستوى الصوت المباشر (للاختبار)',
+        bangMeterOff: 'مقياس الصوت متوقف — شغّل الاستماع لصوت الحادث أولاً.',
+        bangMeterNow: 'الصوت الآن: {db} dB · الأعلى: {hold} dB · الخط الأحمر = مستوى التنبيه',
+        bangDenied: 'الميكروفون غير مسموح — الاستماع لصوت الحادث لا يعمل.',
+        bangUnsupported: 'الاستماع لصوت الحادث غير متاح على هذا الهاتف.'
       }
       };
       var curLang = 'en';
@@ -1312,6 +1775,10 @@
         if(typeof refreshSharePanel === 'function') refreshSharePanel();
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
         if(typeof hkNavRenderControls === 'function') hkNavRenderControls();
+        if(typeof renderChatCard === 'function') renderChatCard(); /* v2.6: re-translate chat into the new UI language */
+        if(typeof hkRenderUpdate === 'function') hkRenderUpdate(); /* v2.7: banner/status follow language */
+        if(typeof hkSosRenderSettings === 'function') hkSosRenderSettings(); /* accident alert card follows language */
+        if(typeof hkRenderLive === 'function') hkRenderLive(); /* v3.1 Live button follows language */
         renderToday();
         renderProfile();
         renderLoginMode();
@@ -1336,6 +1803,20 @@
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
       function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
+      function hkMyPhoto(){ return (hkIdentity && hkIdentity.photo) ? hkIdentity.photo : ''; }
+      function hkMyCar(){ return (hkIdentity && hkIdentity.carNumber) ? hkIdentity.carNumber : ''; }
+      function hkEscAttr(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+      /* v3.6 van with driver photo on front glass + plate text */
+      function hkVanHtml(){
+        var photo = hkMyPhoto(), car = hkMyCar();
+        return '<div class="hk-van-wrap">' + HK_TRUCK_SVG +
+          (photo ? '<img class="hk-van-photo" src="' + hkEscAttr(photo) + '" alt="" />' : '') +
+          (car ? '<span class="hk-van-plate">' + hkEscAttr(car) + '</span>' : '') + '</div>';
+      }
+      /* v2.3: the fleet personId, published on customer live nodes
+         as driverId so the viewer can file star feedback under
+         fleet/<driverId>/feedback/<token> after delivery. */
+      function hkMyId(){ return (hkIdentity && hkIdentity.personId) ? hkIdentity.personId : ''; }
       var legArr = [];
       try{ legArr = JSON.parse(localStorage.getItem('hk_legs_v1') || '[]'); if(!Array.isArray(legArr)) legArr = []; }catch(e){ legArr = []; }
       function saveLegs(){ try{ localStorage.setItem('hk_legs_v1', JSON.stringify(legArr)); }catch(e){} }
@@ -1400,7 +1881,10 @@
             window.HKNative.setIdentity(JSON.stringify({
               name: hkIdentity.name || '', phone: hkIdentity.phone || '',
               role: hkIdentity.role || 'driver', personId: hkIdentity.personId || '',
-              pinHash: hkIdentity.pinHash || ''
+              pinHash: hkIdentity.pinHash || '',
+              emergencyName: hkIdentity.emergencyName || '',
+              emergencyPhone: hkIdentity.emergencyPhone || '',
+              photo: hkIdentity.photo || '', carNumber: hkIdentity.carNumber || ''
             }));
           }
         }catch(e){}
@@ -1410,6 +1894,52 @@
           if(window.HKNative && typeof window.HKNative.startTracking === 'function') window.HKNative.startTracking();
         }catch(e){}
       }
+      /* ---------- v3.1 Live ON/OFF (duty switch) ----------
+         Default ON. OFF: native side stops fleet + customer-link
+         publishing and writes one final offline/stopped state;
+         Accident Alert keeps working. Choice persists in
+         localStorage here AND natively (service honours it with
+         the page dead / after reboot). Native is authoritative
+         on enterApp when the bridge exists. */
+      var hkLiveOn = true;
+      try{ hkLiveOn = localStorage.getItem('hk_live_on_v1') !== '0'; }catch(e){}
+      function hkRenderLive(){
+        var label = T(hkLiveOn ? 'liveBtnOn' : 'liveBtnOff');
+        ['liveBtnMap', 'liveBtnMore'].forEach(function(id){
+          var b = document.getElementById(id);
+          if(b){ b.textContent = label; b.classList.toggle('off', !hkLiveOn); }
+        });
+        var pill = document.getElementById('trackPill');
+        if(pill) pill.classList.toggle('off', !hkLiveOn);
+        var pt = document.getElementById('trackPillText');
+        if(pt) pt.textContent = T(hkLiveOn ? 'trackingOn' : 'trackingOff');
+        var sl = document.getElementById('trackStateLine');
+        if(sl) sl.textContent = T(hkLiveOn ? 'trackingStateOn' : 'trackingStateOff');
+      }
+      function hkSetLive(on){
+        hkLiveOn = !!on;
+        try{ localStorage.setItem('hk_live_on_v1', hkLiveOn ? '1' : '0'); }catch(e){}
+        try{
+          if(window.HKNative && typeof window.HKNative.setLive === 'function')
+            window.HKNative.setLive(hkLiveOn);
+        }catch(e){}
+        hkRenderLive();
+        if(!hkLiveOn && typeof hkVoiceSet === 'function' && typeof hkVoiceOn !== 'undefined' && hkVoiceOn) hkVoiceSet(false, true);
+        if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
+        hkSyncFleetState();
+      }
+      function hkToggleLive(){
+        if(hkLiveOn && !window.confirm(T('liveOffConfirm'))) return;
+        hkSetLive(!hkLiveOn);
+      }
+      ['liveBtnMap', 'liveBtnMore'].forEach(function(id){
+        var b = document.getElementById(id);
+        if(b) b.addEventListener('click', hkToggleLive);
+      });
+      window.HKLive = {
+        state: function(){ return hkLiveOn ? 'on' : 'off'; },
+        set: hkSetLive, render: hkRenderLive
+      };
       /* v1.2: the person's currently ACTIVE customer live links,
          for the fleet node — [{token, kind:'me'|'stop', label}] —
          so the GM panel can find each link's chat thread. Mirrors
@@ -1447,7 +1977,7 @@
          counters, and from liveSyncNativeTargets (every target
          change re-syncs). */
       function hkSyncFleetState(){
-        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday(), liveLinks: hkLiveLinks() };
+        var st = { delivering: false, nextName: '', remaining: 0, deliveredToday: hkDeliveredToday(), pinnedToday: hkPinnedToday(), liveLinks: hkLiveLinks(), liveOn: hkLiveOn };
         if(typeof delRun !== 'undefined' && delRun && delRun.orderIds && delRun.orderIds.length){
           var idx = (typeof delRun.idx === 'number') ? delRun.idx : 0;
           var p = (typeof pinById === 'function') ? pinById(delRun.orderIds[idx]) : null;
@@ -1458,6 +1988,7 @@
         try{
           if(window.HKNative && typeof window.HKNative.setFleetState === 'function') window.HKNative.setFleetState(JSON.stringify(st));
         }catch(e){}
+        if(typeof hkSosOnFleetState === 'function') hkSosOnFleetState(st);
       }
       function renderProfile(){
         if(!hkIdentity) return;
@@ -1465,7 +1996,102 @@
         var ph = document.getElementById('profilePhone'); if(ph) ph.textContent = hkIdentity.phone || '\u2014';
         var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
         var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
+        var carEl = document.getElementById('profileCar'); if(carEl) carEl.textContent = hkIdentity.carNumber || '\u2014';
+        var phImg = document.getElementById('profilePhotoImg');
+        if(phImg){ if(hkIdentity.photo){ phImg.src = hkIdentity.photo; phImg.style.display = ''; } else phImg.style.display = 'none'; }
       }
+      /* v2.1: fix a name/phone typed wrong at first setup (Jahid's
+         own profile said "Ahid"). Save writes the same identity
+         store setup uses, then re-hands identity + live targets to
+         the native side — the fleet writer reads the stored
+         identity on every write and live targets are rebuilt from
+         hkMyName()/hkMyPhone(), so the GM panel and any active
+         customer link pick up the correction with no reinstall.
+         Role, Device ID and PIN are untouched. */
+      function profileEditShow(show){
+        var box = document.getElementById('profileEditBox');
+        if(box) box.style.display = show ? 'block' : 'none';
+        var msg = document.getElementById('profileEditMsg');
+        if(msg) msg.style.display = 'none';
+      }
+      var hkPendingPhoto = null;
+      var profileEditBtn = document.getElementById('profileEditBtn');
+      if(profileEditBtn) profileEditBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var en = document.getElementById('editName'); if(en) en.value = hkIdentity.name || '';
+        var ep = document.getElementById('editPhone'); if(ep) ep.value = hkIdentity.phone || '';
+        var ec = document.getElementById('editCar'); if(ec) ec.value = hkIdentity.carNumber || '';
+        hkPendingPhoto = null;
+        var pv = document.getElementById('editPhotoPreview');
+        if(pv){ if(hkIdentity.photo){ pv.src = hkIdentity.photo; pv.style.display = ''; } else pv.style.display = 'none'; }
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'none';
+        profileEditShow(true);
+        if(en && en.focus) en.focus();
+      });
+      var profileCancelBtn = document.getElementById('profileCancelBtn');
+      if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      function hkSetPendingPhoto(src){
+        var img = new Image();
+        img.onload = function(){
+          var side = Math.min(img.width, img.height);
+          var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
+          cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
+          hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
+          var pv2 = document.getElementById('editPhotoPreview');
+          if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
+        };
+        img.onerror = function(){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = 'Photo could not be read — try another photo.'; msg.style.display = 'block'; }
+        };
+        img.src = src;
+      }
+      /* v3.8: native picker first (WebView file input needs host
+         onShowFileChooser; bridge fallback always works), file
+         input as browser fallback. */
+      window.HKOnPhotoPicked = function(dataUri){ if(dataUri) hkSetPendingPhoto(dataUri); };
+      var editPhotoBtn = document.getElementById('editPhotoBtn');
+      if(editPhotoBtn) editPhotoBtn.addEventListener('click', function(){
+        if(window.HKNative && typeof window.HKNative.pickPhoto === 'function'){
+          try{ window.HKNative.pickPhoto(); return; }catch(e){}
+        }
+        var inp = document.getElementById('editPhoto'); if(inp) inp.click();
+      });
+      var editPhotoInput = document.getElementById('editPhoto');
+      if(editPhotoInput) editPhotoInput.addEventListener('change', function(){
+        var f = editPhotoInput.files && editPhotoInput.files[0];
+        editPhotoInput.value = '';
+        if(!f) return;
+        var reader = new FileReader();
+        reader.onload = function(){ hkSetPendingPhoto(reader.result); };
+        reader.readAsDataURL(f);
+      });
+      var profileSaveBtn = document.getElementById('profileSaveBtn');
+      if(profileSaveBtn) profileSaveBtn.addEventListener('click', function(){
+        if(!hkIdentity) return;
+        var name = (document.getElementById('editName').value || '').trim();
+        var phone = (document.getElementById('editPhone').value || '').trim();
+        if(!name){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = T('nameRequired'); msg.style.display = 'block'; }
+          return;
+        }
+        hkIdentity.name = name;
+        hkIdentity.phone = phone;
+        var ecEl = document.getElementById('editCar');
+        hkIdentity.carNumber = ecEl ? (ecEl.value || '').trim().slice(0, 20) : (hkIdentity.carNumber || '');
+        if(hkPendingPhoto) hkIdentity.photo = hkPendingPhoto;
+        saveIdentity();
+        currentName = name;
+        renderGreeting();
+        renderProfile();
+        var ln = document.getElementById('loginName'); if(ln) ln.value = name;
+        hkNativeSetIdentity();
+        hkSyncFleetState();
+        if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+        profileEditShow(false);
+        var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'block';
+      });
 
         function showMapFallback(){
           var live = document.getElementById('osmMap');
@@ -1954,7 +2580,7 @@
               navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
               navIconCar = (typeof delRun !== 'undefined' && !!delRun);
             } else {
-              navMarker.setLatLng([me.lat, me.lng]);
+              navMarker.setLatLngSmooth([me.lat, me.lng], 1500);
               var wantCar = (typeof delRun !== 'undefined' && !!delRun);
               if(wantCar !== navIconCar){
                 navIconCar = wantCar;
@@ -2258,12 +2884,30 @@
            delivery car, not a dot — the swap happens on the next fix
            after the run starts/ends, on both position markers (the
            map-page dot and the live-navigation dot). */
+        /* 3D side-view Hiace photo marker (Jahid's approved image,
+           background removed, embedded data-URI so it works
+           offline). Front of the van faces LEFT in the photo, so
+           rotation callers add +90deg: front then faces along the
+           travel heading. Same van app + viewer + panel. */
+        var HK_TRUCK_SVG = '<img src="data:image/webp;base64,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" width="84" height="45" alt="" draggable="false" style="display:block;filter:drop-shadow(0 3px 3px rgba(15,23,42,.35))">';
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
-            html: '<div class="car-badge">🚚</div>',
-            iconSize: [36, 36], iconAnchor: [18, 18]
+            html: '<div class="car-badge"><div class="hk-truck-rot">' + hkVanHtml() + '</div></div>',
+            iconSize: [88, 88], iconAnchor: [44, 44]
           });
+        }
+        /* Face both position markers along the travel direction:
+           heading minus the map's own bearing (follow mode: map
+           already heading-up, so the truck simply points up). */
+        function hkFaceTruckMarkers(){
+          if(typeof hkNavHeading === 'undefined' || hkNavHeading == null) return;
+          var bearing = (leafletMap && leafletMap.hkBearing) ? leafletMap.hkBearing() : 0;
+          var rot = hkNavHeading - bearing + 90; /* photo front faces left */
+          if(typeof liveLocMarker !== 'undefined' && liveLocMarker && liveLocMarker.setRotation)
+            liveLocMarker.setRotation(rot);
+          if(typeof navMarker !== 'undefined' && navMarker && navMarker.setRotation)
+            navMarker.setRotation(rot);
         }
         function posMarkerIcon(){
           return (typeof delRun !== 'undefined' && delRun) ? carIcon() : blueDotIcon();
@@ -2281,7 +2925,7 @@
             liveLocMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
             liveLocIconCar = !!delRun;
           } else {
-            liveLocMarker.setLatLng([me.lat, me.lng]);
+            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 1500);
             var wantCar = !!delRun;
             if(wantCar !== liveLocIconCar){
               liveLocIconCar = wantCar;
@@ -2398,7 +3042,8 @@
               idx: delRun.idx || 0, fallback: !!delRun.fallback,
               startPos: delRun.startPos || null,
               geometry: (delRun.geometry && JSON.stringify(delRun.geometry).length < 150000) ? delRun.geometry : null,
-              prevName: delRun.prevName || '', savedTs: Date.now()
+              prevName: delRun.prevName || '', pendingDone: delRun.pendingDone || null,
+              savedTs: Date.now()
             };
             localStorage.setItem(HK_DEL_RUN_KEY, JSON.stringify(snap));
           }catch(e){
@@ -2429,7 +3074,13 @@
               legStartTs: null, legStartIdx: -1, legFromName: 'Start',
               prevName: r.prevName || '', recordedForId: null,
               planAnchor: r.startPos ? { lat: r.startPos.lat, lng: r.startPos.lng } : null,
-              lastReplanTs: 0, autoNote: ''
+              lastReplanTs: 0, autoNote: '',
+              /* v4.4: arrival hold survives restart — pin stays open
+                 and done stays hidden until closeAt (or manual Done). */
+              pendingDone: (r.pendingDone && r.pendingDone.pinId === ids[Math.min(Math.max(0, r.idx || 0), ids.length - 1)] &&
+                typeof r.pendingDone.closeAt === 'number' && r.pendingDone.closeAt > 0)
+                ? { pinId: r.pendingDone.pinId, arrivedAt: r.pendingDone.arrivedAt || null, closeAt: r.pendingDone.closeAt }
+                : null
             };
           }catch(e){ delRun = null; }
         })();
@@ -2479,6 +3130,7 @@
         function pruneDelRun(){
           if(!delRun) return;
           var curId = delRun.orderIds[delRun.idx];
+          if(delRun.emergencyId === curId) delRun.emergencyId = null;
           var keep = [];
           delRun.orderIds.forEach(function(id, i){ if(pinById(id)) keep.push(i); });
           if(keep.length === delRun.orderIds.length) return;
@@ -2487,6 +3139,7 @@
           if(!delRun.orderIds.length){ delRun = null; if(typeof hkNavDeactivate === 'function') hkNavDeactivate(); saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
           var ni = delRun.orderIds.indexOf(curId);
           delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
+          if(delRun.pendingDone && delRun.pendingDone.pinId !== delRun.orderIds[delRun.idx]) delRun.pendingDone = null;
           saveDelRun();
           if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: keep the personal link's next/remaining honest after a prune */
           drawDelRoute();
@@ -2517,6 +3170,14 @@
               : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
             left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
             row.appendChild(left);
+            if(i > delRun.idx && !delPendingActive()){
+              var eb = document.createElement('button');
+              eb.type = 'button'; eb.className = 'link-btn';
+              eb.textContent = T('delEmergencyFirst');
+              eb.setAttribute('data-emergency-id', id);
+              (function(eid){ eb.addEventListener('click', function(e){ e.stopPropagation(); delEmergencyFirst(eid); }); })(id);
+              row.appendChild(eb);
+            }
             if(typeof delLiveTokens !== 'undefined' && delLiveTokens && delLiveTokens[id]){
               var cb = document.createElement('a');
               cb.className = 'link-btn cust-link-btn';
@@ -2574,6 +3235,7 @@
           if(startBtn) startBtn.style.display = delRun ? 'none' : '';
           if(addAllBtn) addAllBtn.style.display = delRun ? 'none' : '';
           renderDelPlan();
+          if(typeof renderPendingDone === 'function') renderPendingDone();
           refreshPinMarkerVisibility();
           hkSyncFleetState();
           if(typeof renderChatCard === 'function') renderChatCard();
@@ -2613,7 +3275,7 @@
                computed from, and when the last re-plan ran. */
             planAnchor: { lat: start.lat, lng: start.lng },
             lastReplanTs: Date.now(),
-            autoNote: ''
+            autoNote: '', pendingDone: null
           };
           delNearId = null; delNearCount = 0;
           saveDelRun();
@@ -2692,11 +3354,54 @@
           if(!delRun || !delRun.orderIds) return [];
           return delRun.orderIds.slice(delRun.idx);
         }
+        function delSeqLegs(fromPos, ids){
+          var legs = [], cur = fromPos;
+          ids.forEach(function(id){
+            var p = pinById(id);
+            if(!p || !cur){ legs.push({ distance: 0, duration: 0 }); return; }
+            var d = navDistM(cur, p);
+            legs.push({ distance: d, duration: d / 8.33 });
+            cur = p;
+          });
+          return legs;
+        }
+        /* v3.6 EMERGENCY delivery: promote any remaining stop to
+           FIRST (e.g. #3 -> #1); every other stop renumbers
+           automatically and customer pages get the new ahead/ETA
+           through the normal target re-sync. The emergency stop
+           stays first through live re-plans until it is done. */
+        function delEmergencyFirst(id){
+          if(!delRun || !delRun.orderIds) return;
+          if(delPendingActive()) return; /* v4.4: current pin is in its 10-min arrival hold */
+          var at = delRun.orderIds.indexOf(id);
+          if(at <= delRun.idx) return;
+          delRun.orderIds.splice(at, 1);
+          delRun.orderIds.splice(delRun.idx, 0, id);
+          delRun.emergencyId = id;
+          var pos = delCurrentPos() || delRun.startPos;
+          var prefixLegs = delRun.legs.slice(0, delRun.idx);
+          delRun.legs = prefixLegs.concat(delSeqLegs(pos, delRemainingIds()));
+          delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
+          delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
+          delRun.geometry = null;
+          delRun.planAnchor = pos ? { lat: pos.lat, lng: pos.lng } : delRun.planAnchor;
+          delRun.lastReplanTs = Date.now();
+          saveDelRun();
+          drawDelRoute(true);
+          renderDelivery();
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+          var p = pinById(id);
+          agentNote('delEmergencyNote', { name: p ? p.name : '' });
+          if(pos) delReplan(pos);
+        }
         function delReplan(pos){
           if(!delRun || !pos) return;
+          if(delPendingActive()) return; /* v4.4: no reorder while arrival hold runs */
           var ids = delRemainingIds();
           if(!ids.length) return;
-          var stops = ids.map(pinById).filter(Boolean);
+          var emergId = (delRun.emergencyId && ids.indexOf(delRun.emergencyId) !== -1) ? delRun.emergencyId : null;
+          var planIds = emergId ? ids.filter(function(x){ return x !== emergId; }) : ids;
+          var stops = planIds.map(pinById).filter(Boolean);
           if(!stops.length) return;
           if(delReplanning){ delReplanQueued = true; return; }
           delReplanning = true;
@@ -2704,7 +3409,7 @@
           var idsKey = ids.join(',');
           var fromIdx = delRun.idx;
           delRun.lastReplanTs = Date.now();
-          osrmTripPlan(pos, stops).then(function(plan){
+          osrmTripPlan(emergId ? (pinById(emergId) || pos) : pos, stops).then(function(plan){
             delReplanning = false;
             var fresh = (seq === delReplanSeq && delRun && delRun.idx === fromIdx &&
               delRemainingIds().join(',') === idsKey);
@@ -2722,8 +3427,13 @@
             }
             var prefixIds = delRun.orderIds.slice(0, delRun.idx);
             var prefixLegs = delRun.legs.slice(0, delRun.idx);
-            delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
-            delRun.legs = prefixLegs.concat(plan.legs);
+            if(emergId){
+              delRun.orderIds = prefixIds.concat([emergId]).concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(delSeqLegs(pos, [emergId])).concat(plan.legs);
+            } else {
+              delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(plan.legs);
+            }
             delRun.totalDistance = delRun.legs.reduce(function(s, l){ return s + (l.distance || 0); }, 0);
             delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
             delRun.fallback = plan.fallback;
@@ -2751,6 +3461,9 @@
           var ts = (typeof pos.timestamp === 'number') ? pos.timestamp : 0;
           if(ts){ if(ts === delFixTsSeen) return; delFixTsSeen = ts; }
           if(!delRun) return;
+          /* v4.4: background timers can be throttled — a GPS fix
+             also expires the arrival hold on time. */
+          if(delPendingActive() && Date.now() >= delRun.pendingDone.closeAt){ delDoneCurrent(true); return; }
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var cur = pinById(delRun.orderIds[delRun.idx]);
           if(cur){
@@ -2759,8 +3472,8 @@
               else { delNearId = cur.id; delNearCount = 1; }
               if(delNearCount >= 2){
                 delNearId = null; delNearCount = 0;
-                delDoneCurrent(true);
-                return; /* the completion path re-plans itself */
+                delStartArrivalHold(); /* v4.4: pin/done wait 10 min */
+                return;
               }
             } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
           }
@@ -2787,7 +3500,7 @@
             if(linePts && linePts.length > 1)
               delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
-          if(!navLive && delRun.planAnchor){
+          if(!navLive && delRun.planAnchor && !delPendingActive()){
             if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
               delReplan(me);
             }
@@ -2824,6 +3537,74 @@
           var nc = document.getElementById('navCard');
           if(nc){ try{ nc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }catch(e){} }
         }
+        /* ----- v4.4 CORRECTION: 10-minute arrival hold -----
+           On arrival the pin does NOT close and "delivery done"
+           does NOT show. Both wait 10 minutes: the pin stays in
+           the run (customer page stays live, not done), then the
+           pin closes and done shows by itself. The driver can
+           close earlier any time with ✓ Done / the button below.
+           The hold is persisted in the run snapshot, so an app
+           restart neither closes it early nor loses the timer;
+           if it expired while away, it completes on load. */
+        var HK_ARRIVAL_HOLD_MS = 600000;
+        var delPendingTimer = null;
+        function delPendingActive(){
+          return !!(delRun && delRun.pendingDone && delRun.orderIds &&
+            delRun.orderIds[delRun.idx] === delRun.pendingDone.pinId);
+        }
+        function renderPendingDone(){
+          var box = document.getElementById('delPendingBox');
+          var list = document.getElementById('delPendingList');
+          if(!box || !list) return;
+          if(!delPendingActive()){ box.style.display = 'none'; list.innerHTML = ''; return; }
+          var p = pinById(delRun.pendingDone.pinId);
+          box.style.display = '';
+          list.innerHTML = '';
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0;';
+          var txt = document.createElement('span');
+          txt.style.fontWeight = '600';
+          txt.textContent = fmt(T('delPendingCloseIn'), {
+            name: p ? p.name : '',
+            m: Math.max(1, Math.ceil((delRun.pendingDone.closeAt - Date.now()) / 60000))
+          });
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'link-btn';
+          btn.textContent = T('delCloseNow');
+          btn.addEventListener('click', function(){ delDoneCurrent(); }); /* manual close earlier */
+          row.appendChild(txt); row.appendChild(btn);
+          list.appendChild(row);
+        }
+        function schedulePendingDone(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
+          if(!delPendingActive()){ renderPendingDone(); return; }
+          var remain = delRun.pendingDone.closeAt - Date.now();
+          if(remain <= 0){
+            /* live vars must exist before completing (load order) */
+            if(typeof delLiveTokens === 'undefined' || !delLiveTokens){
+              delPendingTimer = setTimeout(schedulePendingDone, 1000); return;
+            }
+            delDoneCurrent(true); return;
+          }
+          /* wake at expiry, and at least every 30s for the countdown */
+          delPendingTimer = setTimeout(function(){
+            schedulePendingDone(); renderPendingDone();
+          }, Math.max(1000, Math.min(remain, 30000)));
+          renderPendingDone();
+        }
+        function delStartArrivalHold(){
+          if(!delRun || !delRun.orderIds.length) return false;
+          if(delPendingActive()){ schedulePendingDone(); return true; }
+          var curId = delRun.orderIds[delRun.idx];
+          var cur = pinById(curId);
+          var now = Date.now();
+          delRun.pendingDone = { pinId: curId, arrivedAt: now, closeAt: now + HK_ARRIVAL_HOLD_MS };
+          saveDelRun();
+          schedulePendingDone();
+          renderDelivery();
+          if(cur) speakOutText(fmt(T('delArrivedAt'), { name: cur.name }));
+          return true;
+        }
         function delDoneCurrent(autoArg){
           if(!delRun) return;
           /* The ✓ button passes its click event here — only the
@@ -2831,6 +3612,9 @@
           var isAuto = (autoArg === true);
           var curId = delRun.orderIds[delRun.idx];
           var donePinRef = pinById(curId);
+          var wasPending = delPendingActive();
+          delRun.pendingDone = null; /* manual Done closes earlier; expiry closes now */
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           recordDeliveryLeg(donePinRef);
           hkMarkDelivered();
           if(typeof liveCompleteStop === 'function') liveCompleteStop(curId);
@@ -2851,7 +3635,7 @@
             if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
             saveDelRun();
             if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
-            if(isAuto && donePinRef){
+            if(isAuto && donePinRef && !wasPending){
               var arrTxt = fmt(T('delArrivedAt'), { name: donePinRef.name });
               setDelMsg(arrTxt + ' · ' + T('delAllDone'));
               speakOutText(arrTxt);
@@ -2877,7 +3661,7 @@
           drawDelRoute();
           renderDelivery();
           if(cpos) delReplan(cpos);
-          if(isAuto){
+          if(isAuto && !wasPending){
             speakOutText(fmt(T('delArrivedAt'), { name: donePinRef ? donePinRef.name : '' }));
           } else {
             var nxt = pinById(delRun.orderIds[delRun.idx]);
@@ -2921,9 +3705,10 @@
           if(!cur) return;
           if(Math.abs(navDest.lat - cur.lat) > 1e-7 || Math.abs(navDest.lng - cur.lng) > 1e-7) return;
           recordDeliveryLeg(cur);
-          if(typeof liveCompleteStop === 'function') liveCompleteStop(cur.id);
+          delStartArrivalHold(); /* v4.4: pin/done wait 10 min, manual Done closes earlier */
         }
         function delStopRun(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           if(navLive || navDest){ closeRoute(); }
           delRun = null;
           if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
@@ -2957,6 +3742,7 @@
         try{ liveMeToken = localStorage.getItem('hk_live_id') || null; }catch(e){ liveMeToken = null; }
         var liveWatchId = null;
         var liveLastFix = null;   /* {lat,lng,t} — last fix seen */
+        var liveHeading = null;   /* v2.0: smoothed travel heading, published so viewer/panel trucks face the road */
         var liveLastWrite = null; /* {lat,lng,t} — last fix published */
         var liveMeFail = false;
         var liveDelFailShown = false;
@@ -3084,8 +3870,10 @@
              ts stays for older viewers; queued payloads from before
              v1.7 still flush unchanged (viewer falls back to ts). */
           var now = Date.now();
-          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now };
-          if(ended) p.ended = true; else p.deliveredAt = now;
+          var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now,
+            driverName: hkMyName(), driverId: hkMyId() || null };
+          if(ended) p.ended = true;
+          else { p.deliveredAt = now; } /* v4.4: done shows at completion (after hold/manual) and stays */
           return p;
         }
         /* ----- v4.6: native live targets -----
@@ -3129,7 +3917,7 @@
         function liveBuildTargets(){
           var list = [];
           if(liveMeOn && liveMeToken){
-            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), lang: curLang };
+            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(), lang: curLang };
             var rf = liveMeRunFields();
             if(rf){
               meT.nextName = rf.nextName; meT.nextLat = rf.nextLat; meT.nextLng = rf.nextLng;
@@ -3152,7 +3940,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: terminal write pending — never publish over it */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
                 etaMin: (cumDur > 0) ? Math.max(1, Math.round(cumDur / 60)) : null,
@@ -3174,7 +3962,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: see above */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng, ahead: aheadR++, etaMin: null, lang: curLang
               });
             });
@@ -3229,6 +4017,15 @@
           if(typeof hkNavOnFix === 'function') hkNavOnFix(pos); /* v1.8 navigation camera */
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var kmh = liveSpeedKmh(pos);
+          /* v2.0 heading: GPS heading when moving, else bearing of
+             travel; kept while stopped so the truck never spins. */
+          var rawHeading = null;
+          if(typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) &&
+             pos.coords.heading >= 0 && (kmh || 0) > 5) rawHeading = pos.coords.heading;
+          else if(liveLastFix && navDistM(me, liveLastFix) >= 8 && (kmh || 0) > 3 &&
+                  typeof hkBearingDeg === 'function') rawHeading = hkBearingDeg(liveLastFix, me);
+          if(rawHeading != null && typeof hkSmoothHeading === 'function')
+            liveHeading = hkSmoothHeading(liveHeading, rawHeading, 0.4);
           liveLastFix = { lat: me.lat, lng: me.lng, t: Date.now() };
           if(!liveMeOn && !liveHasRunTokens()) return;
           if(liveNativeActive) return; /* v4.6: the native service publishes from its own GPS now */
@@ -3237,9 +4034,9 @@
              the page-published fallback tracks as closely. */
           if(liveLastWrite && (now - liveLastWrite.t) < 4000 && navDistM(me, liveLastWrite) <= 10) return;
           liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
-          livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now);
+          livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now, liveHeading);
         }
-        function livePublish(me, kmh, fixTs){
+        function livePublish(me, kmh, fixTs, heading){
           var ts = Date.now();
           if(typeof fixTs !== 'number' || !(fixTs > 0)) fixTs = ts;
           if(liveMeOn && liveMeToken){
@@ -3247,8 +4044,9 @@
                fields go as null when no run is active (the server
                deletes them), and the node's chat child survives. */
             var mePayload = {
-              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
+              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
+              heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
             };
             var rf = liveMeRunFields();
@@ -3269,8 +4067,9 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               fbPatch(tok, {
-                kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
+                heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
                 etaMins: (cumDur2 > 0) ? Math.max(1, Math.round(cumDur2 / 60)) : null,
                 lang: curLang, done: false
@@ -3320,8 +4119,9 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), phone: hkMyPhone() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
+              heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
               etaMins: (cumDur3 > 0) ? Math.max(1, Math.round(cumDur3 / 60)) : null,
               lang: curLang, done: false
@@ -3463,7 +4263,7 @@
             startPos: null, geometry: null,
             legStartTs: null, legStartIdx: -1, legFromName: 'Start',
             prevName: '', recordedForId: null, planAnchor: null,
-            lastReplanTs: 0, autoNote: ''
+            lastReplanTs: 0, autoNote: '', pendingDone: null
           };
           saveDelRun();
         }
@@ -3478,6 +4278,96 @@
            delivery's terminal PUT replaces the node. The card polls
            while threads exist. All message text renders through
            textContent — never innerHTML. */
+        /* v2.6: chat auto-translate (MyMemory free API, no key, CORS ok).
+           Every sent message carries the sender's UI lang; old messages
+           without lang are detected by script. On display, a message in
+           another language is translated into MY UI language: translated
+           text big, original smaller below with a 🌐 marker. Same lang,
+           very short / emoji / number-only, or any API failure/limit ->
+           original only; translation can never break the chat. Results
+           cached in localStorage (hash+src+tgt) so repeats cost nothing. */
+        var hkTrMem = {}, hkTrPending = {};
+        function hkTrDetect(text){
+          var s = String(text || '');
+          if(/[一-鿿㐀-䶿]/.test(s)) return 'zh';
+          if(/[؀-ۿݐ-ݿ]/.test(s)) return 'ar';
+          if(/[ঀ-৿]/.test(s)) return 'bn';
+          if(/[ऀ-ॿ]/.test(s)) return 'hi';
+          if(/[ഀ-ൿ]/.test(s)) return 'ml';
+          return 'en';
+        }
+        function hkTrMsgLang(m){
+          var l = (m && typeof m.lang === 'string') ? m.lang.toLowerCase().slice(0, 2) : '';
+          return /^[a-z]{2}$/.test(l) ? l : hkTrDetect(m && m.text);
+        }
+        function hkTrSkip(text){
+          var s = String(text || '').trim();
+          if(s.length < 3) return true;
+          return !/[A-Za-zÀ-ɏ؀-ۿऀ-ॿঀ-৿ഀ-ൿ㐀-鿿]/.test(s);
+        }
+        function hkTrHash(s){
+          var h1 = 5381, h2 = 52711, i, c;
+          for(i = 0; i < s.length; i++){ c = s.charCodeAt(i); h1 = ((h1 * 33) ^ c) >>> 0; h2 = ((h2 * 31) + c) >>> 0; }
+          return h1.toString(36) + '.' + h2.toString(36) + '.' + s.length;
+        }
+        function hkTrCacheGet(key){
+          if(Object.prototype.hasOwnProperty.call(hkTrMem, key)) return hkTrMem[key];
+          try{
+            var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+            if(all && typeof all[key] === 'string'){ hkTrMem[key] = all[key]; return all[key]; }
+          }catch(e){}
+          return null;
+        }
+        function hkTrCacheSet(key, val){
+          hkTrMem[key] = val;
+          try{
+            var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+            if(!all || typeof all !== 'object') all = {};
+            if(Object.keys(all).length > 200) all = {};
+            all[key] = val;
+            localStorage.setItem('hk_tr_cache_v1', JSON.stringify(all));
+          }catch(e){}
+        }
+        function hkTrCode(l){ return l === 'zh' ? 'zh-CN' : l; }
+        function hkTrTranslate(text, src, tgt){
+          var key = hkTrHash(text) + '|' + src + '|' + tgt;
+          var hit = hkTrCacheGet(key);
+          if(hit) return Promise.resolve(hit);
+          if(hkTrPending[key]) return hkTrPending[key];
+          if(typeof fetch !== 'function') return Promise.resolve(null);
+          var p = fetch('https://api.mymemory.translated.net/get?q=' +
+              encodeURIComponent(String(text).slice(0, 500)) +
+              '&langpair=' + encodeURIComponent(hkTrCode(src) + '|' + hkTrCode(tgt)))
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+              var tr = (d && d.responseData && typeof d.responseData.translatedText === 'string')
+                ? d.responseData.translatedText.trim() : '';
+              var st = d ? String(d.responseStatus) : '';
+              if(!tr || (st && st !== '200') ||
+                 /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID (SOURCE|TARGET|EMAIL)|NO QUERY SPECIFIED/i.test(tr))
+                return null;
+              if(tr === String(text).trim()) return null;
+              hkTrCacheSet(key, tr);
+              return tr;
+            })
+            .catch(function(){ return null; })
+            .then(function(v){ delete hkTrPending[key]; return v; });
+          hkTrPending[key] = p;
+          return p;
+        }
+        function hkTrApply(txEl, origEl, m, myLang){
+          try{
+            var src = hkTrMsgLang(m);
+            if(!myLang || src === myLang || hkTrSkip(m.text)) return;
+            hkTrTranslate(m.text, src, myLang).then(function(tr){
+              if(!tr) return;
+              txEl.textContent = tr;
+              origEl.textContent = '🌐 ' + m.text;
+              origEl.style.display = 'block';
+            });
+          }catch(e){}
+        }
+
         var chatThreadSig = '';
         var chatMsgSigs = {};
         var chatTimer = null;
@@ -3503,7 +4393,7 @@
           var box = document.querySelector('#chatThreads [data-chat-msgs="' + token + '"]');
           if(!box) return;
           var msgs = chatSortedMsgs(chatObj);
-          var sig = msgs.map(function(m){ return m.from + ':' + m.ts + ':' + m.text; }).join('|');
+          var sig = curLang + '|' + msgs.map(function(m){ return m.from + ':' + m.ts + ':' + (m.lang || '') + ':' + m.text; }).join('|');
           if(chatMsgSigs[token] === sig) return;
           chatMsgSigs[token] = sig;
           box.innerHTML = '';
@@ -3521,7 +4411,10 @@
             who.textContent = m.from === 'driver' ? T('chatYou') : (m.from === 'gm' ? T('chatOffice') : T('chatCustomer'));
             var tx = document.createElement('span');
             tx.textContent = m.text;
-            b.appendChild(who); b.appendChild(tx);
+            var orig = document.createElement('span');
+            orig.className = 'cm-orig'; orig.style.display = 'none';
+            b.appendChild(who); b.appendChild(tx); b.appendChild(orig);
+            hkTrApply(tx, orig, m, curLang);
             if(typeof m.ts === 'number' && m.ts > 0){
               var tm = document.createElement('span');
               tm.className = 'cm-time';
@@ -3542,7 +4435,7 @@
           var text = (input.value || '').slice(0, 500).trim();
           if(!text) return;
           input.value = '';
-          fbPostChat(token, { from: 'driver', text: text, ts: Date.now() })
+          fbPostChat(token, { from: 'driver', text: text, ts: Date.now(), lang: curLang })
             .then(function(){ chatFetchThread(token); })
             .catch(function(){});
         }
@@ -3591,12 +4484,12 @@
             chatMsgSigs = {};
           }
           chatPollAll();
-          if(!chatTimer) chatTimer = setInterval(chatPollAll, 7000);
+          if(!chatTimer) chatTimer = setInterval(function(){ if(!document.hidden) chatPollAll(); }, 15000); /* v3.5 battery/data */
         }
         /* Test hook (same pattern as the panel's HKFleet and the
            viewer's HKViewer): lets the offline harness drive the
            chat without waiting for the 7 s poll. */
-        window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard };
+        window.HKChat = { threads: chatActiveThreads, pollNow: chatPollAll, renderNow: renderChatCard, trDetect: hkTrDetect, trMsgLang: hkTrMsgLang };
       /* ---------- v1.8 Google-Maps-like navigation camera ----------
          Jahid's five complaints, fixed together: (1) search sits ON
          the map (overlay bar above), (2) the map rotates heading-up
@@ -3715,6 +4608,24 @@
          Heading: the GPS heading when moving, else the bearing of
          travel once he has actually moved — never jitter at a
          standstill. */
+      var hkSpeedShown = 0, hkSpeedTarget = 0, hkSpeedRaf = null;
+      function hkSmoothSpeed(kmh){
+        hkSpeedTarget = Math.max(0, kmh || 0);
+        if(hkSpeedRaf) return;
+        var step = function(){
+          hkSpeedRaf = null;
+          hkSpeedShown += (hkSpeedTarget - hkSpeedShown) * 0.18;
+          if(Math.abs(hkSpeedTarget - hkSpeedShown) < 0.6) hkSpeedShown = hkSpeedTarget;
+          var txt = Math.round(hkSpeedShown) + ' km/h';
+          var pill = document.getElementById('speedPill');
+          if(pill) pill.textContent = txt;
+          var sl = document.getElementById('navSpeedLine');
+          if(sl) sl.textContent = T('navSpeed') + ': ' + txt;
+          if(hkSpeedShown !== hkSpeedTarget && typeof requestAnimationFrame === 'function')
+            hkSpeedRaf = requestAnimationFrame(step);
+        };
+        if(typeof requestAnimationFrame === 'function') hkSpeedRaf = requestAnimationFrame(step); else step();
+      }
       function hkNavOnFix(pos){
         if(!pos || !pos.coords) return;
         var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -3734,19 +4645,26 @@
             hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
           }
         }
-        if(kmh != null) hkNavSpeedKmh = kmh;
+        if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh); }
         hkNavLastPos = me; hkNavLastTs = ts;
+        if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
       }
-      /* Screen stays on ONLY while a run/navigation is active on
-         the map page — never idle on other screens. Native bridge
-         first (Android FLAG_KEEP_SCREEN_ON / iOS idleTimer), Wake
-         Lock API as the browser fallback. */
+      /* v4.3: screen stays on ALWAYS while the driver app is open
+         and Live is ON (any page, run or no run — Jahid reported
+         the display auto-offing every few minutes on duty and
+         having to touch it awake). Native bridge first (Android
+         FLAG_KEEP_SCREEN_ON is also set natively in onCreate/
+         onResume, so it holds even before this page loads), Wake
+         Lock API as the browser fallback, re-acquired whenever
+         the page becomes visible again or is touched. Live OFF
+         (off duty) releases it so the phone can sleep normally. */
       function hkUpdateKeepScreenOn(){
-        var want = !!(typeof inApp !== 'undefined' && inApp && hkNavActive() &&
-                      typeof onMapPage === 'function' && onMapPage());
-        if(want === hkKeepScreenOn) return;
+        var want = !!(typeof inApp !== 'undefined' && inApp &&
+                      (typeof hkLiveOn === 'undefined' || hkLiveOn || hkNavActive()) &&
+                      !document.hidden);
+        if(want === hkKeepScreenOn && (!want || hkWakeLock)) return;
         hkKeepScreenOn = want;
         try{
           if(window.HKNative && typeof window.HKNative.keepScreenOn === 'function')
@@ -3763,6 +4681,8 @@
           }
         }catch(e){}
       }
+      document.addEventListener('visibilitychange', function(){ hkUpdateKeepScreenOn(); });
+      document.addEventListener('pointerdown', function(){ if(hkKeepScreenOn && !hkWakeLock) hkUpdateKeepScreenOn(); }, true);
       (function wireMapControls(){
         var zi = document.getElementById('zoomInBtn');
         if(zi) zi.addEventListener('click', function(){ if(leafletMap) leafletMap.hkZoomBy(1); });
@@ -3775,6 +4695,38 @@
         });
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){ hkNavSetMode('follow'); });
+        /* Google live traffic: this app page runs from file://, so
+           the website-restricted Google key cannot run here. The
+           traffic page on hk-live runs in an iframe instead, and
+           only loads after this button is tapped. The iframe is
+           kept alive between opens so Google loads once; reopening
+           sends the current map view to it. */
+        var trafficBtn = document.getElementById('trafficBtn');
+        var trafficFrame = document.getElementById('trafficFrame');
+        if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
+          var view = { lat: 25.27, lng: 55.35, zoom: 12 };
+          try{
+            if(leafletMap && leafletMap.gl){
+              var c = leafletMap.gl.getCenter();
+              if(c){ view.lat = c.lat; view.lng = c.lng; }
+              view.zoom = leafletMap.getZoom();
+            }
+          }catch(e){}
+          var show = !trafficFrame.classList.contains('hk-show');
+          if(show && !trafficFrame.getAttribute('src')){
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?lat=' +
+              encodeURIComponent(view.lat) + '&lng=' + encodeURIComponent(view.lng) +
+              '&zoom=' + encodeURIComponent(view.zoom);
+          } else if(show && trafficFrame.contentWindow){
+            trafficFrame.contentWindow.postMessage(
+              { type: 'hk-traffic-view', lat: view.lat, lng: view.lng, zoom: view.zoom }, '*');
+          }
+          trafficFrame.classList.toggle('hk-show', show);
+          trafficBtn.classList.toggle('ctl-on', show);
+          trafficBtn.textContent = show ? '✕' : '🚦';
+          trafficBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+          trafficBtn.setAttribute('aria-label', show ? T('trafficClose') : T('trafficBtn'));
+        });
       })();
       /* Test hook (same pattern as HKChat): lets the offline harness
          drive the camera math and mode transitions. */
@@ -3813,6 +4765,7 @@
                behaviour) and offer one-tap recenter. */
             if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavSetMode('free');
           };
+          map.hkOnRotate = function(){ if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); };
           drawSavedPinMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
           map.on('click', function(e){ openPinDraft(e.latlng); });
@@ -3822,12 +4775,675 @@
         }catch(err){ showMapFallback(); }
       }
 
+      /* ---------- Accident Alert SOS ----------
+         Jahid's design: (1) a strong crash impact felt by the
+         phone, (2) an EXTREME bang heard by the mic (far louder
+         than a door slam — high threshold, calibrated with the
+         live meter in More/test), or (3) the driver saying
+         "help me" (soft or loud) — any one opens this
+         full-screen "Are you OK?" with alarm + vibration and a
+         60-second countdown. "I am OK" cancels. No answer in
+         60 s writes fleet/<id>/alert (company panel red banner)
+         and texts the family emergency contact (automatic SMS
+         if allowed, else one-tap SMS/WhatsApp buttons). 999 is
+         a big dial button only — never auto-dialled. Manual
+         SOS button and test mode = same flow, same 60 s
+         countdown. Test mode alert status
+         "test" (grey on the panel), family SMS marked TEST ONLY. */
+      var hkSos = { active: false, sent: false, source: '', test: false,
+                    deadline: 0, timer: null, lastAction: '', alertPayload: null };
+      var hkVoiceOn = false, hkVoiceAutoSuppressed = false;
+      var hkBangOn = false;
+      var hkBangSens = 'low'; /* v3.7 default Low; old v1 medium/high reset */
+      try{ hkBangSens = localStorage.getItem('hk_bang_sens_v2') || 'low'; }catch(e){}
+      if(hkBangSens !== 'medium') hkBangSens = 'low';
+      var hkMeterTimer = null;
+
+      function hkSosBridge(name){
+        try{
+          if(window.HKNative && typeof window.HKNative[name] === 'function')
+            return window.HKNative[name].apply(window.HKNative, Array.prototype.slice.call(arguments, 1));
+        }catch(e){}
+        return undefined;
+      }
+      var hkSosFreshPos = null; /* GPS fetched at SOS trigger (v3.2) */
+      function hkSosValidPos(p){
+        return (p && typeof p.lat === 'number' && typeof p.lng === 'number' &&
+          isFinite(p.lat) && isFinite(p.lng)) ? p : null;
+      }
+      function hkSosRememberPos(p){
+        p = hkSosValidPos(p); if(!p) return null;
+        var rec = { lat: p.lat, lng: p.lng, t: p.t || Date.now() };
+        try{ localStorage.setItem('hk_last_pos_v1', JSON.stringify(rec)); }catch(e){}
+        return rec;
+      }
+      function hkSosStoredPos(){
+        try{ return hkSosValidPos(JSON.parse(localStorage.getItem('hk_last_pos_v1') || 'null')); }
+        catch(e){ return null; }
+      }
+      function hkSosPos(){
+        /* Freshest fix wins; every fix seen is persisted so a later
+           alert (Live off, map never opened) still has last-known. */
+        var cands = [hkSosFreshPos];
+        if(typeof navLastFix !== 'undefined') cands.push(navLastFix);
+        if(typeof liveLastFix !== 'undefined') cands.push(liveLastFix);
+        if(typeof liveLocPos !== 'undefined') cands.push(liveLocPos);
+        var best = null;
+        cands.forEach(function(f){
+          f = hkSosValidPos(f);
+          if(f && (!best || (f.t || 0) >= (best.t || 0))) best = f;
+        });
+        if(best) return hkSosRememberPos(best);
+        return hkSosStoredPos();
+      }
+      /* Fetch a FRESH GPS fix now (at trigger, and again at send if
+         still missing). cb(posOrNull) always called exactly once. */
+      function hkSosFetchPos(timeoutMs, cb){
+        var done = false;
+        function finish(p){
+          if(done) return; done = true;
+          if(p){ hkSosFreshPos = hkSosRememberPos(p); }
+          if(cb) cb(hkSosFreshPos || hkSosPos());
+        }
+        if(!navigator.geolocation){ finish(null); return; }
+        var guard = setTimeout(function(){ finish(null); }, (timeoutMs || 15000) + 2000);
+        try{
+          navigator.geolocation.getCurrentPosition(function(pos){
+            clearTimeout(guard);
+            finish({ lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() });
+          }, function(){ clearTimeout(guard); finish(null); },
+          { enableHighAccuracy: true, timeout: timeoutMs || 15000, maximumAge: 0 });
+        }catch(e){ clearTimeout(guard); finish(null); }
+      }
+      /* Keep last-known fresh while app is open. */
+      setInterval(function(){ hkSosPos(); }, 20000);
+      function hkSosAlarm(on){
+        try{
+          if(on){
+            if(navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 800]);
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if(AC){
+              if(!hkSos._ac) hkSos._ac = new AC();
+              if(hkSos._ac.resume) hkSos._ac.resume();
+              hkSos._beepTimer = setInterval(function(){
+                try{
+                  var ac = hkSos._ac, o = ac.createOscillator(), g = ac.createGain();
+                  o.type = 'square'; o.frequency.value = 880;
+                  g.gain.value = 0.12;
+                  o.connect(g); g.connect(ac.destination);
+                  o.start(); o.stop(ac.currentTime + 0.35);
+                }catch(e){}
+              }, 900);
+            }
+          } else {
+            if(hkSos._beepTimer){ clearInterval(hkSos._beepTimer); hkSos._beepTimer = null; }
+            if(navigator.vibrate) navigator.vibrate(0);
+          }
+        }catch(e){}
+      }
+      function hkSosShow(id, show){
+        var el = document.getElementById(id);
+        if(el) el.style.display = show ? '' : 'none';
+      }
+      function hkSosStart(source, opts){
+        opts = opts || {};
+        if(hkSos.active && !hkSos.sent) return; /* already counting */
+        var test = !!opts.test || source === 'test';
+        /* Jahid's order: 1 minute for EVERY trigger — manual,
+           impact, bang, voice and test mode alike. */
+        var seconds = 60;
+        hkSos.active = true; hkSos.sent = false;
+        hkSos.source = source; hkSos.test = test;
+        hkSos.deadline = Date.now() + seconds * 1000;
+        hkSos.alertPayload = null;
+        var ov = document.getElementById('sosOverlay');
+        if(ov){ ov.style.display = 'block'; ov.classList.toggle('sos-test', test); }
+        hkSosShow('sosTestBadge', test);
+        hkSosShow('sosMeterBox', test);
+        hkSosShow('sosOkBtn', true);
+        hkSosShow('sosCloseBtn', false);
+        hkSosShow('sosFamilySms', false);
+        hkSosShow('sosFamilyWa', false);
+        hkSosShow('sosSentNote', false);
+        var title = document.getElementById('sosTitle');
+        if(title) title.textContent = T('sosAreYouOk');
+        var sub = document.getElementById('sosSub');
+        if(sub){ sub.textContent = T('sosSendingIn'); sub.style.display = ''; }
+        try{ hkSosBridge('keepScreenOn', true); }catch(e){}
+        hkSosAlarm(true);
+        hkSosFetchPos(45000, null); /* fresh GPS during countdown */
+        hkSosTick();
+        if(hkSos.timer) clearInterval(hkSos.timer);
+        hkSos.timer = setInterval(hkSosTick, 200);
+        hkMeterStart();
+      }
+      function hkSosTick(){
+        if(!hkSos.active || hkSos.sent) return;
+        var left = Math.ceil((hkSos.deadline - Date.now()) / 1000);
+        var c = document.getElementById('sosCount');
+        if(c) c.textContent = String(Math.max(0, left));
+        if(left <= 0) hkSosSend();
+      }
+      function hkSosCancel(){
+        if(!hkSos.active || hkSos.sent) return;
+        hkSos.active = false;
+        hkSos.lastAction = 'cancelled';
+        if(hkSos.timer){ clearInterval(hkSos.timer); hkSos.timer = null; }
+        hkSosAlarm(false);
+        var ov = document.getElementById('sosOverlay');
+        if(ov) ov.style.display = 'none';
+        try{ hkSosBridge('keepScreenOn', false); }catch(e){}
+      }
+      function hkSosClose(){
+        hkSos.active = false; hkSos.sent = false;
+        if(hkSos.timer){ clearInterval(hkSos.timer); hkSos.timer = null; }
+        hkSosAlarm(false);
+        var ov = document.getElementById('sosOverlay');
+        if(ov) ov.style.display = 'none';
+        try{ hkSosBridge('keepScreenOn', false); }catch(e){}
+      }
+      /* v3.2: emergency number cleanup/validation. Bengali digits,
+         spaces/dashes removed; BD 01XXXXXXXXX -> +8801XXXXXXXXX;
+         00 -> +; must end as +<country><number> or null. */
+      function hkNormalizePhone(raw){
+        var t = String(raw || '').replace(/[০-৯]/g, function(d){ return '০১২৩৪৫৬৭৮৯'.indexOf(d); })
+          .replace(/[\s\-().]/g, '');
+        if(!t) return null;
+        if(t.indexOf('00') === 0) t = '+' + t.slice(2);
+        else if(/^01[3-9]\d{8}$/.test(t)) t = '+880' + t.slice(1);
+        else if(/^8801[3-9]\d{8}$/.test(t)) t = '+' + t;
+        return /^\+\d{7,15}$/.test(t) ? t : null;
+      }
+      /* v3.3: ONE emergency-number source for test AND automatic
+         SMS. Test button used to also read the input field while
+         the automatic path only read hkIdentity — a typed-but-
+         unsaved (or stale-identity) number made test SMS work and
+         automatic SMS silently skip. Check identity, re-read
+         stored identity, then the input field. */
+      function hkEmergencyPhone(){
+        var cands = [hkIdentity && hkIdentity.emergencyPhone];
+        try{
+          var stored = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null');
+          if(stored) cands.push(stored.emergencyPhone);
+        }catch(e){}
+        var ep = document.getElementById('emergPhone');
+        if(ep) cands.push(ep.value);
+        for(var i = 0; i < cands.length; i++){
+          var n = hkNormalizePhone(cands[i]);
+          if(n) return n;
+        }
+        return '';
+      }
+      var hkSmsWait = null; /* 'test' | 'alert' | null */
+      var hkSmsWaitTimer = null;
+      var hkSosFamilyCache = null; /* {phone, text} for one-tap fallback */
+      function hkSmsWaitStart(kind){
+        hkSmsWait = kind;
+        if(hkSmsWaitTimer) clearTimeout(hkSmsWaitTimer);
+        hkSmsWaitTimer = setTimeout(function(){
+          if(hkSmsWait) window.HKOnSmsResult('timeout');
+        }, 90000);
+      }
+      function hkShowFamilyFallback(){
+        if(!hkSosFamilyCache) return;
+        var sms = document.getElementById('sosFamilySms');
+        if(sms){ sms.href = 'sms:' + hkSosFamilyCache.phone + '?&body=' + encodeURIComponent(hkSosFamilyCache.text); sms.style.display = ''; }
+        var wa = document.getElementById('sosFamilyWa');
+        if(wa){
+          wa.href = 'https://wa.me/' + hkSosFamilyCache.phone.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(hkSosFamilyCache.text);
+          wa.style.display = '';
+        }
+      }
+      /* v3.2: REAL sent result from native — no false success. */
+      window.HKOnSmsResult = function(code){
+        var kind = hkSmsWait;
+        hkSmsWait = null;
+        if(hkSmsWaitTimer){ clearTimeout(hkSmsWaitTimer); hkSmsWaitTimer = null; }
+        if(kind === 'test'){
+          var st = document.getElementById('smsTestState');
+          if(st) st.textContent = (code === 'ok') ? T('smsTestOk')
+            : fmt(T('smsTestFail'), { code: code || 'error' });
+        } else if(kind === 'alert'){
+          var note = document.getElementById('sosSentNote');
+          if(code === 'ok'){
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilyAutoSent');
+          } else {
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
+          }
+        }
+      };
+      function hkSosFamilyText(payload){
+        var link = (payload.lat != null && payload.lng != null)
+          ? 'https://www.google.com/maps?q=' + payload.lat + ',' + payload.lng
+          : T('sosSmsNoLoc'); /* never blank */
+        return fmt(T('sosSmsText'), { name: payload.driverName || hkMyName(),
+          link: link, phone: payload.phone || hkMyPhone() });
+      }
+      function hkSosSend(){
+        if(hkSos.sent) return;
+        hkSos.sent = true;
+        if(hkSos.timer){ clearInterval(hkSos.timer); hkSos.timer = null; }
+        hkSosAlarm(false);
+        var pos = hkSosPos();
+        /* No fix at all yet: one last fresh-GPS try (max ~12s) so
+           the SMS carries a real Maps link, not a blank. */
+        if(!pos){ hkSosFetchPos(12000, function(p){ hkSosSendNow(p); }); return; }
+        hkSosSendNow(pos);
+      }
+      function hkSosSendNow(pos){
+        var payload = {
+          type: 'accident', source: hkSos.source,
+          ts: Date.now(),
+          lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+          driverName: hkMyName(), phone: hkMyPhone(),
+          emergencyName: (hkIdentity && hkIdentity.emergencyName) || '',
+          emergencyPhone: hkEmergencyPhone(),
+          status: hkSos.test ? 'test' : 'active'
+        };
+        hkSos.alertPayload = payload;
+        hkSos.lastAction = hkSos.test ? 'test-sent' : 'alert-sent';
+        /* Write ONLY the alert child: feedback + fleet fields are
+           siblings and survive (native fleet PATCH never touches
+           this child either). */
+        var id = hkMyId();
+        if(id && typeof fetch === 'function'){
+          try{
+            fetch(HK_FIREBASE_BASE + '/fleet/' + encodeURIComponent(id) + '/alert.json', {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }).catch(function(){});
+          }catch(e){}
+        }
+        var title = document.getElementById('sosTitle');
+        if(title) title.textContent = T(hkSos.test ? 'sosTestSentTitle' : 'sosSentTitle');
+        var sub = document.getElementById('sosSub');
+        if(sub) sub.style.display = 'none';
+        var c = document.getElementById('sosCount');
+        if(c) c.textContent = hkSos.test ? '🧪' : '🚨';
+        var note = document.getElementById('sosSentNote');
+        if(note){ note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote'); note.style.display = ''; }
+        hkSosShow('sosOkBtn', false);
+        hkSosShow('sosCloseBtn', true);
+        /* Family: automatic SMS when allowed; otherwise one-tap
+           buttons. v3.3: test countdown ALSO sends, clearly
+           marked TEST — otherwise the automatic path could never
+           be proved and looked broken (Jahid's report). */
+        if(payload.emergencyPhone){
+          var text = (hkSos.test ? '🧪 TEST ONLY — not a real accident. ' : '') +
+            hkSosFamilyText(payload);
+          var phone = hkNormalizePhone(payload.emergencyPhone) || payload.emergencyPhone;
+          hkSosFamilyCache = { phone: phone, text: text };
+          var auto = (hkSosBridge('smsPermissionState') === 'granted')
+            ? hkSosBridge('sendSms', phone, text) : undefined;
+          if(auto === true){
+            /* Queued only — real result comes via HKOnSmsResult. */
+            hkSmsWaitStart('alert');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsSending');
+          } else {
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
+          }
+        } else if(note){
+          /* Never silent: say why no SMS went. */
+          note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') +
+            ' ' + T('smsTestNoNumber');
+        }
+      }
+      /* Voice phrase (Jahid v3.7): ONLY "help me" reacts —
+         soft or loud, alone or in "Accident, help me".
+         Shouting / other speech must NOT react. Arabic
+         "ساعدوني" (help me) kept as the same phrase.
+         "call 999" opens the dialler — never auto-dials. */
+      function hkSosVoiceHeard(raw){
+        var t = String(raw || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ')
+          .replace(/\s+/g, ' ').trim();
+        if(!t) return;
+        if(t.indexOf('call 999') >= 0 || t.indexOf('call nine nine nine') >= 0){
+          hkSos.lastAction = 'dial999';
+          var a = document.getElementById('sosCall999');
+          try{ if(a) a.click(); }catch(e){}
+          return;
+        }
+        if(t.indexOf('help me') >= 0 || t.indexOf('ساعدوني') >= 0){
+          hkSosStart('voice');
+        }
+      }
+      window.HKOnVoiceHeard = hkSosVoiceHeard;
+      window.HKOnSosTrigger = function(json){
+        var src = 'impact';
+        try{ var o = JSON.parse(json || '{}'); if(o && o.source) src = o.source; }catch(e){}
+        hkSosBridge('clearPendingSos');
+        hkSosStart(src === 'bang' ? 'bang' : 'impact');
+      };
+      window.HKOnSosPermission = function(){ hkSosRenderSettings(); };
+
+      /* ---- settings card: emergency contact, SMS, voice, bang ---- */
+      function hkSosRenderSettings(){
+        var en = document.getElementById('emergName');
+        var ep = document.getElementById('emergPhone');
+        if(en && hkIdentity && document.activeElement !== en) en.value = hkIdentity.emergencyName || '';
+        if(ep && hkIdentity && document.activeElement !== ep) ep.value = hkIdentity.emergencyPhone || '';
+        var smsState = hkSosBridge('smsPermissionState');
+        var ss = document.getElementById('smsPermState');
+        if(ss) ss.textContent = smsState === 'granted' ? T('smsPermGranted')
+          : (smsState === 'denied' ? T('smsPermDenied') : '');
+        var rd = document.getElementById('smsRestricted');
+        if(rd) rd.style.display = (smsState === 'denied') ? '' : 'none';
+        var vb = document.getElementById('voiceSosBtn');
+        if(vb) vb.textContent = T(hkVoiceOn ? 'voiceBtnOn' : 'voiceBtnOff');
+        var bb = document.getElementById('bangBtn');
+        if(bb) bb.textContent = T(hkBangOn ? 'bangBtnOn' : 'bangBtnOff');
+        var med = document.getElementById('bangSensMed');
+        var high = document.getElementById('bangSensHigh');
+        if(med) med.style.borderColor = hkBangSens === 'low' ? 'var(--teal)' : '';
+        if(high) high.style.borderColor = hkBangSens === 'medium' ? 'var(--teal)' : '';
+        hkMeterRender();
+      }
+      function hkVoiceSet(on, auto){
+        var state = hkSosBridge('setVoiceSos', on === true);
+        if(state === 'on'){ hkVoiceOn = true; }
+        else if(state === 'off'){ hkVoiceOn = false; }
+        else if(state === 'denied' || state === 'unsupported'){
+          hkVoiceOn = false;
+          var vs = document.getElementById('voiceSosState');
+          if(vs) vs.textContent = T(state === 'denied' ? 'voiceDenied' : 'voiceUnsupported');
+        } else {
+          /* No native bridge (browser/iOS v1): page UI still works,
+             listening itself is Android-only for now. */
+          hkVoiceOn = false;
+          var vs2 = document.getElementById('voiceSosState');
+          if(vs2 && !auto) vs2.textContent = T('voiceUnsupported');
+        }
+        try{ localStorage.setItem('hk_voice_sos_v1', hkVoiceOn ? '1' : '0'); }catch(e){}
+        hkSosRenderSettings();
+        return hkVoiceOn;
+      }
+      function hkBangSet(on){
+        var state = hkSosBridge('setBangMonitor', on === true, hkBangSens);
+        if(state === 'on'){ hkBangOn = true; }
+        else if(state === 'off'){ hkBangOn = false; }
+        else if(state === 'denied' || state === 'unsupported'){
+          hkBangOn = false;
+          var bs = document.getElementById('bangState');
+          if(bs) bs.textContent = T(state === 'denied' ? 'bangDenied' : 'bangUnsupported');
+        } else {
+          hkBangOn = false;
+          var bs2 = document.getElementById('bangState');
+          if(bs2) bs2.textContent = T('bangUnsupported');
+        }
+        try{ localStorage.setItem('hk_bang_sos_v1', hkBangOn ? '1' : '0'); }catch(e){}
+        hkSosRenderSettings();
+        hkMeterStart();
+        return hkBangOn;
+      }
+      /* Live sound meter (calibration): native reports peak dBFS
+         (0 = loudest the mic can hear). Red line = alert level
+         for the chosen sensitivity. Door slam must stay left of
+         it; an extreme bang crosses it. */
+      function hkBangThresholdDb(){ return hkBangSens === 'medium' ? -0.3 : -0.1; }
+      function hkMeterRender(){
+        var raw = hkSosBridge('soundLevel');
+        var lvl = null;
+        try{ lvl = raw ? JSON.parse(raw) : null; }catch(e){}
+        var pct = function(db){
+          if(typeof db !== 'number' || !isFinite(db)) return 0;
+          return Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+        };
+        var linePct = pct(hkBangThresholdDb());
+        [['bangMeterFill', 'bangMeterLine', 'bangMeterText'],
+         ['sosMeterFill', 'sosMeterLine', 'sosMeterText']].forEach(function(ids){
+          var fill = document.getElementById(ids[0]);
+          var line = document.getElementById(ids[1]);
+          var txt = document.getElementById(ids[2]);
+          if(line) line.style.left = linePct + '%';
+          if(!lvl || !lvl.monitoring){
+            if(fill) fill.style.width = '0%';
+            if(txt) txt.textContent = T('bangMeterOff');
+            return;
+          }
+          if(fill){
+            fill.style.width = pct(lvl.peakDb) + '%';
+            fill.style.background = (lvl.peakDb >= hkBangThresholdDb()) ? '#c62828' : '#1e8e3e';
+          }
+          if(txt) txt.textContent = fmt(T('bangMeterNow'), {
+            db: Math.round(lvl.peakDb), hold: Math.round(lvl.holdDb) });
+        });
+      }
+      function hkMeterStart(){
+        if(hkMeterTimer) return;
+        hkMeterTimer = setInterval(function(){
+          var more = document.getElementById('page-more');
+          var ov = document.getElementById('sosOverlay');
+          var visible = (more && more.classList.contains('active')) ||
+                        (ov && ov.style.display === 'block');
+          if(visible) hkMeterRender();
+        }, 200);
+      }
+      /* Auto-on while a delivery run is active (permission already
+         granted only — never a surprise mic prompt mid-drive).
+         A manual OFF during the run is respected until it ends. */
+      function hkSosOnFleetState(st){
+        var delivering = !!(st && st.delivering);
+        if(delivering && hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){
+          if(hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
+        }
+        if(delivering && !hkBangOn){
+          if(hkSosBridge('bangState') === 'granted') hkBangSet(true);
+        }
+        if(!delivering) hkVoiceAutoSuppressed = false;
+      }
+      function hkSosOnEnterApp(){
+        /* Restore listening choices; check for an impact/bang that
+           fired while the page was closed (native pending flag). */
+        var wantVoice = false, wantBang = false;
+        try{
+          wantVoice = localStorage.getItem('hk_voice_sos_v1') === '1';
+          wantBang = localStorage.getItem('hk_bang_sos_v1') === '1';
+        }catch(e){}
+        if(wantVoice && hkLiveOn && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
+        if(wantBang && hkSosBridge('bangState') === 'granted') hkBangSet(true);
+        var pending = hkSosBridge('getPendingSos');
+        if(pending){
+          hkSosBridge('clearPendingSos');
+          var src = 'impact', ts = 0;
+          try{ var o = JSON.parse(pending); src = o.source || src; ts = o.ts || 0; }catch(e){}
+          /* Only a fresh trigger (last 5 minutes) opens the
+             countdown; an old one is stale news, not an emergency. */
+          if(Date.now() - ts < 300000) hkSosStart(src === 'bang' ? 'bang' : 'impact');
+        }
+        hkSosRenderSettings();
+        hkMeterStart();
+      }
+      (function(){
+        var sosBtn = document.getElementById('sosBtn');
+        if(sosBtn) sosBtn.addEventListener('click', function(){ hkSosStart('manual'); });
+        var okBtn = document.getElementById('sosOkBtn');
+        if(okBtn) okBtn.addEventListener('click', hkSosCancel);
+        var closeBtn = document.getElementById('sosCloseBtn');
+        if(closeBtn) closeBtn.addEventListener('click', hkSosClose);
+        var testBtn = document.getElementById('testSosBtn');
+        if(testBtn) testBtn.addEventListener('click', function(){ hkSosStart('test'); });
+        var emergSave = document.getElementById('emergSaveBtn');
+        if(emergSave) emergSave.addEventListener('click', function(){
+          if(!hkIdentity) return;
+          var m = document.getElementById('emergSavedMsg');
+          var rawPhone = (document.getElementById('emergPhone').value || '').trim();
+          var phone = hkNormalizePhone(rawPhone);
+          if(!rawPhone || !phone){
+            if(m){
+              m.textContent = T(!rawPhone ? 'emergPhoneEmpty' : 'emergPhoneInvalid');
+              m.style.color = '#c62828';
+              m.style.display = 'block';
+            }
+            return; /* do not save a number SMS can never reach */
+          }
+          document.getElementById('emergPhone').value = phone;
+          hkIdentity.emergencyName = (document.getElementById('emergName').value || '').trim();
+          hkIdentity.emergencyPhone = phone;
+          saveIdentity();
+          hkNativeSetIdentity();
+          if(m){ m.textContent = T('emergSaved') + ' ' + phone; m.style.color = ''; m.style.display = 'block'; }
+        });
+        var smsBtn = document.getElementById('smsPermBtn');
+        if(smsBtn) smsBtn.addEventListener('click', function(){
+          hkSosBridge('requestSmsPermission');
+          hkSosRenderSettings();
+        });
+        var smsSettingsBtn = document.getElementById('smsSettingsBtn');
+        if(smsSettingsBtn) smsSettingsBtn.addEventListener('click', function(){
+          hkSosBridge('openAppInfoSettings');
+        });
+        /* v3.2: REAL test SMS — bypasses the test-mode gate so the
+           driver can prove SMS actually goes before an emergency. */
+        var smsTestBtn = document.getElementById('smsTestBtn');
+        if(smsTestBtn) smsTestBtn.addEventListener('click', function(){
+          var st = document.getElementById('smsTestState');
+          var phone = hkNormalizePhone(hkIdentity && hkIdentity.emergencyPhone) ||
+            hkNormalizePhone((document.getElementById('emergPhone') || {}).value);
+          if(!phone){ if(st) st.textContent = T('smsTestNoNumber'); return; }
+          if(hkSosBridge('smsPermissionState') !== 'granted'){
+            if(st) st.textContent = T('smsTestNoPerm');
+            hkSosRenderSettings();
+            return;
+          }
+          if(st) st.textContent = T('smsTestSending');
+          hkSosFetchPos(12000, function(p){
+            var loc = p ? 'https://www.google.com/maps?q=' + p.lat + ',' + p.lng
+              : T('sosSmsNoLoc');
+            var text = '🧪 Test SMS from HK Cosmetics app — Accident Alert SMS is working. Location: ' +
+              loc + ' (' + (hkMyName() || 'Driver') + ')';
+            var queued = hkSosBridge('sendSms', phone, text);
+            if(queued === true) hkSmsWaitStart('test');
+            else if(st) st.textContent = fmt(T('smsTestFail'), { code: 'error' });
+          });
+        });
+        var voiceBtn = document.getElementById('voiceSosBtn');
+        if(voiceBtn) voiceBtn.addEventListener('click', function(){
+          if(hkVoiceOn){ hkVoiceAutoSuppressed = true; hkVoiceSet(false); }
+          else { hkVoiceAutoSuppressed = false; hkVoiceSet(true); }
+        });
+        var bangBtn = document.getElementById('bangBtn');
+        if(bangBtn) bangBtn.addEventListener('click', function(){ hkBangSet(!hkBangOn); });
+        var med = document.getElementById('bangSensMed');
+        if(med) med.addEventListener('click', function(){
+          hkBangSens = 'low';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
+          if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
+        });
+        var high = document.getElementById('bangSensHigh');
+        if(high) high.addEventListener('click', function(){
+          hkBangSens = 'medium';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
+          if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
+        });
+      })();
+      /* Test hooks (harness): drive the SOS flow without hardware. */
+      window.HKSos = {
+        start: hkSosStart, cancel: hkSosCancel, close: hkSosClose,
+        voiceHeard: hkSosVoiceHeard,
+        state: function(){ return { active: hkSos.active, sent: hkSos.sent,
+          source: hkSos.source, test: hkSos.test, lastAction: hkSos.lastAction,
+          payload: hkSos.alertPayload, voiceOn: hkVoiceOn, bangOn: hkBangOn,
+          bangSens: hkBangSens }; }
+      };
+
+      /* ---------- v2.7 in-app update checker ----------
+         On open (and from More → Check for update) the app reads
+         version.json from hk-live and compares its versionCode
+         with APP_VERSION_CODE baked into this build. A newer
+         remote shows a prominent banner at the top of Map and
+         More; tapping it opens the APK link in the system
+         browser (native openUrl bridge — the WebView itself
+         cannot download/install an APK), where Android asks the
+         driver to tap Install, as it must for sideloaded apps.
+         Dismissing hides the banner for this session only; it
+         returns next open until the app is updated. Any fetch
+         failure (offline, 404, bad JSON) is silent — the update
+         check must never block or alarm the driver. iOS: same
+         page logic, banner opens the link; real iOS updates will
+         come through the App Store later. */
+      var hkUpdateRemote = null;   /* parsed version.json, once known */
+      var hkUpdateDismissed = false;
+      var hkUpdateChecking = false;
+      var hkUpdateChecked = false; /* a check has completed ok */
+      function hkUpdateAvailable(){
+        return !!(hkUpdateRemote && typeof hkUpdateRemote.versionCode === 'number' &&
+                  hkUpdateRemote.versionCode > APP_VERSION_CODE &&
+                  typeof hkUpdateRemote.apkUrl === 'string' && hkUpdateRemote.apkUrl);
+      }
+      function hkRenderUpdate(){
+        var show = hkUpdateAvailable() && !hkUpdateDismissed;
+        ['updateBannerMap', 'updateBannerMore'].forEach(function(id){
+          var b = document.getElementById(id);
+          if(b) b.style.display = show ? 'flex' : 'none';
+        });
+        var st = document.getElementById('updateStatus');
+        if(st){
+          if(hkUpdateChecking) st.textContent = T('updateChecking');
+          else if(hkUpdateAvailable()) st.textContent = T('updateAvailable');
+          else if(hkUpdateChecked) st.textContent = T('updateUpToDate');
+          else st.textContent = '';
+        }
+      }
+      function hkCheckUpdate(){
+        if(hkUpdateChecking) return;
+        hkUpdateChecking = true;
+        hkRenderUpdate();
+        var done = function(){ hkUpdateChecking = false; hkRenderUpdate(); };
+        try{
+          fetch(HK_VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' })
+            .then(function(r){ if(!r || !r.ok) throw new Error('http'); return r.json(); })
+            .then(function(j){
+              if(j && typeof j === 'object'){
+                hkUpdateRemote = j;
+                hkUpdateChecked = true;
+                /* a manual re-check after dismissing brings the
+                   banner back if an update is still waiting */
+                if(hkUpdateAvailable()) hkUpdateDismissed = false;
+              }
+              done();
+            })
+            .catch(function(){ done(); }); /* silent: offline is normal on duty */
+        }catch(e){ done(); }
+      }
+      function hkOpenUpdate(){
+        if(!hkUpdateAvailable()) return;
+        var url = hkUpdateRemote.apkUrl;
+        try{
+          if(window.HKNative && typeof window.HKNative.openUrl === 'function'){
+            window.HKNative.openUrl(url);
+            return;
+          }
+        }catch(e){}
+        try{ window.open(url, '_blank'); }catch(e){
+          try{ window.location.href = url; }catch(e2){}
+        }
+      }
+      ['updateBannerMap', 'updateBannerMore'].forEach(function(id){
+        var b = document.getElementById(id);
+        if(!b) return;
+        b.addEventListener('click', function(ev){
+          var t = ev && ev.target;
+          if(t && t.getAttribute && t.getAttribute('data-update-dismiss')){
+            hkUpdateDismissed = true;
+            hkRenderUpdate();
+            return;
+          }
+          hkOpenUpdate();
+        });
+      });
+      (function(){
+        var btn = document.getElementById('updateCheckBtn');
+        if(btn) btn.addEventListener('click', function(){ hkCheckUpdate(); });
+      })();
+
       function gotoPage(name){
         pages.forEach(function(p){ p.classList.toggle('active', p.id === 'page-' + name); });
         navBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-goto') === name); });
         if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); }, 30); }
         else { stopLiveLoc(); }
-        if(name === 'more'){ renderToday(); renderProfile(); }
+        if(name === 'more'){ renderToday(); renderProfile(); hkRenderUpdate(); }
         if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         window.scrollTo(0, 0);
       }
@@ -3888,6 +5504,15 @@
         document.body.classList.add('in-app');
         inApp = true;
         hkNativeSetIdentity();
+        /* v3.1: native Live choice is authoritative (survives
+           page data clears); fall back to localStorage. */
+        try{
+          if(window.HKNative && typeof window.HKNative.liveState === 'function'){
+            hkLiveOn = window.HKNative.liveState() !== 'off';
+            try{ localStorage.setItem('hk_live_on_v1', hkLiveOn ? '1' : '0'); }catch(e){}
+          }
+        }catch(e){}
+        hkRenderLive();
         hkNativeStartTracking();
         hkSyncFleetState();
         /* v1.5: a run restored after update/restart resumes
@@ -3900,6 +5525,7 @@
         if(typeof hkNavActivate === 'function' && typeof delRun !== 'undefined' && delRun) hkNavActivate();
         renderProfile();
         renderToday();
+        if(typeof hkSosOnEnterApp === 'function') hkSosOnEnterApp();
         gotoPage('map');
         if(hkPendingShared){
           var p = hkPendingShared;
@@ -4081,9 +5707,12 @@
          sync inside setLang, so completion paths exist from the
          first moment and no dead target is handed over. */
       if(typeof liveReviveRunIfNeeded === 'function') liveReviveRunIfNeeded();
+      /* v4.4: resume/expire a persisted arrival hold (live vars exist now) */
+      if(typeof schedulePendingDone === 'function') schedulePendingDone();
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
+      hkCheckUpdate(); /* v2.7: silent on-open update check */
     })();
 
     </script>
