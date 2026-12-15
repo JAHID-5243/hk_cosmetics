@@ -1045,30 +1045,76 @@
           if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
           return this;
         };
-    /* v3.4 smooth vehicle movement: animate between GPS fixes
-       (rAF lerp over the fix interval) instead of teleporting.
-       Big jumps (>2 km, new run/reopen) snap instantly. */
+    /* v4.1 fully smooth vehicle movement — dead reckoning.
+       Old glide reached the last fix then FROZE until the next
+       fix (stop-start on the customer phone, worse when GPS /
+       network / battery mode made publish gaps of 5-15 s).
+       Now: velocity is estimated from successive fixes, the
+       marker keeps rolling past the last fix along that velocity
+       with gentle decay (never a hard freeze), and each frame
+       eases toward the predicted position, so motion is
+       continuous at any publish cadence. Duplicate poll targets
+       no longer restart/slow the glide. Big jumps (>2 km) snap. */
     Marker.prototype.setLatLngSmooth = function(latlng, durMs, onStep){
       var to = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
       var from = this.latlng;
       if(!from || typeof requestAnimationFrame !== 'function'){ return this.setLatLng(to); }
-      var dLat=(to.lat-from.lat)*111320, dLng=(to.lng-from.lng)*111320*Math.cos(from.lat*Math.PI/180);
-      if(Math.sqrt(dLat*dLat+dLng*dLng) > 2000){ if(this._glideId!=null) cancelAnimationFrame(this._glideId); this._glideId=null; return this.setLatLng(to); }
-      if(dLat===0 && dLng===0) return this;
+      var cosLat = Math.cos(from.lat*Math.PI/180);
+      function distM(a,b){ var dLat=(b.lat-a.lat)*111320, dLng=(b.lng-a.lng)*111320*cosLat; return Math.sqrt(dLat*dLat+dLng*dLng); }
+      if(distM(from,to) > 2000){
+        if(this._glideId!=null) cancelAnimationFrame(this._glideId);
+        this._glideId=null; this._drVel=null; this._drFix=null; this._drFixAt=0;
+        return this.setLatLng(to);
+      }
       var now=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
-      var gap=this._lastFixAt?now-this._lastFixAt:0; this._lastFixAt=now;
-      var dur=durMs||Math.max(1800,Math.min(6000,gap||3000));
-      this._glideFrom={lat:from.lat,lng:from.lng}; this._glideTo=to; this._glideStart=now; this._glideDur=dur; this._glideCb=onStep||null;
+      if(onStep) this._glideCb=onStep;
+      /* duplicate target (poll re-render of the same fix): keep
+         rolling, do not restart anything */
+      if(this._drFix && distM(this._drFix,to) < 0.5) return this;
+      if(this._drFix && this._drFixAt){
+        var dtFix = now - this._drFixAt;
+        var dFix = distM(this._drFix,to);
+        if(dtFix >= 400 && dtFix <= 20000 && dFix >= 2){
+          var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
+          var spd = dFix/(dtFix/1000); /* m/s */
+          if(spd <= 45){ /* ignore GPS teleports */
+            this._drVel = this._drVel
+              ? { lat:this._drVel.lat*0.45+iv.lat*0.55, lng:this._drVel.lng*0.45+iv.lng*0.55 }
+              : iv;
+          }
+        } else if(dFix < 2 && this._drVel){
+          this._drVel = { lat:this._drVel.lat*0.4, lng:this._drVel.lng*0.4 };
+        }
+      }
+      this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now;
+      this._glideTo = to;
       var self=this;
       if(this._glideId==null){
+        var lastT = now;
         var step=function(t){
           self._glideId=null;
-          var k=Math.min(1,(t-self._glideStart)/self._glideDur);
-          var gp={lat:self._glideFrom.lat+(self._glideTo.lat-self._glideFrom.lat)*k,
-                  lng:self._glideFrom.lng+(self._glideTo.lng-self._glideFrom.lng)*k};
+          var dt = Math.min(100, Math.max(1, t-lastT)); lastT=t;
+          var cur = self.latlng; if(!cur || !self._drFix) return;
+          var age = t - self._drFixAt;
+          /* predicted position: last fix + velocity extrapolated
+             with exponential decay (tau 5.5 s, so at most ~5.5 s
+             worth of travel past the fix — no runaway if the
+             van actually stopped or the link died) */
+          var ext = self._drVel ? Math.min(15000, 6000*(1-Math.exp(-Math.max(0,age)/6000)) + 0.3*Math.max(0,age-6000)) : 0;
+          var want = self._drVel
+            ? { lat:self._drFix.lat+self._drVel.lat*ext, lng:self._drFix.lng+self._drVel.lng*ext }
+            : self._drFix;
+          /* critically-damped ease toward predicted position:
+             continuous velocity, no freeze, no jump on new fix */
+          var k = 1-Math.exp(-dt/850);
+          var gp = { lat:cur.lat+(want.lat-cur.lat)*k, lng:cur.lng+(want.lng-cur.lng)*k };
           self.setLatLng([gp.lat,gp.lng]);
           if(self._glideCb) try{ self._glideCb(gp); }catch(e){}
-          if(k<1) self._glideId=requestAnimationFrame(step);
+          var remaining = distM(gp,want);
+          var velMs = self._drVel ? Math.sqrt(Math.pow(self._drVel.lat*111320,2)+Math.pow(self._drVel.lng*111320*cosLat,2))*1000 : 0;
+          if(remaining > 0.25 || (velMs > 0.8 && age < 30000)){
+            self._glideId=requestAnimationFrame(step);
+          }
         };
         this._glideId=requestAnimationFrame(step);
       }
@@ -1230,7 +1276,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 29;
+      var APP_VERSION_CODE = 30;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
