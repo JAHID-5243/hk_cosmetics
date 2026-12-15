@@ -6,6 +6,10 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>Hong Kong Cosmetics Trading — Smart Delivery Services</title>
+<meta property="og:title" content="Hong Kong Cosmetics Trading — Smart Delivery Services" />
+<meta property="og:description" content="Your delivery is coming — see live where the driver is." />
+<meta property="og:type" content="website" />
+<meta name="description" content="Hong Kong Cosmetics Trading — Smart Delivery Services. Your delivery is coming — see live where the driver is." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -358,6 +362,8 @@
       #mapZoomCtl{top:118px;}
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.45rem;}
+      #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:25;display:none;background:#e8e4e6;}
+      #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;background:none;border:none;cursor:pointer;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
       .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
@@ -383,6 +389,13 @@
       /* v2.0: inner truck glyph rotates so the front faces along
          the road (same badge as viewer + GM panel). */
       .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
+      /* v3.6: driver photo on the van front glass + car number on
+         its plate. The wrap is exactly the 84x45 van image, inside
+         the rotating element, so overlays turn with the van. */
+      .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
+      .hk-van-photo{position:absolute;left:20px;top:5px;width:17px;height:17px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
+      .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
+      #speedPill{position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
       .search-result{display:flex;flex-direction:column;gap:2px;width:100%;box-sizing:border-box;text-align:left;padding:11px 12px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);cursor:pointer;font-family:inherit;}
@@ -536,6 +549,8 @@
             </div>
             <div class="map-wrap" id="mapWrap">
               <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+              <iframe id="trafficFrame" title="Google live traffic" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
                 <p id="searchMsg" style="display:none;"></p>
@@ -546,6 +561,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
                 <button type="button" id="recenterBtn" aria-label="Recenter">◎</button>
               </div>
@@ -626,6 +642,9 @@
               </div>
               <button type="button" class="link-btn" id="delStopBtn" data-i18n="delStopRun" style="margin-top:6px;">✖ Stop delivery</button>
             </div>
+            <div id="delPendingBox" style="display:none;margin-top:10px;background:#fff8e1;border-radius:12px;padding:12px;">
+              <div id="delPendingList"></div>
+            </div>
           </div>
 
           <div class="card" id="chatCard" style="display:none;">
@@ -647,6 +666,8 @@
             <div class="row-item"><span class="ic" aria-hidden="true">👤</span><span data-i18n="nameLabel">Name</span><span class="val" id="profileName">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">📞</span><span data-i18n="phoneLabel">Phone number</span><span class="val" id="profilePhone">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🧑‍💼</span><span data-i18n="roleLabel">Your job</span><span class="val" id="profileRole">—</span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🖼️</span><span data-i18n="profilePhotoLabel">Profile photo</span><span class="val"><img id="profilePhotoImg" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;display:none;vertical-align:middle;" /></span></div>
+            <div class="row-item"><span class="ic" aria-hidden="true">🚐</span><span data-i18n="carNumberLabel">Car number</span><span class="val" id="profileCar">—</span></div>
             <div class="row-item"><span class="ic" aria-hidden="true">🆔</span><span data-i18n="personIdLabel">Device ID</span><span class="val" id="profileId">—</span></div>
             <button class="btn-primary" type="button" id="profileEditBtn" data-i18n="editProfileBtn">✏️ Edit name &amp; phone</button>
             <div id="profileEditBox" style="display:none;">
@@ -655,6 +676,12 @@
                 <input id="editName" type="text" autocomplete="name" />
                 <label for="editPhone" data-i18n="phoneLabel">Phone number</label>
                 <input id="editPhone" type="tel" autocomplete="tel" />
+                <label for="editCar" data-i18n="carNumberLabel">Car number</label>
+                <input id="editCar" type="text" autocomplete="off" placeholder="Dubai B 24592" />
+                <label for="editPhoto" data-i18n="profilePhotoLabel">Profile photo</label>
+                <button class="btn-primary" type="button" id="editPhotoBtn">📷 Choose profile photo</button>
+                <input id="editPhoto" type="file" accept="image/*" style="display:none;" />
+                <img id="editPhotoPreview" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;display:none;margin-top:8px;" />
               </div>
               <p id="profileEditMsg" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
               <button class="btn-primary" type="button" id="profileSaveBtn" data-i18n="saveBtn">Save</button>
@@ -681,7 +708,7 @@
 
           <div class="card">
             <h4 data-i18n="sosCardTitle">🆘 Accident Alert</h4>
-            <p data-i18n="sosCardNote">If a strong crash is felt, or you shout "Accident, help me", the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.</p>
+            <p data-i18n="sosCardNote">If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.</p>
             <div class="fld">
               <label for="emergName" data-i18n="emergName">Family emergency contact name</label>
               <input id="emergName" type="text" autocomplete="name" />
@@ -693,14 +720,20 @@
             <p data-i18n="smsPermNote" style="margin-top:14px;">Allow SMS so the app can text your family automatically after an accident alert. Without it, you tap one button to send.</p>
             <button class="btn-cancel" type="button" id="smsPermBtn" data-i18n="smsPermBtn">Allow automatic family SMS</button>
             <p id="smsPermState" style="margin-top:8px;font-weight:700;"></p>
-            <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, shout "Accident, help me, help me" and the alert starts. Say "Call 999" to open the dialler.</p>
+            <div id="smsRestricted" style="display:none;margin-top:10px;">
+              <p data-i18n="smsRestrictedSteps" style="white-space:pre-line;font-weight:700;"></p>
+              <button class="btn-cancel" type="button" id="smsSettingsBtn" data-i18n="smsSettingsBtn">⚙️ Open app settings</button>
+            </div>
+            <button class="btn-cancel" type="button" id="smsTestBtn" data-i18n="smsTestBtn" style="margin-top:10px;">🧪 Send a test SMS now</button>
+            <p id="smsTestState" style="margin-top:8px;font-weight:700;"></p>
+            <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.</p>
             <button class="btn-cancel" type="button" id="voiceSosBtn" data-i18n="voiceBtnOff">🎤 Voice SOS listening: OFF</button>
             <p id="voiceSosState" style="margin-top:8px;font-weight:700;"></p>
             <p data-i18n="bangNote" style="margin-top:14px;">Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.</p>
             <button class="btn-cancel" type="button" id="bangBtn" data-i18n="bangBtnOff">🔊 Accident bang listening: OFF</button>
             <div style="display:flex;gap:8px;margin-top:10px;">
-              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
-              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: High</button>
+              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Low (extreme bang only)</button>
+              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
             </div>
             <p id="bangState" style="margin-top:8px;font-weight:700;"></p>
             <div style="margin-top:10px;">
@@ -802,7 +835,7 @@
             maxZoom: 19, minZoom: 3, maxPitch: 60,
             attributionControl: false,
             dragRotate: true, touchPitch: true,
-            fadeDuration: 80, collectResourceTiming: false
+            fadeDuration: 80, collectResourceTiming: false, maxTileCacheSize: 256 /* v3.5: reuse tiles, less re-download */
           });
           this.gl.touchZoomRotate.enableRotation();
           this.loaded = false;
@@ -1019,6 +1052,81 @@
           if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
           return this;
         };
+    /* v4.1 fully smooth vehicle movement — dead reckoning.
+       Old glide reached the last fix then FROZE until the next
+       fix (stop-start on the customer phone, worse when GPS /
+       network / battery mode made publish gaps of 5-15 s).
+       Now: velocity is estimated from successive fixes, the
+       marker keeps rolling past the last fix along that velocity
+       with gentle decay (never a hard freeze), and each frame
+       eases toward the predicted position, so motion is
+       continuous at any publish cadence. Duplicate poll targets
+       no longer restart/slow the glide. Big jumps (>2 km) snap. */
+    Marker.prototype.setLatLngSmooth = function(latlng, durMs, onStep){
+      var to = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+      var from = this.latlng;
+      if(!from || typeof requestAnimationFrame !== 'function'){ return this.setLatLng(to); }
+      var cosLat = Math.cos(from.lat*Math.PI/180);
+      function distM(a,b){ var dLat=(b.lat-a.lat)*111320, dLng=(b.lng-a.lng)*111320*cosLat; return Math.sqrt(dLat*dLat+dLng*dLng); }
+      if(distM(from,to) > 2000){
+        if(this._glideId!=null) cancelAnimationFrame(this._glideId);
+        this._glideId=null; this._drVel=null; this._drFix=null; this._drFixAt=0;
+        return this.setLatLng(to);
+      }
+      var now=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+      if(onStep) this._glideCb=onStep;
+      /* duplicate target (poll re-render of the same fix): keep
+         rolling, do not restart anything */
+      if(this._drFix && distM(this._drFix,to) < 0.5) return this;
+      if(this._drFix && this._drFixAt){
+        var dtFix = now - this._drFixAt;
+        var dFix = distM(this._drFix,to);
+        if(dtFix >= 400 && dtFix <= 20000 && dFix >= 2){
+          var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
+          var spd = dFix/(dtFix/1000); /* m/s */
+          if(spd <= 45){ /* ignore GPS teleports */
+            this._drVel = this._drVel
+              ? { lat:this._drVel.lat*0.45+iv.lat*0.55, lng:this._drVel.lng*0.45+iv.lng*0.55 }
+              : iv;
+          }
+        } else if(dFix < 2 && this._drVel){
+          this._drVel = { lat:this._drVel.lat*0.4, lng:this._drVel.lng*0.4 };
+        }
+      }
+      this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now;
+      this._glideTo = to;
+      var self=this;
+      if(this._glideId==null){
+        var lastT = now;
+        var step=function(t){
+          self._glideId=null;
+          var dt = Math.min(100, Math.max(1, t-lastT)); lastT=t;
+          var cur = self.latlng; if(!cur || !self._drFix) return;
+          var age = t - self._drFixAt;
+          /* predicted position: last fix + velocity extrapolated
+             with exponential decay (tau 5.5 s, so at most ~5.5 s
+             worth of travel past the fix — no runaway if the
+             van actually stopped or the link died) */
+          var ext = self._drVel ? Math.min(15000, 6000*(1-Math.exp(-Math.max(0,age)/6000)) + 0.3*Math.max(0,age-6000)) : 0;
+          var want = self._drVel
+            ? { lat:self._drFix.lat+self._drVel.lat*ext, lng:self._drFix.lng+self._drVel.lng*ext }
+            : self._drFix;
+          /* critically-damped ease toward predicted position:
+             continuous velocity, no freeze, no jump on new fix */
+          var k = 1-Math.exp(-dt/850);
+          var gp = { lat:cur.lat+(want.lat-cur.lat)*k, lng:cur.lng+(want.lng-cur.lng)*k };
+          self.setLatLng([gp.lat,gp.lng]);
+          if(self._glideCb) try{ self._glideCb(gp); }catch(e){}
+          var remaining = distM(gp,want);
+          var velMs = self._drVel ? Math.sqrt(Math.pow(self._drVel.lat*111320,2)+Math.pow(self._drVel.lng*111320*cosLat,2))*1000 : 0;
+          if(remaining > 0.25 || (velMs > 0.8 && age < 30000)){
+            self._glideId=requestAnimationFrame(step);
+          }
+        };
+        this._glideId=requestAnimationFrame(step);
+      }
+      return this;
+    };
         Marker.prototype.setIcon = function(icon){
           this.opts.icon = icon;
           this._renderIcon();
@@ -1175,7 +1283,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 20;
+      var APP_VERSION_CODE = 36;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1219,6 +1327,8 @@
         navLoading: '🔍 Finding the route…',
         navSummary: 'Distance {d} — about {m} minutes',
         navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
+        trafficBtn: 'Google live traffic',
+        trafficClose: 'Back to the delivery map',
         navClose: '✖ Close route',
         navError: 'Could not get the route — internet is needed. Try again.',
         navGeoError: 'Your current location is not available — turn location on and try again.',
@@ -1279,10 +1389,12 @@
         delNextIs: "Next: {name}",
         delAllDone: "All deliveries done 🎉",
         delArrivedAt: "You've arrived — {name}",
-        delAutoNote: "✓ {name} — completed automatically when you arrived",
+        delAutoNote: "✓ {name} — pin closed and delivery done shown automatically after 10 minutes",
+        delPendingCloseIn: "📍 {name} — arrived. Pin stays open and delivery done is not shown yet; both close/show by themselves in {m} min.",
+        delCloseNow: "✓ Close pin & show done now",
         delPlanTitle: "Today's order:",
         delCustLink: "🔗 Send customer link",
-        delCustText: "Your delivery is coming — see live where the driver is: {link}",
+        delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nYour delivery is coming — see live where the driver is: {link}",
         liveNoServer: "⚠️ The customer links could not be created on the server — that needs internet. The delivery itself runs fine; only the live links will not go.",
         chatTitle: "💬 Customer messages",
         chatMeLink: "My live link",
@@ -1334,14 +1446,16 @@
         legsTitle: 'Today\'s delivery trips',
         legsEmpty: 'No delivery trips recorded yet today.',
         profileTitle: 'My profile',
-        editProfileBtn: '✏️ Edit name & phone',
+        editProfileBtn: '✏️ Edit name, phone, photo & car',
+        profilePhotoLabel: 'Profile photo', carNumberLabel: 'Car number',
+        delEmergencyFirst: '🚨 Emergency — first', delEmergencyNote: '🚨 Emergency delivery first: {name}',
         saveBtn: 'Save',
         cancelBtn: 'Cancel',
         profileSaved: 'Saved ✓',
         fbText: 'The live map could not load. Check the internet connection and reopen the app.',
         sosBtn: '🆘 Accident / SOS',
         sosCardTitle: '🆘 Accident Alert',
-        sosCardNote: 'If a strong crash is felt, or you shout "Accident, help me", the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.',
+        sosCardNote: 'If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.',
         emergName: 'Family emergency contact name',
         emergPhone: 'Family emergency phone number',
         emergSave: 'Save emergency contact',
@@ -1350,7 +1464,19 @@
         smsPermBtn: 'Allow automatic family SMS',
         smsPermGranted: '✅ Automatic family SMS is allowed.',
         smsPermDenied: 'SMS not allowed — after an alert you tap one button to text your family.',
-        voiceNote: 'Voice SOS: while this is on and the app is open, shout "Accident, help me, help me" and the alert starts. Say "Call 999" to open the dialler.',
+        smsRestrictedSteps: '⚠️ If Allow is greyed out, do this:\n1) Tap "Allow automatic family SMS" above once\n2) Tap "Open app settings" below\n3) On the App info page tap ⋮ (top right) → "Allow restricted settings"\n4) Then Permissions → SMS → Allow\n5) Come back to the app',
+        smsSettingsBtn: '⚙️ Open app settings',
+        smsTestBtn: '🧪 Send a test SMS now',
+        smsTestSending: '⏳ Sending test SMS… please wait',
+        smsTestOk: '✅ Test SMS sent! Check the family phone.',
+        smsTestFail: '❌ Test SMS did not go ({code}). Check SIM balance / network and the number.',
+        smsTestNoNumber: '⚠️ Save the family number first — like +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ Allow SMS first — see the steps above.',
+        emergPhoneEmpty: '⚠️ Enter the family phone number — empty means no SMS. Like +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ Number looks wrong. Use the country code — like +8801XXXXXXXXX (Bangladesh) or +9715XXXXXXXX (UAE)',
+        sosFamilySmsSending: 'Texting your family…',
+        sosFamilySmsFail: '❌ Automatic SMS to your family failed — tap a button below to send it yourself.',
+        voiceNote: 'Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.',
         voiceBtnOff: '🎤 Voice SOS listening: OFF',
         voiceBtnOn: '🎤 Voice SOS listening: ON',
         voiceDenied: 'Microphone not allowed — voice SOS cannot listen.',
@@ -1365,17 +1491,18 @@
         sosSentNote: 'The company panel has your location. Help is being arranged.',
         sosTestBadge: '🧪 TEST — no real alert',
         sosTestSentTitle: '🧪 Test finished',
-        sosTestSentNote: 'That was only a test. The company panel shows a grey TEST. No family SMS was sent.',
+        sosTestSentNote: 'That was only a test. The company panel shows a grey TEST. A clearly marked TEST SMS goes to the family number so the automatic path can be proved.',
         sosFamilySms: '✉️ Text my family',
         sosFamilyWa: 'Send family WhatsApp',
         sosFamilyAutoSent: '✅ SMS sent to your family.',
         sosClose: 'Close',
         sosSmsText: 'ACCIDENT ALERT: {name} may have had an accident and did not answer. Location: {link} Please call {phone}.',
+        sosSmsNoLoc: 'Location not available',
         bangNote: 'Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.',
         bangBtnOff: '🔊 Accident bang listening: OFF',
         bangBtnOn: '🔊 Accident bang listening: ON',
-        bangSensMed: 'Sensitivity: Medium (very loud only)',
-        bangSensHigh: 'Sensitivity: High',
+        bangSensMed: 'Sensitivity: Low (extreme bang only)',
+        bangSensHigh: 'Sensitivity: Medium (very loud only)',
         bangMeterLabel: '🎚️ Live sound level (for testing)',
         bangMeterOff: 'Sound meter off — turn on bang listening first.',
         bangMeterNow: 'Sound now: {db} dB · loudest: {hold} dB · red line = alert level',
@@ -1423,6 +1550,8 @@
         navLoading: '🔍 جارٍ البحث عن الطريق…',
         navSummary: 'المسافة {d} — حوالي {m} دقيقة',
         navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
+        trafficBtn: 'حركة المرور المباشرة من Google',
+        trafficClose: 'عودة إلى خريطة التوصيل',
         navClose: '✖ إغلاق الطريق',
         navError: 'تعذّر جلب الطريق — يلزم اتصال بالإنترنت. حاول مرة أخرى.',
         navGeoError: 'موقعك الحالي غير متاح — فعّل الموقع وحاول مرة أخرى.',
@@ -1483,10 +1612,12 @@
         delNextIs: "التالي: {name}",
         delAllDone: "اكتملت كل التوصيلات 🎉",
         delArrivedAt: "لقد وصلت — {name}",
-        delAutoNote: "✓ {name} — اكتمل تلقائيًا عند وصولك",
+        delAutoNote: "✓ {name} — أُغلق الدبوس وظهر اكتمال التوصيل تلقائيًا بعد 10 دقائق",
+        delPendingCloseIn: "📍 {name} — وصلت. يبقى الدبوس مفتوحًا ولا يظهر اكتمال التوصيل بعد؛ سيُغلق ويظهر تلقائيًا خلال {m} دقيقة.",
+        delCloseNow: "✓ أغلق الدبوس وأظهر الاكتمال الآن",
         delPlanTitle: "ترتيب اليوم:",
         delCustLink: "🔗 إرسال رابط العميل",
-        delCustText: "طلبك في الطريق — شاهد مباشرة أين السائق: {link}",
+        delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nطلبك في الطريق — شاهد مباشرة أين السائق: {link}",
         liveNoServer: "⚠️ تعذّر إنشاء روابط العملاء على الخادم — يحتاج ذلك إلى إنترنت. التسليم نفسه يعمل بشكل طبيعي؛ فقط الروابط المباشرة لن تصل.",
         chatTitle: "💬 رسائل العملاء",
         chatMeLink: "رابطي المباشر",
@@ -1545,7 +1676,7 @@
         fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.',
         sosBtn: '🆘 حادث / استغاثة',
         sosCardTitle: '🆘 تنبيه الحوادث',
-        sosCardNote: 'إذا شعر التطبيق بصدمة قوية، أو صرخت "Accident, help me"، سيسألك "هل أنت بخير؟" — وإذا لم ترد خلال دقيقة واحدة، يصل تنبيه مع موقعك إلى لوحة الشركة وعائلتك.',
+        sosCardNote: 'إذا شعر التطبيق بصدمة قوية، أو قلت "help me" بصوت منخفض أو مرتفع، سيسألك "هل أنت بخير؟" — وإذا لم ترد خلال دقيقة واحدة، يصل تنبيه مع موقعك إلى لوحة الشركة وعائلتك.',
         emergName: 'اسم جهة اتصال الطوارئ من العائلة',
         emergPhone: 'رقم هاتف الطوارئ للعائلة',
         emergSave: 'حفظ جهة اتصال الطوارئ',
@@ -1554,7 +1685,19 @@
         smsPermBtn: 'السماح برسالة العائلة التلقائية',
         smsPermGranted: '✅ رسالة العائلة التلقائية مسموحة.',
         smsPermDenied: 'الرسائل غير مسموحة — بعد التنبيه تضغط زرًا واحدًا لمراسلة عائلتك.',
-        voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، اصرخ "Accident, help me, help me" وسيبدأ التنبيه. قل "Call 999" لفتح الاتصال.',
+        smsRestrictedSteps: '⚠️ إذا كان زر السماح رماديًا، افعل هذا:\n1) اضغط "السماح برسالة العائلة التلقائية" أعلاه مرة واحدة\n2) اضغط "فتح إعدادات التطبيق" أدناه\n3) في صفحة معلومات التطبيق اضغط ⋮ (أعلى اليمين) ← "السماح بالإعدادات المقيدة"\n4) ثم الأذونات ← الرسائل النصية ← السماح\n5) ارجع إلى التطبيق',
+        smsSettingsBtn: '⚙️ فتح إعدادات التطبيق',
+        smsTestBtn: '🧪 إرسال رسالة اختبار الآن',
+        smsTestSending: '⏳ جارٍ إرسال رسالة الاختبار… انتظر قليلًا',
+        smsTestOk: '✅ تم إرسال رسالة الاختبار! تحقق من هاتف العائلة.',
+        smsTestFail: '❌ لم تُرسل رسالة الاختبار ({code}). تحقق من رصيد الشريحة / الشبكة والرقم.',
+        smsTestNoNumber: '⚠️ احفظ رقم العائلة أولًا — مثل +8801XXXXXXXXX',
+        smsTestNoPerm: '⚠️ اسمح بالرسائل أولًا — انظر الخطوات أعلاه.',
+        emergPhoneEmpty: '⚠️ أدخل رقم هاتف العائلة — الفراغ يعني لا رسالة. مثل +8801XXXXXXXXX',
+        emergPhoneInvalid: '⚠️ الرقم يبدو غير صحيح. استخدم رمز الدولة — مثل +8801XXXXXXXXX (بنغلاديش) أو +9715XXXXXXXX (الإمارات)',
+        sosFamilySmsSending: 'جارٍ مراسلة عائلتك…',
+        sosFamilySmsFail: '❌ فشلت الرسالة التلقائية إلى عائلتك — اضغط زرًا أدناه لإرسالها بنفسك.',
+        voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، قل "help me" بصوت منخفض أو مرتفع وسيبدأ التنبيه. الصراخ بكلمات أخرى لن يبدأه. قل "Call 999" لفتح الاتصال.',
         voiceBtnOff: '🎤 الاستماع للاستغاثة الصوتية: متوقف',
         voiceBtnOn: '🎤 الاستماع للاستغاثة الصوتية: يعمل',
         voiceDenied: 'الميكروفون غير مسموح — الاستغاثة الصوتية لا تستطيع الاستماع.',
@@ -1569,17 +1712,18 @@
         sosSentNote: 'لوحة الشركة لديها موقعك. يتم ترتيب المساعدة.',
         sosTestBadge: '🧪 اختبار — لا تنبيه حقيقي',
         sosTestSentTitle: '🧪 انتهى الاختبار',
-        sosTestSentNote: 'كان هذا مجرد اختبار. تعرض لوحة الشركة اختبارًا رماديًا. لم تُرسل رسالة للعائلة.',
+        sosTestSentNote: 'كان هذا مجرد اختبار. تعرض لوحة الشركة اختبارًا رماديًا. تُرسل رسالة اختبار واضحة إلى رقم العائلة لإثبات الإرسال التلقائي.',
         sosFamilySms: '✉️ راسل عائلتي',
         sosFamilyWa: 'أرسل واتساب للعائلة',
         sosFamilyAutoSent: '✅ تم إرسال رسالة نصية إلى عائلتك.',
         sosClose: 'إغلاق',
         sosSmsText: 'تنبيه حادث: ربما تعرض {name} لحادث ولم يرد. الموقع: {link} يرجى الاتصال بـ {phone}.',
+        sosSmsNoLoc: 'الموقع غير متاح',
         bangNote: 'الاستماع لصوت الحادث: صوت انفجار شديد جدًا فقط (أعلى بكثير من إغلاق الباب) يبدأ التنبيه بنفسه — لا تحتاج إلى الكلام. راقب مقياس الصوت وأغلق الباب بقوة: يجب أن يبقى تحت الخط الأحمر.',
         bangBtnOff: '🔊 الاستماع لصوت الحادث: متوقف',
         bangBtnOn: '🔊 الاستماع لصوت الحادث: يعمل',
-        bangSensMed: 'الحساسية: متوسطة (الصوت العالي جدًا فقط)',
-        bangSensHigh: 'الحساسية: عالية',
+        bangSensMed: 'الحساسية: منخفضة (الانفجار الشديد فقط)',
+        bangSensHigh: 'الحساسية: متوسطة (الصوت العالي جدًا فقط)',
         bangMeterLabel: '🎚️ مستوى الصوت المباشر (للاختبار)',
         bangMeterOff: 'مقياس الصوت متوقف — شغّل الاستماع لصوت الحادث أولاً.',
         bangMeterNow: 'الصوت الآن: {db} dB · الأعلى: {hold} dB · الخط الأحمر = مستوى التنبيه',
@@ -1659,6 +1803,16 @@
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
       function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
+      function hkMyPhoto(){ return (hkIdentity && hkIdentity.photo) ? hkIdentity.photo : ''; }
+      function hkMyCar(){ return (hkIdentity && hkIdentity.carNumber) ? hkIdentity.carNumber : ''; }
+      function hkEscAttr(v){ return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+      /* v3.6 van with driver photo on front glass + plate text */
+      function hkVanHtml(){
+        var photo = hkMyPhoto(), car = hkMyCar();
+        return '<div class="hk-van-wrap">' + HK_TRUCK_SVG +
+          (photo ? '<img class="hk-van-photo" src="' + hkEscAttr(photo) + '" alt="" />' : '') +
+          (car ? '<span class="hk-van-plate">' + hkEscAttr(car) + '</span>' : '') + '</div>';
+      }
       /* v2.3: the fleet personId, published on customer live nodes
          as driverId so the viewer can file star feedback under
          fleet/<driverId>/feedback/<token> after delivery. */
@@ -1729,7 +1883,8 @@
               role: hkIdentity.role || 'driver', personId: hkIdentity.personId || '',
               pinHash: hkIdentity.pinHash || '',
               emergencyName: hkIdentity.emergencyName || '',
-              emergencyPhone: hkIdentity.emergencyPhone || ''
+              emergencyPhone: hkIdentity.emergencyPhone || '',
+              photo: hkIdentity.photo || '', carNumber: hkIdentity.carNumber || ''
             }));
           }
         }catch(e){}
@@ -1769,6 +1924,8 @@
             window.HKNative.setLive(hkLiveOn);
         }catch(e){}
         hkRenderLive();
+        if(!hkLiveOn && typeof hkVoiceSet === 'function' && typeof hkVoiceOn !== 'undefined' && hkVoiceOn) hkVoiceSet(false, true);
+        if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         hkSyncFleetState();
       }
       function hkToggleLive(){
@@ -1839,6 +1996,9 @@
         var ph = document.getElementById('profilePhone'); if(ph) ph.textContent = hkIdentity.phone || '\u2014';
         var r = document.getElementById('profileRole'); if(r) r.textContent = T(hkIdentity.role === 'salesman' ? 'roleSalesman' : 'roleDriver');
         var idEl = document.getElementById('profileId'); if(idEl) idEl.textContent = hkIdentity.personId || '\u2014';
+        var carEl = document.getElementById('profileCar'); if(carEl) carEl.textContent = hkIdentity.carNumber || '\u2014';
+        var phImg = document.getElementById('profilePhotoImg');
+        if(phImg){ if(hkIdentity.photo){ phImg.src = hkIdentity.photo; phImg.style.display = ''; } else phImg.style.display = 'none'; }
       }
       /* v2.1: fix a name/phone typed wrong at first setup (Jahid's
          own profile said "Ahid"). Save writes the same identity
@@ -1854,17 +2014,58 @@
         var msg = document.getElementById('profileEditMsg');
         if(msg) msg.style.display = 'none';
       }
+      var hkPendingPhoto = null;
       var profileEditBtn = document.getElementById('profileEditBtn');
       if(profileEditBtn) profileEditBtn.addEventListener('click', function(){
         if(!hkIdentity) return;
         var en = document.getElementById('editName'); if(en) en.value = hkIdentity.name || '';
         var ep = document.getElementById('editPhone'); if(ep) ep.value = hkIdentity.phone || '';
+        var ec = document.getElementById('editCar'); if(ec) ec.value = hkIdentity.carNumber || '';
+        hkPendingPhoto = null;
+        var pv = document.getElementById('editPhotoPreview');
+        if(pv){ if(hkIdentity.photo){ pv.src = hkIdentity.photo; pv.style.display = ''; } else pv.style.display = 'none'; }
         var saved = document.getElementById('profileSavedMsg'); if(saved) saved.style.display = 'none';
         profileEditShow(true);
         if(en && en.focus) en.focus();
       });
       var profileCancelBtn = document.getElementById('profileCancelBtn');
       if(profileCancelBtn) profileCancelBtn.addEventListener('click', function(){ profileEditShow(false); });
+      function hkSetPendingPhoto(src){
+        var img = new Image();
+        img.onload = function(){
+          var side = Math.min(img.width, img.height);
+          var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
+          cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
+          hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
+          var pv2 = document.getElementById('editPhotoPreview');
+          if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
+        };
+        img.onerror = function(){
+          var msg = document.getElementById('profileEditMsg');
+          if(msg){ msg.textContent = 'Photo could not be read — try another photo.'; msg.style.display = 'block'; }
+        };
+        img.src = src;
+      }
+      /* v3.8: native picker first (WebView file input needs host
+         onShowFileChooser; bridge fallback always works), file
+         input as browser fallback. */
+      window.HKOnPhotoPicked = function(dataUri){ if(dataUri) hkSetPendingPhoto(dataUri); };
+      var editPhotoBtn = document.getElementById('editPhotoBtn');
+      if(editPhotoBtn) editPhotoBtn.addEventListener('click', function(){
+        if(window.HKNative && typeof window.HKNative.pickPhoto === 'function'){
+          try{ window.HKNative.pickPhoto(); return; }catch(e){}
+        }
+        var inp = document.getElementById('editPhoto'); if(inp) inp.click();
+      });
+      var editPhotoInput = document.getElementById('editPhoto');
+      if(editPhotoInput) editPhotoInput.addEventListener('change', function(){
+        var f = editPhotoInput.files && editPhotoInput.files[0];
+        editPhotoInput.value = '';
+        if(!f) return;
+        var reader = new FileReader();
+        reader.onload = function(){ hkSetPendingPhoto(reader.result); };
+        reader.readAsDataURL(f);
+      });
       var profileSaveBtn = document.getElementById('profileSaveBtn');
       if(profileSaveBtn) profileSaveBtn.addEventListener('click', function(){
         if(!hkIdentity) return;
@@ -1877,6 +2078,9 @@
         }
         hkIdentity.name = name;
         hkIdentity.phone = phone;
+        var ecEl = document.getElementById('editCar');
+        hkIdentity.carNumber = ecEl ? (ecEl.value || '').trim().slice(0, 20) : (hkIdentity.carNumber || '');
+        if(hkPendingPhoto) hkIdentity.photo = hkPendingPhoto;
         saveIdentity();
         currentName = name;
         renderGreeting();
@@ -2376,7 +2580,7 @@
               navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
               navIconCar = (typeof delRun !== 'undefined' && !!delRun);
             } else {
-              navMarker.setLatLng([me.lat, me.lng]);
+              navMarker.setLatLngSmooth([me.lat, me.lng], 1500);
               var wantCar = (typeof delRun !== 'undefined' && !!delRun);
               if(wantCar !== navIconCar){
                 navIconCar = wantCar;
@@ -2689,7 +2893,7 @@
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
-            html: '<div class="car-badge"><div class="hk-truck-rot">' + HK_TRUCK_SVG + '</div></div>',
+            html: '<div class="car-badge"><div class="hk-truck-rot">' + hkVanHtml() + '</div></div>',
             iconSize: [88, 88], iconAnchor: [44, 44]
           });
         }
@@ -2721,7 +2925,7 @@
             liveLocMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
             liveLocIconCar = !!delRun;
           } else {
-            liveLocMarker.setLatLng([me.lat, me.lng]);
+            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 1500);
             var wantCar = !!delRun;
             if(wantCar !== liveLocIconCar){
               liveLocIconCar = wantCar;
@@ -2838,7 +3042,8 @@
               idx: delRun.idx || 0, fallback: !!delRun.fallback,
               startPos: delRun.startPos || null,
               geometry: (delRun.geometry && JSON.stringify(delRun.geometry).length < 150000) ? delRun.geometry : null,
-              prevName: delRun.prevName || '', savedTs: Date.now()
+              prevName: delRun.prevName || '', pendingDone: delRun.pendingDone || null,
+              savedTs: Date.now()
             };
             localStorage.setItem(HK_DEL_RUN_KEY, JSON.stringify(snap));
           }catch(e){
@@ -2869,7 +3074,13 @@
               legStartTs: null, legStartIdx: -1, legFromName: 'Start',
               prevName: r.prevName || '', recordedForId: null,
               planAnchor: r.startPos ? { lat: r.startPos.lat, lng: r.startPos.lng } : null,
-              lastReplanTs: 0, autoNote: ''
+              lastReplanTs: 0, autoNote: '',
+              /* v4.4: arrival hold survives restart — pin stays open
+                 and done stays hidden until closeAt (or manual Done). */
+              pendingDone: (r.pendingDone && r.pendingDone.pinId === ids[Math.min(Math.max(0, r.idx || 0), ids.length - 1)] &&
+                typeof r.pendingDone.closeAt === 'number' && r.pendingDone.closeAt > 0)
+                ? { pinId: r.pendingDone.pinId, arrivedAt: r.pendingDone.arrivedAt || null, closeAt: r.pendingDone.closeAt }
+                : null
             };
           }catch(e){ delRun = null; }
         })();
@@ -2919,6 +3130,7 @@
         function pruneDelRun(){
           if(!delRun) return;
           var curId = delRun.orderIds[delRun.idx];
+          if(delRun.emergencyId === curId) delRun.emergencyId = null;
           var keep = [];
           delRun.orderIds.forEach(function(id, i){ if(pinById(id)) keep.push(i); });
           if(keep.length === delRun.orderIds.length) return;
@@ -2927,6 +3139,7 @@
           if(!delRun.orderIds.length){ delRun = null; if(typeof hkNavDeactivate === 'function') hkNavDeactivate(); saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
           var ni = delRun.orderIds.indexOf(curId);
           delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
+          if(delRun.pendingDone && delRun.pendingDone.pinId !== delRun.orderIds[delRun.idx]) delRun.pendingDone = null;
           saveDelRun();
           if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: keep the personal link's next/remaining honest after a prune */
           drawDelRoute();
@@ -2957,6 +3170,14 @@
               : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
             left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
             row.appendChild(left);
+            if(i > delRun.idx && !delPendingActive()){
+              var eb = document.createElement('button');
+              eb.type = 'button'; eb.className = 'link-btn';
+              eb.textContent = T('delEmergencyFirst');
+              eb.setAttribute('data-emergency-id', id);
+              (function(eid){ eb.addEventListener('click', function(e){ e.stopPropagation(); delEmergencyFirst(eid); }); })(id);
+              row.appendChild(eb);
+            }
             if(typeof delLiveTokens !== 'undefined' && delLiveTokens && delLiveTokens[id]){
               var cb = document.createElement('a');
               cb.className = 'link-btn cust-link-btn';
@@ -3014,6 +3235,7 @@
           if(startBtn) startBtn.style.display = delRun ? 'none' : '';
           if(addAllBtn) addAllBtn.style.display = delRun ? 'none' : '';
           renderDelPlan();
+          if(typeof renderPendingDone === 'function') renderPendingDone();
           refreshPinMarkerVisibility();
           hkSyncFleetState();
           if(typeof renderChatCard === 'function') renderChatCard();
@@ -3053,7 +3275,7 @@
                computed from, and when the last re-plan ran. */
             planAnchor: { lat: start.lat, lng: start.lng },
             lastReplanTs: Date.now(),
-            autoNote: ''
+            autoNote: '', pendingDone: null
           };
           delNearId = null; delNearCount = 0;
           saveDelRun();
@@ -3132,11 +3354,54 @@
           if(!delRun || !delRun.orderIds) return [];
           return delRun.orderIds.slice(delRun.idx);
         }
+        function delSeqLegs(fromPos, ids){
+          var legs = [], cur = fromPos;
+          ids.forEach(function(id){
+            var p = pinById(id);
+            if(!p || !cur){ legs.push({ distance: 0, duration: 0 }); return; }
+            var d = navDistM(cur, p);
+            legs.push({ distance: d, duration: d / 8.33 });
+            cur = p;
+          });
+          return legs;
+        }
+        /* v3.6 EMERGENCY delivery: promote any remaining stop to
+           FIRST (e.g. #3 -> #1); every other stop renumbers
+           automatically and customer pages get the new ahead/ETA
+           through the normal target re-sync. The emergency stop
+           stays first through live re-plans until it is done. */
+        function delEmergencyFirst(id){
+          if(!delRun || !delRun.orderIds) return;
+          if(delPendingActive()) return; /* v4.4: current pin is in its 10-min arrival hold */
+          var at = delRun.orderIds.indexOf(id);
+          if(at <= delRun.idx) return;
+          delRun.orderIds.splice(at, 1);
+          delRun.orderIds.splice(delRun.idx, 0, id);
+          delRun.emergencyId = id;
+          var pos = delCurrentPos() || delRun.startPos;
+          var prefixLegs = delRun.legs.slice(0, delRun.idx);
+          delRun.legs = prefixLegs.concat(delSeqLegs(pos, delRemainingIds()));
+          delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
+          delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
+          delRun.geometry = null;
+          delRun.planAnchor = pos ? { lat: pos.lat, lng: pos.lng } : delRun.planAnchor;
+          delRun.lastReplanTs = Date.now();
+          saveDelRun();
+          drawDelRoute(true);
+          renderDelivery();
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+          var p = pinById(id);
+          agentNote('delEmergencyNote', { name: p ? p.name : '' });
+          if(pos) delReplan(pos);
+        }
         function delReplan(pos){
           if(!delRun || !pos) return;
+          if(delPendingActive()) return; /* v4.4: no reorder while arrival hold runs */
           var ids = delRemainingIds();
           if(!ids.length) return;
-          var stops = ids.map(pinById).filter(Boolean);
+          var emergId = (delRun.emergencyId && ids.indexOf(delRun.emergencyId) !== -1) ? delRun.emergencyId : null;
+          var planIds = emergId ? ids.filter(function(x){ return x !== emergId; }) : ids;
+          var stops = planIds.map(pinById).filter(Boolean);
           if(!stops.length) return;
           if(delReplanning){ delReplanQueued = true; return; }
           delReplanning = true;
@@ -3144,7 +3409,7 @@
           var idsKey = ids.join(',');
           var fromIdx = delRun.idx;
           delRun.lastReplanTs = Date.now();
-          osrmTripPlan(pos, stops).then(function(plan){
+          osrmTripPlan(emergId ? (pinById(emergId) || pos) : pos, stops).then(function(plan){
             delReplanning = false;
             var fresh = (seq === delReplanSeq && delRun && delRun.idx === fromIdx &&
               delRemainingIds().join(',') === idsKey);
@@ -3162,8 +3427,13 @@
             }
             var prefixIds = delRun.orderIds.slice(0, delRun.idx);
             var prefixLegs = delRun.legs.slice(0, delRun.idx);
-            delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
-            delRun.legs = prefixLegs.concat(plan.legs);
+            if(emergId){
+              delRun.orderIds = prefixIds.concat([emergId]).concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(delSeqLegs(pos, [emergId])).concat(plan.legs);
+            } else {
+              delRun.orderIds = prefixIds.concat(plan.order.map(function(p){ return p.id; }));
+              delRun.legs = prefixLegs.concat(plan.legs);
+            }
             delRun.totalDistance = delRun.legs.reduce(function(s, l){ return s + (l.distance || 0); }, 0);
             delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
             delRun.fallback = plan.fallback;
@@ -3191,6 +3461,9 @@
           var ts = (typeof pos.timestamp === 'number') ? pos.timestamp : 0;
           if(ts){ if(ts === delFixTsSeen) return; delFixTsSeen = ts; }
           if(!delRun) return;
+          /* v4.4: background timers can be throttled — a GPS fix
+             also expires the arrival hold on time. */
+          if(delPendingActive() && Date.now() >= delRun.pendingDone.closeAt){ delDoneCurrent(true); return; }
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var cur = pinById(delRun.orderIds[delRun.idx]);
           if(cur){
@@ -3199,8 +3472,8 @@
               else { delNearId = cur.id; delNearCount = 1; }
               if(delNearCount >= 2){
                 delNearId = null; delNearCount = 0;
-                delDoneCurrent(true);
-                return; /* the completion path re-plans itself */
+                delStartArrivalHold(); /* v4.4: pin/done wait 10 min */
+                return;
               }
             } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
           }
@@ -3227,7 +3500,7 @@
             if(linePts && linePts.length > 1)
               delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
-          if(!navLive && delRun.planAnchor){
+          if(!navLive && delRun.planAnchor && !delPendingActive()){
             if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
               delReplan(me);
             }
@@ -3264,6 +3537,74 @@
           var nc = document.getElementById('navCard');
           if(nc){ try{ nc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }catch(e){} }
         }
+        /* ----- v4.4 CORRECTION: 10-minute arrival hold -----
+           On arrival the pin does NOT close and "delivery done"
+           does NOT show. Both wait 10 minutes: the pin stays in
+           the run (customer page stays live, not done), then the
+           pin closes and done shows by itself. The driver can
+           close earlier any time with ✓ Done / the button below.
+           The hold is persisted in the run snapshot, so an app
+           restart neither closes it early nor loses the timer;
+           if it expired while away, it completes on load. */
+        var HK_ARRIVAL_HOLD_MS = 600000;
+        var delPendingTimer = null;
+        function delPendingActive(){
+          return !!(delRun && delRun.pendingDone && delRun.orderIds &&
+            delRun.orderIds[delRun.idx] === delRun.pendingDone.pinId);
+        }
+        function renderPendingDone(){
+          var box = document.getElementById('delPendingBox');
+          var list = document.getElementById('delPendingList');
+          if(!box || !list) return;
+          if(!delPendingActive()){ box.style.display = 'none'; list.innerHTML = ''; return; }
+          var p = pinById(delRun.pendingDone.pinId);
+          box.style.display = '';
+          list.innerHTML = '';
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0;';
+          var txt = document.createElement('span');
+          txt.style.fontWeight = '600';
+          txt.textContent = fmt(T('delPendingCloseIn'), {
+            name: p ? p.name : '',
+            m: Math.max(1, Math.ceil((delRun.pendingDone.closeAt - Date.now()) / 60000))
+          });
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'link-btn';
+          btn.textContent = T('delCloseNow');
+          btn.addEventListener('click', function(){ delDoneCurrent(); }); /* manual close earlier */
+          row.appendChild(txt); row.appendChild(btn);
+          list.appendChild(row);
+        }
+        function schedulePendingDone(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
+          if(!delPendingActive()){ renderPendingDone(); return; }
+          var remain = delRun.pendingDone.closeAt - Date.now();
+          if(remain <= 0){
+            /* live vars must exist before completing (load order) */
+            if(typeof delLiveTokens === 'undefined' || !delLiveTokens){
+              delPendingTimer = setTimeout(schedulePendingDone, 1000); return;
+            }
+            delDoneCurrent(true); return;
+          }
+          /* wake at expiry, and at least every 30s for the countdown */
+          delPendingTimer = setTimeout(function(){
+            schedulePendingDone(); renderPendingDone();
+          }, Math.max(1000, Math.min(remain, 30000)));
+          renderPendingDone();
+        }
+        function delStartArrivalHold(){
+          if(!delRun || !delRun.orderIds.length) return false;
+          if(delPendingActive()){ schedulePendingDone(); return true; }
+          var curId = delRun.orderIds[delRun.idx];
+          var cur = pinById(curId);
+          var now = Date.now();
+          delRun.pendingDone = { pinId: curId, arrivedAt: now, closeAt: now + HK_ARRIVAL_HOLD_MS };
+          saveDelRun();
+          schedulePendingDone();
+          renderDelivery();
+          if(cur) speakOutText(fmt(T('delArrivedAt'), { name: cur.name }));
+          return true;
+        }
         function delDoneCurrent(autoArg){
           if(!delRun) return;
           /* The ✓ button passes its click event here — only the
@@ -3271,6 +3612,9 @@
           var isAuto = (autoArg === true);
           var curId = delRun.orderIds[delRun.idx];
           var donePinRef = pinById(curId);
+          var wasPending = delPendingActive();
+          delRun.pendingDone = null; /* manual Done closes earlier; expiry closes now */
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           recordDeliveryLeg(donePinRef);
           hkMarkDelivered();
           if(typeof liveCompleteStop === 'function') liveCompleteStop(curId);
@@ -3291,7 +3635,7 @@
             if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
             saveDelRun();
             if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
-            if(isAuto && donePinRef){
+            if(isAuto && donePinRef && !wasPending){
               var arrTxt = fmt(T('delArrivedAt'), { name: donePinRef.name });
               setDelMsg(arrTxt + ' · ' + T('delAllDone'));
               speakOutText(arrTxt);
@@ -3317,7 +3661,7 @@
           drawDelRoute();
           renderDelivery();
           if(cpos) delReplan(cpos);
-          if(isAuto){
+          if(isAuto && !wasPending){
             speakOutText(fmt(T('delArrivedAt'), { name: donePinRef ? donePinRef.name : '' }));
           } else {
             var nxt = pinById(delRun.orderIds[delRun.idx]);
@@ -3361,9 +3705,10 @@
           if(!cur) return;
           if(Math.abs(navDest.lat - cur.lat) > 1e-7 || Math.abs(navDest.lng - cur.lng) > 1e-7) return;
           recordDeliveryLeg(cur);
-          if(typeof liveCompleteStop === 'function') liveCompleteStop(cur.id);
+          delStartArrivalHold(); /* v4.4: pin/done wait 10 min, manual Done closes earlier */
         }
         function delStopRun(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           if(navLive || navDest){ closeRoute(); }
           delRun = null;
           if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
@@ -3527,7 +3872,8 @@
           var now = Date.now();
           var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now,
             driverName: hkMyName(), driverId: hkMyId() || null };
-          if(ended) p.ended = true; else p.deliveredAt = now;
+          if(ended) p.ended = true;
+          else { p.deliveredAt = now; } /* v4.4: done shows at completion (after hold/manual) and stays */
           return p;
         }
         /* ----- v4.6: native live targets -----
@@ -3571,7 +3917,7 @@
         function liveBuildTargets(){
           var list = [];
           if(liveMeOn && liveMeToken){
-            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), lang: curLang };
+            var meT = { id: liveMeToken, kind: 'me', name: hkMyName(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(), lang: curLang };
             var rf = liveMeRunFields();
             if(rf){
               meT.nextName = rf.nextName; meT.nextLat = rf.nextLat; meT.nextLng = rf.nextLng;
@@ -3594,7 +3940,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: terminal write pending — never publish over it */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng,
                 ahead: aheadCount++,
                 etaMin: (cumDur > 0) ? Math.max(1, Math.round(cumDur / 60)) : null,
@@ -3616,7 +3962,7 @@
               if(liveTerminalQueued(tok)) return; /* v1.6: see above */
               var p = pinById(id); if(!p) return;
               list.push({
-                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(),
+                id: tok, kind: 'stop', name: p.name, driverName: hkMyName(), driverId: hkMyId(), phone: hkMyPhone(), photo: hkMyPhoto(), carNumber: hkMyCar(),
                 stopLat: p.lat, stopLng: p.lng, ahead: aheadR++, etaMin: null, lang: curLang
               });
             });
@@ -3698,7 +4044,7 @@
                fields go as null when no run is active (the server
                deletes them), and the node's chat child survives. */
             var mePayload = {
-              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null,
+              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
               heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
@@ -3721,7 +4067,7 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               fbPatch(tok, {
-                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
+                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
                 heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
@@ -3773,7 +4119,7 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
@@ -3917,7 +4263,7 @@
             startPos: null, geometry: null,
             legStartTs: null, legStartIdx: -1, legFromName: 'Start',
             prevName: '', recordedForId: null, planAnchor: null,
-            lastReplanTs: 0, autoNote: ''
+            lastReplanTs: 0, autoNote: '', pendingDone: null
           };
           saveDelRun();
         }
@@ -4138,7 +4484,7 @@
             chatMsgSigs = {};
           }
           chatPollAll();
-          if(!chatTimer) chatTimer = setInterval(chatPollAll, 7000);
+          if(!chatTimer) chatTimer = setInterval(function(){ if(!document.hidden) chatPollAll(); }, 15000); /* v3.5 battery/data */
         }
         /* Test hook (same pattern as the panel's HKFleet and the
            viewer's HKViewer): lets the offline harness drive the
@@ -4262,6 +4608,24 @@
          Heading: the GPS heading when moving, else the bearing of
          travel once he has actually moved — never jitter at a
          standstill. */
+      var hkSpeedShown = 0, hkSpeedTarget = 0, hkSpeedRaf = null;
+      function hkSmoothSpeed(kmh){
+        hkSpeedTarget = Math.max(0, kmh || 0);
+        if(hkSpeedRaf) return;
+        var step = function(){
+          hkSpeedRaf = null;
+          hkSpeedShown += (hkSpeedTarget - hkSpeedShown) * 0.18;
+          if(Math.abs(hkSpeedTarget - hkSpeedShown) < 0.6) hkSpeedShown = hkSpeedTarget;
+          var txt = Math.round(hkSpeedShown) + ' km/h';
+          var pill = document.getElementById('speedPill');
+          if(pill) pill.textContent = txt;
+          var sl = document.getElementById('navSpeedLine');
+          if(sl) sl.textContent = T('navSpeed') + ': ' + txt;
+          if(hkSpeedShown !== hkSpeedTarget && typeof requestAnimationFrame === 'function')
+            hkSpeedRaf = requestAnimationFrame(step);
+        };
+        if(typeof requestAnimationFrame === 'function') hkSpeedRaf = requestAnimationFrame(step); else step();
+      }
       function hkNavOnFix(pos){
         if(!pos || !pos.coords) return;
         var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -4281,20 +4645,26 @@
             hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
           }
         }
-        if(kmh != null) hkNavSpeedKmh = kmh;
+        if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh); }
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
       }
-      /* Screen stays on ONLY while a run/navigation is active on
-         the map page — never idle on other screens. Native bridge
-         first (Android FLAG_KEEP_SCREEN_ON / iOS idleTimer), Wake
-         Lock API as the browser fallback. */
+      /* v4.3: screen stays on ALWAYS while the driver app is open
+         and Live is ON (any page, run or no run — Jahid reported
+         the display auto-offing every few minutes on duty and
+         having to touch it awake). Native bridge first (Android
+         FLAG_KEEP_SCREEN_ON is also set natively in onCreate/
+         onResume, so it holds even before this page loads), Wake
+         Lock API as the browser fallback, re-acquired whenever
+         the page becomes visible again or is touched. Live OFF
+         (off duty) releases it so the phone can sleep normally. */
       function hkUpdateKeepScreenOn(){
-        var want = !!(typeof inApp !== 'undefined' && inApp && hkNavActive() &&
-                      typeof onMapPage === 'function' && onMapPage());
-        if(want === hkKeepScreenOn) return;
+        var want = !!(typeof inApp !== 'undefined' && inApp &&
+                      (typeof hkLiveOn === 'undefined' || hkLiveOn || hkNavActive()) &&
+                      !document.hidden);
+        if(want === hkKeepScreenOn && (!want || hkWakeLock)) return;
         hkKeepScreenOn = want;
         try{
           if(window.HKNative && typeof window.HKNative.keepScreenOn === 'function')
@@ -4311,6 +4681,8 @@
           }
         }catch(e){}
       }
+      document.addEventListener('visibilitychange', function(){ hkUpdateKeepScreenOn(); });
+      document.addEventListener('pointerdown', function(){ if(hkKeepScreenOn && !hkWakeLock) hkUpdateKeepScreenOn(); }, true);
       (function wireMapControls(){
         var zi = document.getElementById('zoomInBtn');
         if(zi) zi.addEventListener('click', function(){ if(leafletMap) leafletMap.hkZoomBy(1); });
@@ -4323,6 +4695,38 @@
         });
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){ hkNavSetMode('follow'); });
+        /* Google live traffic: this app page runs from file://, so
+           the website-restricted Google key cannot run here. The
+           traffic page on hk-live runs in an iframe instead, and
+           only loads after this button is tapped. The iframe is
+           kept alive between opens so Google loads once; reopening
+           sends the current map view to it. */
+        var trafficBtn = document.getElementById('trafficBtn');
+        var trafficFrame = document.getElementById('trafficFrame');
+        if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
+          var view = { lat: 25.27, lng: 55.35, zoom: 12 };
+          try{
+            if(leafletMap && leafletMap.gl){
+              var c = leafletMap.gl.getCenter();
+              if(c){ view.lat = c.lat; view.lng = c.lng; }
+              view.zoom = leafletMap.getZoom();
+            }
+          }catch(e){}
+          var show = !trafficFrame.classList.contains('hk-show');
+          if(show && !trafficFrame.getAttribute('src')){
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?lat=' +
+              encodeURIComponent(view.lat) + '&lng=' + encodeURIComponent(view.lng) +
+              '&zoom=' + encodeURIComponent(view.zoom);
+          } else if(show && trafficFrame.contentWindow){
+            trafficFrame.contentWindow.postMessage(
+              { type: 'hk-traffic-view', lat: view.lat, lng: view.lng, zoom: view.zoom }, '*');
+          }
+          trafficFrame.classList.toggle('hk-show', show);
+          trafficBtn.classList.toggle('ctl-on', show);
+          trafficBtn.textContent = show ? '✕' : '🚦';
+          trafficBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+          trafficBtn.setAttribute('aria-label', show ? T('trafficClose') : T('trafficBtn'));
+        });
       })();
       /* Test hook (same pattern as HKChat): lets the offline harness
          drive the camera math and mode transitions. */
@@ -4375,8 +4779,8 @@
          Jahid's design: (1) a strong crash impact felt by the
          phone, (2) an EXTREME bang heard by the mic (far louder
          than a door slam — high threshold, calibrated with the
-         live meter in More/test), or (3) the driver shouting
-         "Accident, help me, help me" — any one opens this
+         live meter in More/test), or (3) the driver saying
+         "help me" (soft or loud) — any one opens this
          full-screen "Are you OK?" with alarm + vibration and a
          60-second countdown. "I am OK" cancels. No answer in
          60 s writes fleet/<id>/alert (company panel red banner)
@@ -4385,14 +4789,14 @@
          a big dial button only — never auto-dialled. Manual
          SOS button and test mode = same flow, same 60 s
          countdown. Test mode alert status
-         "test" (grey on the panel), NO family SMS. */
+         "test" (grey on the panel), family SMS marked TEST ONLY. */
       var hkSos = { active: false, sent: false, source: '', test: false,
                     deadline: 0, timer: null, lastAction: '', alertPayload: null };
       var hkVoiceOn = false, hkVoiceAutoSuppressed = false;
       var hkBangOn = false;
-      var hkBangSens = 'medium';
-      try{ hkBangSens = localStorage.getItem('hk_bang_sens_v1') || 'medium'; }catch(e){}
-      if(hkBangSens !== 'high') hkBangSens = 'medium';
+      var hkBangSens = 'low'; /* v3.7 default Low; old v1 medium/high reset */
+      try{ hkBangSens = localStorage.getItem('hk_bang_sens_v2') || 'low'; }catch(e){}
+      if(hkBangSens !== 'medium') hkBangSens = 'low';
       var hkMeterTimer = null;
 
       function hkSosBridge(name){
@@ -4402,13 +4806,57 @@
         }catch(e){}
         return undefined;
       }
-      function hkSosPos(){
-        var p = null;
-        if(typeof liveLocPos !== 'undefined' && liveLocPos) p = liveLocPos;
-        else if(typeof navLastFix !== 'undefined' && navLastFix) p = navLastFix;
-        else if(typeof liveLastFix !== 'undefined' && liveLastFix) p = liveLastFix;
-        return (p && typeof p.lat === 'number' && typeof p.lng === 'number') ? p : null;
+      var hkSosFreshPos = null; /* GPS fetched at SOS trigger (v3.2) */
+      function hkSosValidPos(p){
+        return (p && typeof p.lat === 'number' && typeof p.lng === 'number' &&
+          isFinite(p.lat) && isFinite(p.lng)) ? p : null;
       }
+      function hkSosRememberPos(p){
+        p = hkSosValidPos(p); if(!p) return null;
+        var rec = { lat: p.lat, lng: p.lng, t: p.t || Date.now() };
+        try{ localStorage.setItem('hk_last_pos_v1', JSON.stringify(rec)); }catch(e){}
+        return rec;
+      }
+      function hkSosStoredPos(){
+        try{ return hkSosValidPos(JSON.parse(localStorage.getItem('hk_last_pos_v1') || 'null')); }
+        catch(e){ return null; }
+      }
+      function hkSosPos(){
+        /* Freshest fix wins; every fix seen is persisted so a later
+           alert (Live off, map never opened) still has last-known. */
+        var cands = [hkSosFreshPos];
+        if(typeof navLastFix !== 'undefined') cands.push(navLastFix);
+        if(typeof liveLastFix !== 'undefined') cands.push(liveLastFix);
+        if(typeof liveLocPos !== 'undefined') cands.push(liveLocPos);
+        var best = null;
+        cands.forEach(function(f){
+          f = hkSosValidPos(f);
+          if(f && (!best || (f.t || 0) >= (best.t || 0))) best = f;
+        });
+        if(best) return hkSosRememberPos(best);
+        return hkSosStoredPos();
+      }
+      /* Fetch a FRESH GPS fix now (at trigger, and again at send if
+         still missing). cb(posOrNull) always called exactly once. */
+      function hkSosFetchPos(timeoutMs, cb){
+        var done = false;
+        function finish(p){
+          if(done) return; done = true;
+          if(p){ hkSosFreshPos = hkSosRememberPos(p); }
+          if(cb) cb(hkSosFreshPos || hkSosPos());
+        }
+        if(!navigator.geolocation){ finish(null); return; }
+        var guard = setTimeout(function(){ finish(null); }, (timeoutMs || 15000) + 2000);
+        try{
+          navigator.geolocation.getCurrentPosition(function(pos){
+            clearTimeout(guard);
+            finish({ lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() });
+          }, function(){ clearTimeout(guard); finish(null); },
+          { enableHighAccuracy: true, timeout: timeoutMs || 15000, maximumAge: 0 });
+        }catch(e){ clearTimeout(guard); finish(null); }
+      }
+      /* Keep last-known fresh while app is open. */
+      setInterval(function(){ hkSosPos(); }, 20000);
       function hkSosAlarm(on){
         try{
           if(on){
@@ -4463,6 +4911,7 @@
         if(sub){ sub.textContent = T('sosSendingIn'); sub.style.display = ''; }
         try{ hkSosBridge('keepScreenOn', true); }catch(e){}
         hkSosAlarm(true);
+        hkSosFetchPos(45000, null); /* fresh GPS during countdown */
         hkSosTick();
         if(hkSos.timer) clearInterval(hkSos.timer);
         hkSos.timer = setInterval(hkSosTick, 200);
@@ -4493,9 +4942,81 @@
         if(ov) ov.style.display = 'none';
         try{ hkSosBridge('keepScreenOn', false); }catch(e){}
       }
+      /* v3.2: emergency number cleanup/validation. Bengali digits,
+         spaces/dashes removed; BD 01XXXXXXXXX -> +8801XXXXXXXXX;
+         00 -> +; must end as +<country><number> or null. */
+      function hkNormalizePhone(raw){
+        var t = String(raw || '').replace(/[০-৯]/g, function(d){ return '০১২৩৪৫৬৭৮৯'.indexOf(d); })
+          .replace(/[\s\-().]/g, '');
+        if(!t) return null;
+        if(t.indexOf('00') === 0) t = '+' + t.slice(2);
+        else if(/^01[3-9]\d{8}$/.test(t)) t = '+880' + t.slice(1);
+        else if(/^8801[3-9]\d{8}$/.test(t)) t = '+' + t;
+        return /^\+\d{7,15}$/.test(t) ? t : null;
+      }
+      /* v3.3: ONE emergency-number source for test AND automatic
+         SMS. Test button used to also read the input field while
+         the automatic path only read hkIdentity — a typed-but-
+         unsaved (or stale-identity) number made test SMS work and
+         automatic SMS silently skip. Check identity, re-read
+         stored identity, then the input field. */
+      function hkEmergencyPhone(){
+        var cands = [hkIdentity && hkIdentity.emergencyPhone];
+        try{
+          var stored = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null');
+          if(stored) cands.push(stored.emergencyPhone);
+        }catch(e){}
+        var ep = document.getElementById('emergPhone');
+        if(ep) cands.push(ep.value);
+        for(var i = 0; i < cands.length; i++){
+          var n = hkNormalizePhone(cands[i]);
+          if(n) return n;
+        }
+        return '';
+      }
+      var hkSmsWait = null; /* 'test' | 'alert' | null */
+      var hkSmsWaitTimer = null;
+      var hkSosFamilyCache = null; /* {phone, text} for one-tap fallback */
+      function hkSmsWaitStart(kind){
+        hkSmsWait = kind;
+        if(hkSmsWaitTimer) clearTimeout(hkSmsWaitTimer);
+        hkSmsWaitTimer = setTimeout(function(){
+          if(hkSmsWait) window.HKOnSmsResult('timeout');
+        }, 90000);
+      }
+      function hkShowFamilyFallback(){
+        if(!hkSosFamilyCache) return;
+        var sms = document.getElementById('sosFamilySms');
+        if(sms){ sms.href = 'sms:' + hkSosFamilyCache.phone + '?&body=' + encodeURIComponent(hkSosFamilyCache.text); sms.style.display = ''; }
+        var wa = document.getElementById('sosFamilyWa');
+        if(wa){
+          wa.href = 'https://wa.me/' + hkSosFamilyCache.phone.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent(hkSosFamilyCache.text);
+          wa.style.display = '';
+        }
+      }
+      /* v3.2: REAL sent result from native — no false success. */
+      window.HKOnSmsResult = function(code){
+        var kind = hkSmsWait;
+        hkSmsWait = null;
+        if(hkSmsWaitTimer){ clearTimeout(hkSmsWaitTimer); hkSmsWaitTimer = null; }
+        if(kind === 'test'){
+          var st = document.getElementById('smsTestState');
+          if(st) st.textContent = (code === 'ok') ? T('smsTestOk')
+            : fmt(T('smsTestFail'), { code: code || 'error' });
+        } else if(kind === 'alert'){
+          var note = document.getElementById('sosSentNote');
+          if(code === 'ok'){
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilyAutoSent');
+          } else {
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
+          }
+        }
+      };
       function hkSosFamilyText(payload){
         var link = (payload.lat != null && payload.lng != null)
-          ? 'https://www.google.com/maps?q=' + payload.lat + ',' + payload.lng : '';
+          ? 'https://www.google.com/maps?q=' + payload.lat + ',' + payload.lng
+          : T('sosSmsNoLoc'); /* never blank */
         return fmt(T('sosSmsText'), { name: payload.driverName || hkMyName(),
           link: link, phone: payload.phone || hkMyPhone() });
       }
@@ -4505,13 +5026,19 @@
         if(hkSos.timer){ clearInterval(hkSos.timer); hkSos.timer = null; }
         hkSosAlarm(false);
         var pos = hkSosPos();
+        /* No fix at all yet: one last fresh-GPS try (max ~12s) so
+           the SMS carries a real Maps link, not a blank. */
+        if(!pos){ hkSosFetchPos(12000, function(p){ hkSosSendNow(p); }); return; }
+        hkSosSendNow(pos);
+      }
+      function hkSosSendNow(pos){
         var payload = {
           type: 'accident', source: hkSos.source,
           ts: Date.now(),
           lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
           driverName: hkMyName(), phone: hkMyPhone(),
           emergencyName: (hkIdentity && hkIdentity.emergencyName) || '',
-          emergencyPhone: (hkIdentity && hkIdentity.emergencyPhone) || '',
+          emergencyPhone: hkEmergencyPhone(),
           status: hkSos.test ? 'test' : 'active'
         };
         hkSos.alertPayload = payload;
@@ -4539,27 +5066,34 @@
         hkSosShow('sosOkBtn', false);
         hkSosShow('sosCloseBtn', true);
         /* Family: automatic SMS when allowed; otherwise one-tap
-           buttons. Test mode NEVER texts the family. */
-        if(!hkSos.test && payload.emergencyPhone){
-          var text = hkSosFamilyText(payload);
-          var auto = hkSosBridge('sendSms', payload.emergencyPhone, text);
+           buttons. v3.3: test countdown ALSO sends, clearly
+           marked TEST — otherwise the automatic path could never
+           be proved and looked broken (Jahid's report). */
+        if(payload.emergencyPhone){
+          var text = (hkSos.test ? '🧪 TEST ONLY — not a real accident. ' : '') +
+            hkSosFamilyText(payload);
+          var phone = hkNormalizePhone(payload.emergencyPhone) || payload.emergencyPhone;
+          hkSosFamilyCache = { phone: phone, text: text };
+          var auto = (hkSosBridge('smsPermissionState') === 'granted')
+            ? hkSosBridge('sendSms', phone, text) : undefined;
           if(auto === true){
-            if(note) note.textContent = T('sosSentNote') + ' ' + T('sosFamilyAutoSent');
+            /* Queued only — real result comes via HKOnSmsResult. */
+            hkSmsWaitStart('alert');
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsSending');
           } else {
-            var sms = document.getElementById('sosFamilySms');
-            if(sms){ sms.href = 'sms:' + payload.emergencyPhone + '?&body=' + encodeURIComponent(text); sms.style.display = ''; }
-            var wa = document.getElementById('sosFamilyWa');
-            if(wa){
-              wa.href = 'https://wa.me/' + payload.emergencyPhone.replace(/[^0-9]/g, '') +
-                '?text=' + encodeURIComponent(text);
-              wa.style.display = '';
-            }
+            if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilySmsFail');
+            hkShowFamilyFallback();
           }
+        } else if(note){
+          /* Never silent: say why no SMS went. */
+          note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') +
+            ' ' + T('smsTestNoNumber');
         }
       }
-      /* Voice phrases (Jahid): "Accident, help me, help me" is the
-         main trigger; "call company" also starts the countdown
-         (60 s cancel window guards false voice triggers);
+      /* Voice phrase (Jahid v3.7): ONLY "help me" reacts —
+         soft or loud, alone or in "Accident, help me".
+         Shouting / other speech must NOT react. Arabic
+         "ساعدوني" (help me) kept as the same phrase.
          "call 999" opens the dialler — never auto-dials. */
       function hkSosVoiceHeard(raw){
         var t = String(raw || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ')
@@ -4571,8 +5105,7 @@
           try{ if(a) a.click(); }catch(e){}
           return;
         }
-        if(t.indexOf('accident') >= 0 || t.indexOf('help me') >= 0 ||
-           t.indexOf('call company') >= 0 || t.indexOf('ساعدوني') >= 0){
+        if(t.indexOf('help me') >= 0 || t.indexOf('ساعدوني') >= 0){
           hkSosStart('voice');
         }
       }
@@ -4595,14 +5128,16 @@
         var ss = document.getElementById('smsPermState');
         if(ss) ss.textContent = smsState === 'granted' ? T('smsPermGranted')
           : (smsState === 'denied' ? T('smsPermDenied') : '');
+        var rd = document.getElementById('smsRestricted');
+        if(rd) rd.style.display = (smsState === 'denied') ? '' : 'none';
         var vb = document.getElementById('voiceSosBtn');
         if(vb) vb.textContent = T(hkVoiceOn ? 'voiceBtnOn' : 'voiceBtnOff');
         var bb = document.getElementById('bangBtn');
         if(bb) bb.textContent = T(hkBangOn ? 'bangBtnOn' : 'bangBtnOff');
         var med = document.getElementById('bangSensMed');
         var high = document.getElementById('bangSensHigh');
-        if(med) med.style.borderColor = hkBangSens === 'medium' ? 'var(--teal)' : '';
-        if(high) high.style.borderColor = hkBangSens === 'high' ? 'var(--teal)' : '';
+        if(med) med.style.borderColor = hkBangSens === 'low' ? 'var(--teal)' : '';
+        if(high) high.style.borderColor = hkBangSens === 'medium' ? 'var(--teal)' : '';
         hkMeterRender();
       }
       function hkVoiceSet(on, auto){
@@ -4646,7 +5181,7 @@
          (0 = loudest the mic can hear). Red line = alert level
          for the chosen sensitivity. Door slam must stay left of
          it; an extreme bang crosses it. */
-      function hkBangThresholdDb(){ return hkBangSens === 'high' ? -2 : -1; }
+      function hkBangThresholdDb(){ return hkBangSens === 'medium' ? -0.3 : -0.1; }
       function hkMeterRender(){
         var raw = hkSosBridge('soundLevel');
         var lvl = null;
@@ -4690,7 +5225,7 @@
          A manual OFF during the run is respected until it ends. */
       function hkSosOnFleetState(st){
         var delivering = !!(st && st.delivering);
-        if(delivering && !hkVoiceOn && !hkVoiceAutoSuppressed){
+        if(delivering && hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){
           if(hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         }
         if(delivering && !hkBangOn){
@@ -4706,7 +5241,7 @@
           wantVoice = localStorage.getItem('hk_voice_sos_v1') === '1';
           wantBang = localStorage.getItem('hk_bang_sos_v1') === '1';
         }catch(e){}
-        if(wantVoice && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
+        if(wantVoice && hkLiveOn && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         if(wantBang && hkSosBridge('bangState') === 'granted') hkBangSet(true);
         var pending = hkSosBridge('getPendingSos');
         if(pending){
@@ -4732,17 +5267,56 @@
         var emergSave = document.getElementById('emergSaveBtn');
         if(emergSave) emergSave.addEventListener('click', function(){
           if(!hkIdentity) return;
+          var m = document.getElementById('emergSavedMsg');
+          var rawPhone = (document.getElementById('emergPhone').value || '').trim();
+          var phone = hkNormalizePhone(rawPhone);
+          if(!rawPhone || !phone){
+            if(m){
+              m.textContent = T(!rawPhone ? 'emergPhoneEmpty' : 'emergPhoneInvalid');
+              m.style.color = '#c62828';
+              m.style.display = 'block';
+            }
+            return; /* do not save a number SMS can never reach */
+          }
+          document.getElementById('emergPhone').value = phone;
           hkIdentity.emergencyName = (document.getElementById('emergName').value || '').trim();
-          hkIdentity.emergencyPhone = (document.getElementById('emergPhone').value || '').trim();
+          hkIdentity.emergencyPhone = phone;
           saveIdentity();
           hkNativeSetIdentity();
-          var m = document.getElementById('emergSavedMsg');
-          if(m) m.style.display = 'block';
+          if(m){ m.textContent = T('emergSaved') + ' ' + phone; m.style.color = ''; m.style.display = 'block'; }
         });
         var smsBtn = document.getElementById('smsPermBtn');
         if(smsBtn) smsBtn.addEventListener('click', function(){
           hkSosBridge('requestSmsPermission');
           hkSosRenderSettings();
+        });
+        var smsSettingsBtn = document.getElementById('smsSettingsBtn');
+        if(smsSettingsBtn) smsSettingsBtn.addEventListener('click', function(){
+          hkSosBridge('openAppInfoSettings');
+        });
+        /* v3.2: REAL test SMS — bypasses the test-mode gate so the
+           driver can prove SMS actually goes before an emergency. */
+        var smsTestBtn = document.getElementById('smsTestBtn');
+        if(smsTestBtn) smsTestBtn.addEventListener('click', function(){
+          var st = document.getElementById('smsTestState');
+          var phone = hkNormalizePhone(hkIdentity && hkIdentity.emergencyPhone) ||
+            hkNormalizePhone((document.getElementById('emergPhone') || {}).value);
+          if(!phone){ if(st) st.textContent = T('smsTestNoNumber'); return; }
+          if(hkSosBridge('smsPermissionState') !== 'granted'){
+            if(st) st.textContent = T('smsTestNoPerm');
+            hkSosRenderSettings();
+            return;
+          }
+          if(st) st.textContent = T('smsTestSending');
+          hkSosFetchPos(12000, function(p){
+            var loc = p ? 'https://www.google.com/maps?q=' + p.lat + ',' + p.lng
+              : T('sosSmsNoLoc');
+            var text = '🧪 Test SMS from HK Cosmetics app — Accident Alert SMS is working. Location: ' +
+              loc + ' (' + (hkMyName() || 'Driver') + ')';
+            var queued = hkSosBridge('sendSms', phone, text);
+            if(queued === true) hkSmsWaitStart('test');
+            else if(st) st.textContent = fmt(T('smsTestFail'), { code: 'error' });
+          });
         });
         var voiceBtn = document.getElementById('voiceSosBtn');
         if(voiceBtn) voiceBtn.addEventListener('click', function(){
@@ -4753,14 +5327,14 @@
         if(bangBtn) bangBtn.addEventListener('click', function(){ hkBangSet(!hkBangOn); });
         var med = document.getElementById('bangSensMed');
         if(med) med.addEventListener('click', function(){
-          hkBangSens = 'medium';
-          try{ localStorage.setItem('hk_bang_sens_v1', hkBangSens); }catch(e){}
+          hkBangSens = 'low';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
           if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
         });
         var high = document.getElementById('bangSensHigh');
         if(high) high.addEventListener('click', function(){
-          hkBangSens = 'high';
-          try{ localStorage.setItem('hk_bang_sens_v1', hkBangSens); }catch(e){}
+          hkBangSens = 'medium';
+          try{ localStorage.setItem('hk_bang_sens_v2', hkBangSens); }catch(e){}
           if(hkBangOn) hkBangSet(true); else hkSosRenderSettings();
         });
       })();
@@ -5133,6 +5707,8 @@
          sync inside setLang, so completion paths exist from the
          first moment and no dead target is handed over. */
       if(typeof liveReviveRunIfNeeded === 'function') liveReviveRunIfNeeded();
+      /* v4.4: resume/expire a persisted arrival hold (live vars exist now) */
+      if(typeof schedulePendingDone === 'function') schedulePendingDone();
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
