@@ -362,6 +362,8 @@
       #mapZoomCtl{top:118px;}
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.45rem;}
+      #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:25;display:none;background:#e8e4e6;}
+      #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;background:none;border:none;cursor:pointer;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
       .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
@@ -547,6 +549,7 @@
             </div>
             <div class="map-wrap" id="mapWrap">
               <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
+              <iframe id="trafficFrame" title="Google live traffic" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
               <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
@@ -558,6 +561,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
                 <button type="button" id="recenterBtn" aria-label="Recenter">◎</button>
               </div>
@@ -1279,7 +1283,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 35;
+      var APP_VERSION_CODE = 36;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1323,6 +1327,8 @@
         navLoading: '🔍 Finding the route…',
         navSummary: 'Distance {d} — about {m} minutes',
         navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
+        trafficBtn: 'Google live traffic',
+        trafficClose: 'Back to the delivery map',
         navClose: '✖ Close route',
         navError: 'Could not get the route — internet is needed. Try again.',
         navGeoError: 'Your current location is not available — turn location on and try again.',
@@ -1544,6 +1550,8 @@
         navLoading: '🔍 جارٍ البحث عن الطريق…',
         navSummary: 'المسافة {d} — حوالي {m} دقيقة',
         navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
+        trafficBtn: 'حركة المرور المباشرة من Google',
+        trafficClose: 'عودة إلى خريطة التوصيل',
         navClose: '✖ إغلاق الطريق',
         navError: 'تعذّر جلب الطريق — يلزم اتصال بالإنترنت. حاول مرة أخرى.',
         navGeoError: 'موقعك الحالي غير متاح — فعّل الموقع وحاول مرة أخرى.',
@@ -4687,6 +4695,38 @@
         });
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){ hkNavSetMode('follow'); });
+        /* Google live traffic: this app page runs from file://, so
+           the website-restricted Google key cannot run here. The
+           traffic page on hk-live runs in an iframe instead, and
+           only loads after this button is tapped. The iframe is
+           kept alive between opens so Google loads once; reopening
+           sends the current map view to it. */
+        var trafficBtn = document.getElementById('trafficBtn');
+        var trafficFrame = document.getElementById('trafficFrame');
+        if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
+          var view = { lat: 25.27, lng: 55.35, zoom: 12 };
+          try{
+            if(leafletMap && leafletMap.gl){
+              var c = leafletMap.gl.getCenter();
+              if(c){ view.lat = c.lat; view.lng = c.lng; }
+              view.zoom = leafletMap.getZoom();
+            }
+          }catch(e){}
+          var show = !trafficFrame.classList.contains('hk-show');
+          if(show && !trafficFrame.getAttribute('src')){
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?lat=' +
+              encodeURIComponent(view.lat) + '&lng=' + encodeURIComponent(view.lng) +
+              '&zoom=' + encodeURIComponent(view.zoom);
+          } else if(show && trafficFrame.contentWindow){
+            trafficFrame.contentWindow.postMessage(
+              { type: 'hk-traffic-view', lat: view.lat, lng: view.lng, zoom: view.zoom }, '*');
+          }
+          trafficFrame.classList.toggle('hk-show', show);
+          trafficBtn.classList.toggle('ctl-on', show);
+          trafficBtn.textContent = show ? '✕' : '🚦';
+          trafficBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
+          trafficBtn.setAttribute('aria-label', show ? T('trafficClose') : T('trafficBtn'));
+        });
       })();
       /* Test hook (same pattern as HKChat): lets the offline harness
          drive the camera math and mode transitions. */
