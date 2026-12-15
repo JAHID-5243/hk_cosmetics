@@ -65,11 +65,11 @@ import org.json.JSONObject
  *        OFF stops fleet/customer publishing, Accident Alert stays
  *      setLiveTargets(json)/clearLiveTarget(id) -> the customer
  *        live-link targets the service writes natively (see LiveShare)
- *      keepScreenOn(on)    -> FLAG_KEEP_SCREEN_ON while a delivery
- *        run / navigation is active on the map page (v1.8 — the
- *        screen used to auto-off every few seconds while driving);
- *        the page releases it the moment the run ends or he leaves
- *        the map page, so it never burns battery idle
+ *      keepScreenOn(on)    -> FLAG_KEEP_SCREEN_ON. v4.3: set
+ *        natively in onCreate/onResume so the display NEVER
+ *        auto-offs while the app is open on duty (Jahid reported
+ *        it sleeping every few minutes); the page only releases
+ *        it when Live is turned OFF (off duty)
  *      getSharedLocation() -> a location shared/opened into the app
  *        (geo: / Google Maps / share.google / Waze), or "" — later
  *        arrivals are pushed as window.HKOnSharedLocation(json) and
@@ -152,6 +152,9 @@ class MainActivity : Activity() {
         handleSharedIntent(intent)
         handleSosIntent(intent)
 
+        // v4.3: keep the display on for the whole duty while the
+        // app is open — before the page even loads.
+        if (Identity.liveOn(this)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         webView = WebView(this)
         setContentView(webView)
 
@@ -384,7 +387,7 @@ class MainActivity : Activity() {
             LiveShare.clearTarget(this@MainActivity, id)
         }
 
-        /** Keep the screen on while driving a run/navigation. */
+        /** Keep the screen on while the app is open / Live ON (v4.3). */
         @JavascriptInterface
         fun keepScreenOn(on: Boolean) {
             mainHandler.post {
@@ -1220,6 +1223,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // v4.3: re-assert keep-screen-on every return to the app
+        // (Live OFF = off duty, let the phone sleep normally).
+        if (Identity.liveOn(this)) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // v3.2: returning from App info / restricted-settings — let the
         // page re-render the SMS permission state right away.
         pushSosPermission()
