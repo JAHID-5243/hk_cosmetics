@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -107,6 +108,15 @@ class MainActivity : Activity() {
     // monitors in the tracking service cover screen-off).
     private var voiceRecognizer: SpeechRecognizer? = null
     private var voiceWanted = false
+    // v4.6: the recognizer's start "dong" beep disturbed Jahid
+    // repeatedly (every quiet-cab restart beeped again). We mute
+    // the beep streams only around startListening and restore
+    // them right after, remembering if the user had them muted.
+    private var voiceBeepMutedByUs = false
+    private var voiceMusicWasMuted = false
+    private var voiceSystemWasMuted = false
+    private var voiceRestartPending = false
+    private val voiceUnmuteRunnable = Runnable { unmuteVoiceBeep() }
 
     // TextToSpeech state. The engine initialises asynchronously, so
     // utterances requested before it is ready are queued.
@@ -362,6 +372,10 @@ class MainActivity : Activity() {
             Identity.setLiveOn(this@MainActivity, on)
             if (!on) TrackingService.publishLiveOff(this@MainActivity)
             mainHandler.post {
+                // v4.6: Live OFF = off duty, stop voice listening
+                // too (its restart beep disturbed at night).
+                // Impact/bang in the service stay for accident.
+                if (!on) stopVoiceSos()
                 TrackingService.refresh(this@MainActivity)
                 if (on) startTrackingService()
             }
@@ -627,6 +641,7 @@ class MainActivity : Activity() {
             voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
             voiceRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
+                    scheduleVoiceUnmute(0)
                     val texts = results?.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION
                     )
@@ -644,16 +659,19 @@ class MainActivity : Activity() {
                 }
 
                 override fun onError(error: Int) {
+                    scheduleVoiceUnmute(0)
                     // No-match / timeout are normal in a quiet cab:
                     // keep listening with a small backoff. A hard
                     // error (mic busy, permission) backs off longer.
+                    // v4.6: longer quiet backoff = fewer restart
+                    // cycles (and fewer chances to beep) at night.
                     val delay = if (error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                    ) 400L else 2500L
+                    ) 1500L else 4000L
                     restartVoiceSos(delay)
                 }
 
-                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onReadyForSpeech(params: Bundle?) { scheduleVoiceUnmute(700) }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -664,9 +682,44 @@ class MainActivity : Activity() {
         listenOnce()
     }
 
+    private fun muteVoiceBeep() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (!voiceBeepMutedByUs) {
+                voiceMusicWasMuted = am.isStreamMute(AudioManager.STREAM_MUSIC)
+                voiceSystemWasMuted = am.isStreamMute(AudioManager.STREAM_SYSTEM)
+            }
+            if (!voiceMusicWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
+            if (!voiceSystemWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
+            voiceBeepMutedByUs = true
+        } catch (e: Exception) { }
+    }
+
+    private fun unmuteVoiceBeep() {
+        if (!voiceBeepMutedByUs) return
+        voiceBeepMutedByUs = false
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (!voiceMusicWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
+            if (!voiceSystemWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
+        } catch (e: Exception) { }
+    }
+
+    private fun scheduleVoiceUnmute(delayMs: Long) {
+        mainHandler.removeCallbacks(voiceUnmuteRunnable)
+        mainHandler.postDelayed(voiceUnmuteRunnable, delayMs)
+    }
+
     private fun listenOnce() {
         if (!voiceWanted) return
         try {
+            muteVoiceBeep()
+            // Safety: never leave streams muted if callbacks die.
+            scheduleVoiceUnmute(2500)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -679,17 +732,25 @@ class MainActivity : Activity() {
             }
             voiceRecognizer?.startListening(intent)
         } catch (e: Exception) {
-            restartVoiceSos(2500)
+            scheduleVoiceUnmute(0)
+            restartVoiceSos(4000)
         }
     }
 
     private fun restartVoiceSos(delayMs: Long) {
-        if (!voiceWanted) return
-        mainHandler.postDelayed({ if (voiceWanted) listenOnce() }, delayMs)
+        if (!voiceWanted || voiceRestartPending) return
+        voiceRestartPending = true
+        mainHandler.postDelayed({
+            voiceRestartPending = false
+            if (voiceWanted) listenOnce()
+        }, delayMs)
     }
 
     private fun stopVoiceSos() {
         voiceWanted = false
+        voiceRestartPending = false
+        mainHandler.removeCallbacks(voiceUnmuteRunnable)
+        unmuteVoiceBeep()
         AccidentMonitor.setVoiceActive(this, false)
         try { voiceRecognizer?.stopListening() } catch (e: Exception) { }
         try { voiceRecognizer?.cancel() } catch (e: Exception) { }

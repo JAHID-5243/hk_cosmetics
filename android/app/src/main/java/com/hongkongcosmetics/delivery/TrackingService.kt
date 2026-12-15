@@ -170,7 +170,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             return
         }
         running = true
-        startForegroundWithNotification()
+        startForegroundWithNotification(force = true)
         startListening()
         startAccidentMonitors()
         heartbeatHandler.postDelayed(heartbeat, HEARTBEAT_MS)
@@ -240,14 +240,15 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // Foreground notification (honest: the person can see he is tracked)
     // ------------------------------------------------------------------
 
-    private fun startForegroundWithNotification() {
+    private fun startForegroundWithNotification(force: Boolean = false) {
         val liveOn = Identity.liveOn(this)
         val cached = cachedNotification
         val notification: Notification
         if (cached != null && notificationLiveOn == liveOn) {
-            // Same state: reuse exact notification, do not rebuild
-            // or re-alert. startForeground below still satisfies
-            // Android's foreground-service start requirement.
+            // v4.6: same state on a refresh start — do not even
+            // call startForeground again. Re-posting the FGS
+            // notification is what HONOR turned into a dong.
+            if (!force) return
             notification = cached
         } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -257,10 +258,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 // so v4.5 moves to a fresh LOW/no-sound channel
                 // and deletes the old donging one.
                 try { nm.deleteNotificationChannel(OLD_CHANNEL_ID) } catch (e: Exception) { }
+                try { nm.deleteNotificationChannel(OLD_CHANNEL_ID_V45) } catch (e: Exception) { }
                 val channel = NotificationChannel(
                     CHANNEL_ID,
                     "Location tracking",
-                    NotificationManager.IMPORTANCE_LOW
+                    NotificationManager.IMPORTANCE_MIN
                 )
                 channel.description = "Shown while your live location is shared with the company panel"
                 channel.setSound(null, null)
@@ -285,7 +287,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                     Notification.Builder(this)
                 }
 
-            notification = builder
+            builder
                 .setContentTitle("HK Cosmetics")
                 .setContentText(
                     if (liveOn)
@@ -297,10 +299,12 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 .setContentIntent(openIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
                 .setDefaults(0)
                 .setSound(null)
                 .setVibrate(null)
-                .build()
+            if (Build.VERSION.SDK_INT >= 29) builder.setSilent(true)
+            notification = builder.build()
             cachedNotification = notification
             notificationLiveOn = liveOn
         }
@@ -621,8 +625,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     companion object {
-        private const val CHANNEL_ID = "hk_tracking_silent"
+        private const val CHANNEL_ID = "hk_tracking_min_v46"
         private const val OLD_CHANNEL_ID = "hk_tracking"
+        private const val OLD_CHANNEL_ID_V45 = "hk_tracking_silent"
         private const val NOTIFICATION_ID = 3001
 
         private const val MIN_TIME_MS = 5_000L           // idle: ask for a fix every ~5 s
