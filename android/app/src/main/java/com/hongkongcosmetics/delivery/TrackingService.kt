@@ -349,7 +349,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         // Moving modes use GPS only; stopped modes sample slowly.
         val (minTime, minDist, useNetwork) = when (locMode) {
             "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
-            "wait" -> Triple(15_000L, 20f, true)
+            "wait" -> Triple(5_000L, 5f, true) // v4.1: slow traffic must not starve customer link
             "cruise" -> Triple(10_000L, 25f, false)
             "off" -> Triple(120_000L, 100f, true)
             else -> Triple(60_000L, 50f, true) // idle
@@ -394,8 +394,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         // — the customer's truck then sits still and jumps. Ignore it.
         val prev = lastFix
         if (prev != null && location.time < prev.time) return
-        if ((location.hasSpeed() && location.speed >= 1.4f) ||
-            (prev != null && prev.distanceTo(location) >= 30f)) {
+        if ((location.hasSpeed() && location.speed >= 0.5f) ||
+            (prev != null && prev.distanceTo(location) >= 10f)) {
             lastMovingMs = System.currentTimeMillis()
         }
         lastFix = location
@@ -511,11 +511,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         val lastLoc = lastLiveWriteLoc
         // v3.5: stopped with links: publish on real movement or
         // every 30 s, not every 2 s standing at a delivery.
-        val liveInterval = if (locMode == "wait") 30_000L else LIVE_WRITE_MIN_INTERVAL_MS
-        val liveMove = if (locMode == "wait") 15f else LIVE_WRITE_MIN_MOVE_M
+        val liveInterval = if (locMode == "wait") 5_000L else LIVE_WRITE_MIN_INTERVAL_MS // v4.1
+        val liveMove = if (locMode == "wait") 5f else LIVE_WRITE_MIN_MOVE_M
         val due = lastLoc == null ||
             (now - lastLiveWriteMs >= liveInterval && lastLoc.distanceTo(location) >= liveMove) ||
-            (locMode != "wait" && lastLoc.distanceTo(location) >= liveMove)
+            (lastLoc.distanceTo(location) >= liveMove)
         if (!due) return
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
@@ -595,16 +595,16 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
         private const val MIN_TIME_MS = 5_000L           // idle: ask for a fix every ~5 s
         private const val MIN_DISTANCE_M = 10f           // or 10 m moved
-        private const val FAST_MIN_TIME_MS = 2_000L      // live links active: fix every ~2 s
-        private const val FAST_MIN_DISTANCE_M = 5f       // or 5 m moved
+        private const val FAST_MIN_TIME_MS = 1_000L      // live links active: fix every ~2 s
+        private const val FAST_MIN_DISTANCE_M = 3f       // or 5 m moved
         private const val MOVING_SPEED_MS = 1.0f         // ~3.6 km/h counts as moving
         private const val FLEET_WRITE_MIN_INTERVAL_MS = 12_000L
         private const val FLEET_WRITE_MIN_MOVE_M = 25f
-        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 3_000L
+        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 2_000L
         private const val FLEET_FAST_WRITE_MIN_MOVE_M = 10f
         private const val HEARTBEAT_MS = 60_000L
-        private const val LIVE_WRITE_MIN_INTERVAL_MS = 2_000L
-        private const val LIVE_WRITE_MIN_MOVE_M = 5f
+        private const val LIVE_WRITE_MIN_INTERVAL_MS = 1_500L
+        private const val LIVE_WRITE_MIN_MOVE_M = 3f
 
         const val ACTION_REFRESH = "com.hongkongcosmetics.delivery.REFRESH_LIVE_STATE"
 
