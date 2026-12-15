@@ -1276,7 +1276,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 31;
+      var APP_VERSION_CODE = 32;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1909,6 +1909,7 @@
             window.HKNative.setLive(hkLiveOn);
         }catch(e){}
         hkRenderLive();
+        if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
         hkSyncFleetState();
       }
       function hkToggleLive(){
@@ -4547,14 +4548,20 @@
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
       }
-      /* Screen stays on ONLY while a run/navigation is active on
-         the map page — never idle on other screens. Native bridge
-         first (Android FLAG_KEEP_SCREEN_ON / iOS idleTimer), Wake
-         Lock API as the browser fallback. */
+      /* v4.3: screen stays on ALWAYS while the driver app is open
+         and Live is ON (any page, run or no run — Jahid reported
+         the display auto-offing every few minutes on duty and
+         having to touch it awake). Native bridge first (Android
+         FLAG_KEEP_SCREEN_ON is also set natively in onCreate/
+         onResume, so it holds even before this page loads), Wake
+         Lock API as the browser fallback, re-acquired whenever
+         the page becomes visible again or is touched. Live OFF
+         (off duty) releases it so the phone can sleep normally. */
       function hkUpdateKeepScreenOn(){
-        var want = !!(typeof inApp !== 'undefined' && inApp && hkNavActive() &&
-                      typeof onMapPage === 'function' && onMapPage());
-        if(want === hkKeepScreenOn) return;
+        var want = !!(typeof inApp !== 'undefined' && inApp &&
+                      (typeof hkLiveOn === 'undefined' || hkLiveOn || hkNavActive()) &&
+                      !document.hidden);
+        if(want === hkKeepScreenOn && (!want || hkWakeLock)) return;
         hkKeepScreenOn = want;
         try{
           if(window.HKNative && typeof window.HKNative.keepScreenOn === 'function')
@@ -4571,6 +4578,8 @@
           }
         }catch(e){}
       }
+      document.addEventListener('visibilitychange', function(){ hkUpdateKeepScreenOn(); });
+      document.addEventListener('pointerdown', function(){ if(hkKeepScreenOn && !hkWakeLock) hkUpdateKeepScreenOn(); }, true);
       (function wireMapControls(){
         var zi = document.getElementById('zoomInBtn');
         if(zi) zi.addEventListener('click', function(){ if(leafletMap) leafletMap.hkZoomBy(1); });
