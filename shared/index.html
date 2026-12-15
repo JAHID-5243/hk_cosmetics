@@ -638,6 +638,9 @@
               </div>
               <button type="button" class="link-btn" id="delStopBtn" data-i18n="delStopRun" style="margin-top:6px;">✖ Stop delivery</button>
             </div>
+            <div id="delPendingBox" style="display:none;margin-top:10px;background:#fff8e1;border-radius:12px;padding:12px;">
+              <div id="delPendingList"></div>
+            </div>
           </div>
 
           <div class="card" id="chatCard" style="display:none;">
@@ -1276,7 +1279,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 32;
+      var APP_VERSION_CODE = 33;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1380,7 +1383,9 @@
         delNextIs: "Next: {name}",
         delAllDone: "All deliveries done 🎉",
         delArrivedAt: "You've arrived — {name}",
-        delAutoNote: "✓ {name} — completed automatically when you arrived",
+        delAutoNote: "✓ {name} — pin closed and delivery done shown automatically after 10 minutes",
+        delPendingCloseIn: "📍 {name} — arrived. Pin stays open and delivery done is not shown yet; both close/show by themselves in {m} min.",
+        delCloseNow: "✓ Close pin & show done now",
         delPlanTitle: "Today's order:",
         delCustLink: "🔗 Send customer link",
         delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nYour delivery is coming — see live where the driver is: {link}",
@@ -1599,7 +1604,9 @@
         delNextIs: "التالي: {name}",
         delAllDone: "اكتملت كل التوصيلات 🎉",
         delArrivedAt: "لقد وصلت — {name}",
-        delAutoNote: "✓ {name} — اكتمل تلقائيًا عند وصولك",
+        delAutoNote: "✓ {name} — أُغلق الدبوس وظهر اكتمال التوصيل تلقائيًا بعد 10 دقائق",
+        delPendingCloseIn: "📍 {name} — وصلت. يبقى الدبوس مفتوحًا ولا يظهر اكتمال التوصيل بعد؛ سيُغلق ويظهر تلقائيًا خلال {m} دقيقة.",
+        delCloseNow: "✓ أغلق الدبوس وأظهر الاكتمال الآن",
         delPlanTitle: "ترتيب اليوم:",
         delCustLink: "🔗 إرسال رابط العميل",
         delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nطلبك في الطريق — شاهد مباشرة أين السائق: {link}",
@@ -3026,7 +3033,8 @@
               idx: delRun.idx || 0, fallback: !!delRun.fallback,
               startPos: delRun.startPos || null,
               geometry: (delRun.geometry && JSON.stringify(delRun.geometry).length < 150000) ? delRun.geometry : null,
-              prevName: delRun.prevName || '', savedTs: Date.now()
+              prevName: delRun.prevName || '', pendingDone: delRun.pendingDone || null,
+              savedTs: Date.now()
             };
             localStorage.setItem(HK_DEL_RUN_KEY, JSON.stringify(snap));
           }catch(e){
@@ -3057,7 +3065,13 @@
               legStartTs: null, legStartIdx: -1, legFromName: 'Start',
               prevName: r.prevName || '', recordedForId: null,
               planAnchor: r.startPos ? { lat: r.startPos.lat, lng: r.startPos.lng } : null,
-              lastReplanTs: 0, autoNote: ''
+              lastReplanTs: 0, autoNote: '',
+              /* v4.4: arrival hold survives restart — pin stays open
+                 and done stays hidden until closeAt (or manual Done). */
+              pendingDone: (r.pendingDone && r.pendingDone.pinId === ids[Math.min(Math.max(0, r.idx || 0), ids.length - 1)] &&
+                typeof r.pendingDone.closeAt === 'number' && r.pendingDone.closeAt > 0)
+                ? { pinId: r.pendingDone.pinId, arrivedAt: r.pendingDone.arrivedAt || null, closeAt: r.pendingDone.closeAt }
+                : null
             };
           }catch(e){ delRun = null; }
         })();
@@ -3116,6 +3130,7 @@
           if(!delRun.orderIds.length){ delRun = null; if(typeof hkNavDeactivate === 'function') hkNavDeactivate(); saveDelRun(); clearDelRoute(); if(typeof liveEndRunNodes === 'function') liveEndRunNodes(); return; }
           var ni = delRun.orderIds.indexOf(curId);
           delRun.idx = (ni === -1) ? Math.min(delRun.idx, delRun.orderIds.length - 1) : ni;
+          if(delRun.pendingDone && delRun.pendingDone.pinId !== delRun.orderIds[delRun.idx]) delRun.pendingDone = null;
           saveDelRun();
           if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets(); /* v4.7: keep the personal link's next/remaining honest after a prune */
           drawDelRoute();
@@ -3146,7 +3161,7 @@
               : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
             left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
             row.appendChild(left);
-            if(i > delRun.idx){
+            if(i > delRun.idx && !delPendingActive()){
               var eb = document.createElement('button');
               eb.type = 'button'; eb.className = 'link-btn';
               eb.textContent = T('delEmergencyFirst');
@@ -3211,6 +3226,7 @@
           if(startBtn) startBtn.style.display = delRun ? 'none' : '';
           if(addAllBtn) addAllBtn.style.display = delRun ? 'none' : '';
           renderDelPlan();
+          if(typeof renderPendingDone === 'function') renderPendingDone();
           refreshPinMarkerVisibility();
           hkSyncFleetState();
           if(typeof renderChatCard === 'function') renderChatCard();
@@ -3250,7 +3266,7 @@
                computed from, and when the last re-plan ran. */
             planAnchor: { lat: start.lat, lng: start.lng },
             lastReplanTs: Date.now(),
-            autoNote: ''
+            autoNote: '', pendingDone: null
           };
           delNearId = null; delNearCount = 0;
           saveDelRun();
@@ -3347,6 +3363,7 @@
            stays first through live re-plans until it is done. */
         function delEmergencyFirst(id){
           if(!delRun || !delRun.orderIds) return;
+          if(delPendingActive()) return; /* v4.4: current pin is in its 10-min arrival hold */
           var at = delRun.orderIds.indexOf(id);
           if(at <= delRun.idx) return;
           delRun.orderIds.splice(at, 1);
@@ -3370,6 +3387,7 @@
         }
         function delReplan(pos){
           if(!delRun || !pos) return;
+          if(delPendingActive()) return; /* v4.4: no reorder while arrival hold runs */
           var ids = delRemainingIds();
           if(!ids.length) return;
           var emergId = (delRun.emergencyId && ids.indexOf(delRun.emergencyId) !== -1) ? delRun.emergencyId : null;
@@ -3434,6 +3452,9 @@
           var ts = (typeof pos.timestamp === 'number') ? pos.timestamp : 0;
           if(ts){ if(ts === delFixTsSeen) return; delFixTsSeen = ts; }
           if(!delRun) return;
+          /* v4.4: background timers can be throttled — a GPS fix
+             also expires the arrival hold on time. */
+          if(delPendingActive() && Date.now() >= delRun.pendingDone.closeAt){ delDoneCurrent(true); return; }
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           var cur = pinById(delRun.orderIds[delRun.idx]);
           if(cur){
@@ -3442,8 +3463,8 @@
               else { delNearId = cur.id; delNearCount = 1; }
               if(delNearCount >= 2){
                 delNearId = null; delNearCount = 0;
-                delDoneCurrent(true);
-                return; /* the completion path re-plans itself */
+                delStartArrivalHold(); /* v4.4: pin/done wait 10 min */
+                return;
               }
             } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
           }
@@ -3470,7 +3491,7 @@
             if(linePts && linePts.length > 1)
               delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
-          if(!navLive && delRun.planAnchor){
+          if(!navLive && delRun.planAnchor && !delPendingActive()){
             if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
               delReplan(me);
             }
@@ -3507,6 +3528,74 @@
           var nc = document.getElementById('navCard');
           if(nc){ try{ nc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }catch(e){} }
         }
+        /* ----- v4.4 CORRECTION: 10-minute arrival hold -----
+           On arrival the pin does NOT close and "delivery done"
+           does NOT show. Both wait 10 minutes: the pin stays in
+           the run (customer page stays live, not done), then the
+           pin closes and done shows by itself. The driver can
+           close earlier any time with ✓ Done / the button below.
+           The hold is persisted in the run snapshot, so an app
+           restart neither closes it early nor loses the timer;
+           if it expired while away, it completes on load. */
+        var HK_ARRIVAL_HOLD_MS = 600000;
+        var delPendingTimer = null;
+        function delPendingActive(){
+          return !!(delRun && delRun.pendingDone && delRun.orderIds &&
+            delRun.orderIds[delRun.idx] === delRun.pendingDone.pinId);
+        }
+        function renderPendingDone(){
+          var box = document.getElementById('delPendingBox');
+          var list = document.getElementById('delPendingList');
+          if(!box || !list) return;
+          if(!delPendingActive()){ box.style.display = 'none'; list.innerHTML = ''; return; }
+          var p = pinById(delRun.pendingDone.pinId);
+          box.style.display = '';
+          list.innerHTML = '';
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0;';
+          var txt = document.createElement('span');
+          txt.style.fontWeight = '600';
+          txt.textContent = fmt(T('delPendingCloseIn'), {
+            name: p ? p.name : '',
+            m: Math.max(1, Math.ceil((delRun.pendingDone.closeAt - Date.now()) / 60000))
+          });
+          var btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'link-btn';
+          btn.textContent = T('delCloseNow');
+          btn.addEventListener('click', function(){ delDoneCurrent(); }); /* manual close earlier */
+          row.appendChild(txt); row.appendChild(btn);
+          list.appendChild(row);
+        }
+        function schedulePendingDone(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
+          if(!delPendingActive()){ renderPendingDone(); return; }
+          var remain = delRun.pendingDone.closeAt - Date.now();
+          if(remain <= 0){
+            /* live vars must exist before completing (load order) */
+            if(typeof delLiveTokens === 'undefined' || !delLiveTokens){
+              delPendingTimer = setTimeout(schedulePendingDone, 1000); return;
+            }
+            delDoneCurrent(true); return;
+          }
+          /* wake at expiry, and at least every 30s for the countdown */
+          delPendingTimer = setTimeout(function(){
+            schedulePendingDone(); renderPendingDone();
+          }, Math.max(1000, Math.min(remain, 30000)));
+          renderPendingDone();
+        }
+        function delStartArrivalHold(){
+          if(!delRun || !delRun.orderIds.length) return false;
+          if(delPendingActive()){ schedulePendingDone(); return true; }
+          var curId = delRun.orderIds[delRun.idx];
+          var cur = pinById(curId);
+          var now = Date.now();
+          delRun.pendingDone = { pinId: curId, arrivedAt: now, closeAt: now + HK_ARRIVAL_HOLD_MS };
+          saveDelRun();
+          schedulePendingDone();
+          renderDelivery();
+          if(cur) speakOutText(fmt(T('delArrivedAt'), { name: cur.name }));
+          return true;
+        }
         function delDoneCurrent(autoArg){
           if(!delRun) return;
           /* The ✓ button passes its click event here — only the
@@ -3514,6 +3603,9 @@
           var isAuto = (autoArg === true);
           var curId = delRun.orderIds[delRun.idx];
           var donePinRef = pinById(curId);
+          var wasPending = delPendingActive();
+          delRun.pendingDone = null; /* manual Done closes earlier; expiry closes now */
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           recordDeliveryLeg(donePinRef);
           hkMarkDelivered();
           if(typeof liveCompleteStop === 'function') liveCompleteStop(curId);
@@ -3534,7 +3626,7 @@
             if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
             saveDelRun();
             if(typeof liveEndRunNodes === 'function') liveEndRunNodes();
-            if(isAuto && donePinRef){
+            if(isAuto && donePinRef && !wasPending){
               var arrTxt = fmt(T('delArrivedAt'), { name: donePinRef.name });
               setDelMsg(arrTxt + ' · ' + T('delAllDone'));
               speakOutText(arrTxt);
@@ -3560,7 +3652,7 @@
           drawDelRoute();
           renderDelivery();
           if(cpos) delReplan(cpos);
-          if(isAuto){
+          if(isAuto && !wasPending){
             speakOutText(fmt(T('delArrivedAt'), { name: donePinRef ? donePinRef.name : '' }));
           } else {
             var nxt = pinById(delRun.orderIds[delRun.idx]);
@@ -3604,9 +3696,10 @@
           if(!cur) return;
           if(Math.abs(navDest.lat - cur.lat) > 1e-7 || Math.abs(navDest.lng - cur.lng) > 1e-7) return;
           recordDeliveryLeg(cur);
-          if(typeof liveCompleteStop === 'function') liveCompleteStop(cur.id);
+          delStartArrivalHold(); /* v4.4: pin/done wait 10 min, manual Done closes earlier */
         }
         function delStopRun(){
+          if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           if(navLive || navDest){ closeRoute(); }
           delRun = null;
           if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
@@ -3770,7 +3863,8 @@
           var now = Date.now();
           var p = { kind: 'delivery', done: true, stopName: stopName || '', ts: now,
             driverName: hkMyName(), driverId: hkMyId() || null };
-          if(ended) p.ended = true; else p.deliveredAt = now;
+          if(ended) p.ended = true;
+          else { p.deliveredAt = now; } /* v4.4: done shows at completion (after hold/manual) and stays */
           return p;
         }
         /* ----- v4.6: native live targets -----
@@ -4160,7 +4254,7 @@
             startPos: null, geometry: null,
             legStartTs: null, legStartIdx: -1, legFromName: 'Start',
             prevName: '', recordedForId: null, planAnchor: null,
-            lastReplanTs: 0, autoNote: ''
+            lastReplanTs: 0, autoNote: '', pendingDone: null
           };
           saveDelRun();
         }
@@ -5572,6 +5666,8 @@
          sync inside setLang, so completion paths exist from the
          first moment and no dead target is handed over. */
       if(typeof liveReviveRunIfNeeded === 'function') liveReviveRunIfNeeded();
+      /* v4.4: resume/expire a persisted arrival hold (live vars exist now) */
+      if(typeof schedulePendingDone === 'function') schedulePendingDone();
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
