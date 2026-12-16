@@ -161,7 +161,7 @@
 </div>
 
 <script src="maplibre-gl.js"></script>
-<script src="hk-traffic.js?v=48"></script>
+<script src="hk-traffic.js?v=49"></script>
 <script>
   /* v2.0 MAP ENGINE (viewer + panel): MapLibre GL bundled locally
      (no CDN), the same engine + look as the driver app since v1.8.
@@ -1674,7 +1674,7 @@
       });
       mapCtls.setLiveOn(followTruck);
     }
-    if(window.HKTraffic) HKTraffic.attach(map, el.map);
+    if(window.HKTraffic) window.__hkTrafficHandle = HKTraffic.attach(map, el.map);
     var hkResumeTimer = null;
     map.hkOnGesture = function(evName){
       /* ANY hand drag/pinch/rotate/pitch: follow OFF until the
@@ -1741,6 +1741,14 @@
       ? { color: '#2563eb', weight: 5, dashArray: '8 8' }
       : { color: '#2563eb', weight: 5 }).addTo(map);
     if(lastTruckPos) anchorRouteTo(lastTruckPos);
+    /* Same delivery line inside the Google traffic map. */
+    if(window.__hkTrafficHandle && window.__hkTrafficHandle.setRoute){
+      var endPt = latlngs[latlngs.length - 1];
+      window.__hkTrafficHandle.setRoute(
+        latlngs.map(function(q){ return { lat: q[0], lng: q[1] }; }),
+        endPt ? [{ lat: endPt[0], lng: endPt[1], n: 1 }] : [],
+        { fallback: !!dashed, color: '#2563eb' });
+    }
   }
   /* v2.0: the blue line is re-anchored to the truck on every
      glide frame / poll — geometry behind him is trimmed and the
@@ -1763,6 +1771,8 @@
     routeSeq++;
     if(routeLine && map){ try{ map.removeLayer(routeLine); }catch(e){} }
     routeLine = null; routeAnchor = null; routeDestKey = null; routeCoords = null;
+    if(window.__hkTrafficHandle && window.__hkTrafficHandle.setRoute)
+      window.__hkTrafficHandle.setRoute([], [], {});
     el.curRoad.textContent = ''; el.via.textContent = '';
   }
   function viaRoadOf(j){
