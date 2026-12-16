@@ -226,6 +226,22 @@
       this.hkOnGesture = null;
       this.hkGestureActive = false; this.hkGestureUntil = 0; this.hkOnGestureEnd = null;
           this.hkGestureTypes = {}; this.hkUserZoom = null; /* pinch/button zoom the user chose: follow must never restore the old zoom */  /* user drag/zoom/rotate/pitch */
+          this.hkFollowOff = false; this._hkManualNotified = false; /* hand drag/pinch: follow OFF until Live/recenter tap */
+          this.hkManualGesture = function(evName){
+            this.hkFollowOff = true;
+            this.hkGestureActive = true;
+            this.hkGestureUntil = Date.now() + 4000;
+            if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
+            var self2 = this;
+            this._hkGestureWatchdog = setTimeout(function(){ self2.hkGestureTypes={}; self2.hkGestureActive=false; self2.hkGestureUntil=Date.now()+300; self2._hkManualNotified=false; }, 6000);
+            try{ if(this.gl.stop) this.gl.stop(); }catch(err){}
+            if(!this._hkManualNotified){
+              this._hkManualNotified = true;
+              if(typeof this.hkOnGesture === 'function'){
+                try{ this.hkOnGesture(evName); }catch(err){}
+              }
+            }
+          };
       this.hkOnRotate = null;   /* bearing changed (compass + truck facing) */
       this.gl = new maplibregl.Map({
         container: id,
@@ -271,12 +287,15 @@
           return { x: ev.clientX - r.left, y: ev.clientY - r.top };
         }
         function start(id, p){
-          if(tap){ tap.multi = true; return; }
+          if(tap){ tap.multi = true; try{ self.hkManualGesture('zoomstart'); }catch(err){} return; }
           tap = { id: id, x: p.x, y: p.y, at: Date.now(), moved: false, multi: false };
         }
         function move(id, p){
-          if(tap && tap.id === id &&
-             (Math.abs(p.x - tap.x) > 14 || Math.abs(p.y - tap.y) > 14)) tap.moved = true;
+          if(tap && tap.id === id && !tap.moved &&
+                 (Math.abs(p.x - tap.x) > 14 || Math.abs(p.y - tap.y) > 14)){
+              tap.moved = true;
+              try{ self.hkManualGesture('dragstart'); }catch(err){}
+            }
         }
         function end(id, p){
           if(!tap || tap.id !== id) return;
@@ -318,18 +337,11 @@
       ['dragstart','zoomstart','rotatestart','pitchstart'].forEach(function(evName){
         self.gl.on(evName, function(e){
           if(e && e.originalEvent){
-            /* Pinch/drag wins instantly: kill any follow-camera ease
-               so it cannot fight the fingers or restore the old view. */
-            self.hkGestureTypes[evName.replace('start','')] = true;
-            self.hkGestureActive = true;
-            self.hkGestureUntil = Date.now() + 4000;
-            if(self._hkGestureWatchdog) clearTimeout(self._hkGestureWatchdog);
-            self._hkGestureWatchdog = setTimeout(function(){ self.hkGestureTypes={}; self.hkGestureActive=false; self.hkGestureUntil=Date.now()+300; }, 6000);
-            try{ if(self.gl.stop) self.gl.stop(); }catch(err){}
-            if(typeof self.hkOnGesture === 'function'){
-              try{ self.hkOnGesture(evName); }catch(err){}
-            }
-          }
+                /* Pinch/drag wins instantly and follow stays OFF
+                   until the Live/recenter button is tapped. */
+                self.hkGestureTypes[evName.replace('start','')] = true;
+                self.hkManualGesture(evName);
+              }
         });
       });
       self.gl.on('zoom', function(){
@@ -346,6 +358,7 @@
             delete self.hkGestureTypes[kind];
             try{ self.hkUserZoom = self.gl.getZoom(); }catch(err){}
             self.hkGestureActive = Object.keys(self.hkGestureTypes).length > 0;
+                if(!self.hkGestureActive) self._hkManualNotified = false;
             self.hkGestureUntil = Date.now() + 2500;
             if(typeof self.hkOnGestureEnd === 'function'){
               try{ self.hkOnGestureEnd(evName); }catch(err){}
@@ -367,13 +380,13 @@
       return this;
     };
     MapWrap.prototype.setView = function(latlng, zoom){
-        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+        this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
       try{ this.gl.jumpTo({ center: toLngLat(latlng), zoom: (zoom || 15) - 1,
         bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }catch(e){}
       return this;
     };
     MapWrap.prototype.flyTo = function(latlng, zoom, opts){
-        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+        this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
       var dur = (opts && opts.duration) ? opts.duration * 1000 : 700;
       try{
         if(this.loaded) this.gl.flyTo({ center: toLngLat(latlng), zoom: (zoom || 16) - 1,
@@ -387,7 +400,7 @@
       try{ return this.gl.getZoom() + 1; }catch(e){ return 15; }
     };
     MapWrap.prototype.fitBounds = function(bounds, opts){
-        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+        this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
       if(!bounds) return this;
       var west, east, south, north;
       if(Array.isArray(bounds)){
@@ -420,7 +433,8 @@
       return this;
     };
     MapWrap.prototype.hkEaseCamera = function(cam){
-      if(!cam.force && (this.hkGestureActive || Date.now() < this.hkGestureUntil)) return;
+      if(cam.force){ this.hkFollowOff = false; this._hkManualNotified = false; this.hkGestureUntil = 0; } /* Live/recenter tap resumes follow */
+          else if(this.hkFollowOff || this.hkGestureActive || Date.now() < this.hkGestureUntil) return; /* hand moved map: GPS must not recenter */
       try{
         this.gl.easeTo({
           center: [cam.lng, cam.lat],
@@ -447,7 +461,7 @@
       var c = null;
       try{ c = this.gl.getCenter(); }catch(e){}
       if(!c) return;
-      this.hkGestureUntil = 0; this.hkEaseCamera({ lat: c.lat, lng: c.lng, bearing: 0, pitch: 0, duration: 500, force: true });
+      var _fo = this.hkFollowOff; this.hkGestureUntil = 0; this.hkEaseCamera({ lat: c.lat, lng: c.lng, bearing: 0, pitch: 0, duration: 500, force: true }); this.hkFollowOff = _fo; /* compass only: follow stays as user left it */
     };
 
     function TileLayer(url, opts){
@@ -1397,16 +1411,16 @@
     if(window.HKTraffic) HKTraffic.attach(map, document.getElementById('fleetMap'));
     var hkResumeTimer = null;
     map.hkOnGesture = function(evName){
+      /* ANY hand drag/pinch/rotate/pitch: follow OFF until the
+         Live button (fit everyone) or a driver is tapped again. */
       if(hkResumeTimer){ clearTimeout(hkResumeTimer); hkResumeTimer = null; }
-      if(evName === 'dragstart' && followId && !followPaused){
+      if(followId && !followPaused){
         followPaused = true;
         if(mapCtls) mapCtls.setLiveOn(false);
       }
     };
     map.hkOnGestureEnd = function(evName){
-      if(evName === 'dragend' || !followId || followPaused) return;
-      if(hkResumeTimer) clearTimeout(hkResumeTimer);
-      hkResumeTimer = setTimeout(function(){ hkResumeTimer = null; }, 2600);
+      /* No auto-resume: centre/zoom stay where the hand left them. */
     };
     map.hkOnRotate = function(b){
       if(mapCtls) mapCtls.setBearing(b);
