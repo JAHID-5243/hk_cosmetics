@@ -1443,7 +1443,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 49;
+      var APP_VERSION_CODE = 50;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4964,6 +4964,20 @@
           }catch(e){}
           return out;
         }
+        var trafficVanSig = '';
+        function trafficVan(){
+          try{
+            var html = (typeof hkVanHtml === 'function') ? hkVanHtml() : '';
+            var m = html.match(/src="([^"]+)"/);
+            var sig = (hkMyPhoto() ? 'p' : '') + '|' + hkMyCar();
+            var van = { src: m ? m[1] : '', photo: hkMyPhoto(), car: hkMyCar() };
+            if(sig === trafficVanSig) return null; /* send once, again if photo/plate changes */
+            trafficVanSig = sig; return van;
+          }catch(e){ return null; }
+        }
+        function trafficSpeed(){
+          try{ return (typeof hkSpeedShown !== 'undefined') ? hkSpeedShown : 0; }catch(e){ return 0; }
+        }
         function sendTrafficGps(){
           if(!trafficFrame || !trafficFrame.contentWindow ||
              !trafficFrame.classList.contains('hk-show')) return;
@@ -4972,7 +4986,8 @@
           trafficFrame.contentWindow.postMessage(
             { type: 'hk-traffic-gps', lat: gps.lat, lng: gps.lng,
               heading: gps.heading, route: tr.route, stops: tr.stops,
-              fallback: tr.fallback }, '*');
+              fallback: tr.fallback, van: trafficVan(),
+              speedKmh: trafficSpeed() }, '*');
         }
         function sendTrafficRecenter(){
           if(!trafficFrame || !trafficFrame.contentWindow ||
@@ -4982,7 +4997,8 @@
           trafficFrame.contentWindow.postMessage(
             { type: 'hk-traffic-recenter', lat: gps.lat, lng: gps.lng,
               heading: gps.heading, route: tr2.route, stops: tr2.stops,
-              fallback: tr2.fallback }, '*');
+              fallback: tr2.fallback, van: trafficVan(),
+              speedKmh: trafficSpeed() }, '*');
         }
         function trafficGpsStart(){
           if(trafficGpsTimer) clearInterval(trafficGpsTimer);
@@ -5022,7 +5038,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=49&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=50&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5031,7 +5047,7 @@
           var wrap = document.getElementById('mapWrap');
           if(wrap) wrap.classList.toggle('traffic-on', show);
           if(show){
-            sendTrafficRecenter(); /* explicit open = back to live dot */
+            trafficVanSig = ''; sendTrafficRecenter(); /* explicit open = back to live dot */
             trafficGpsStart();
           } else if(trafficGpsTimer){
             clearInterval(trafficGpsTimer);
