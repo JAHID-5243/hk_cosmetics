@@ -362,7 +362,8 @@
       #mapZoomCtl{top:96px;}
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.2rem;}
-      #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:25;display:none;background:#e8e4e6;}
+      #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:25;display:none;background:#e8e4e6;touch-action:none;overscroll-behavior:none;}
+      .map-wrap.traffic-on .map-search,.map-wrap.traffic-on #mapZoomCtl{display:none;}
       #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;transition:none;background:none;border:none;cursor:pointer;}
       .maplibregl-marker{transition:none !important;}
@@ -1441,7 +1442,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 42;
+      var APP_VERSION_CODE = 43;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4872,9 +4873,13 @@
         if(tg) tg.addEventListener('click', function(){
           if(hkNavMode === 'follow') hkNavSetMode('north');
           else hkNavSetMode('follow');
+          if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
         var rc = document.getElementById('recenterBtn');
-        if(rc) rc.addEventListener('click', function(){ hkNavSetMode('follow'); });
+        if(rc) rc.addEventListener('click', function(){
+          hkNavSetMode('follow');
+          if(window.hkTrafficRecenter) window.hkTrafficRecenter();
+        });
         /* Google live traffic: this app page runs from file://, so
            the website-restricted Google key cannot run here. The
            traffic page on hk-live runs in an iframe instead, and
@@ -4884,6 +4889,7 @@
         var trafficBtn = document.getElementById('trafficBtn');
         var trafficFrame = document.getElementById('trafficFrame');
         var trafficSyncTimer = null;
+        var trafficManual = false; /* hand moved Google map: no sync until recenter */
         function trafficView(){
           var view = { lat: 25.27, lng: 55.35, zoom: 12, heading: 0 };
           try{
@@ -4897,14 +4903,34 @@
           }catch(e){}
           return view;
         }
-        function sendTrafficView(){
+        function sendTrafficView(recenter){
           if(!trafficFrame || !trafficFrame.contentWindow ||
              !trafficFrame.classList.contains('hk-show')) return;
+          if(trafficManual && !recenter) return;
           var view = trafficView();
           trafficFrame.contentWindow.postMessage(
-            { type: 'hk-traffic-view', lat: view.lat, lng: view.lng,
+            { type: recenter ? 'hk-traffic-recenter' : 'hk-traffic-view',
+              lat: view.lat, lng: view.lng,
               zoom: view.zoom, heading: view.heading }, '*');
         }
+        function trafficSyncStart(){
+          if(trafficSyncTimer) clearInterval(trafficSyncTimer);
+          trafficSyncTimer = setInterval(function(){ sendTrafficView(false); }, 700);
+        }
+        window.addEventListener('message', function(e){
+          if(e.origin !== 'https://jahid-5243.github.io') return;
+          if(!e.data) return;
+          if(e.data.type === 'hk-traffic-manual'){
+            trafficManual = true;
+            if(trafficSyncTimer){ clearInterval(trafficSyncTimer); trafficSyncTimer = null; }
+            var rc = document.getElementById('recenterBtn');
+            if(rc) rc.style.display = 'block';
+          } else if(e.data.type === 'hk-traffic-live'){
+            trafficManual = false;
+            sendTrafficView(true);
+            trafficSyncStart();
+          }
+        });
         if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
           var view = trafficView();
           var show = !trafficFrame.classList.contains('hk-show');
@@ -4915,12 +4941,12 @@
               '&heading=' + encodeURIComponent(view.heading);
           }
           trafficFrame.classList.toggle('hk-show', show);
+          var wrap = document.getElementById('mapWrap');
+          if(wrap) wrap.classList.toggle('traffic-on', show);
           if(show){
-            sendTrafficView();
-            if(trafficSyncTimer) clearInterval(trafficSyncTimer);
-            /* Keep Google centred and heading-up while driving,
-               without reloading the iframe or Google map. */
-            trafficSyncTimer = setInterval(sendTrafficView, 700);
+            trafficManual = false; /* opening Traffic = explicit live view */
+            sendTrafficView(true);
+            trafficSyncStart();
           } else if(trafficSyncTimer){
             clearInterval(trafficSyncTimer);
             trafficSyncTimer = null;
@@ -4930,6 +4956,12 @@
           trafficBtn.setAttribute('aria-pressed', show ? 'true' : 'false');
           trafficBtn.setAttribute('aria-label', show ? T('trafficClose') : T('trafficBtn'));
         });
+        window.hkTrafficRecenter = function(){
+          if(!trafficFrame.classList.contains('hk-show')) return;
+          trafficManual = false;
+          sendTrafficView(true);
+          trafficSyncStart();
+        };
       })();
       /* Test hook (same pattern as HKChat): lets the offline harness
          drive the camera math and mode transitions. */
