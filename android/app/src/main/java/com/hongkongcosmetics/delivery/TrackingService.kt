@@ -328,7 +328,6 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 .setDefaults(0)
                 .setSound(null)
                 .setVibrate(null)
-            if (Build.VERSION.SDK_INT >= 29) builder.setSilent(true)
             notification = builder.build()
             cachedNotification = notification
             notificationLiveOn = liveOn
