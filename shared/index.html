@@ -400,6 +400,7 @@
       .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
       .hk-van-photo{position:absolute;left:18px;top:3px;width:21px;height:21px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
       .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
+      #osmMap,#osmMap .maplibregl-canvas{touch-action:none;}
       #speedPill{pointer-events:none;position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
       /* ---------- PLACE SEARCH + LIVE LOCATION + DELIVERY (v4.0) ---------- */
       #searchMsg{margin:10px 2px 0;color:var(--ink-soft);font-size:.98rem;}
@@ -558,6 +559,7 @@
               <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
+                <div style="display:flex;gap:8px;margin-top:8px;"><button type="button" id="petrolBtn" style="flex:1;min-height:44px;border:none;border-radius:999px;background:#fff;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;">⛽ Petrol</button><button type="button" id="parkingBtn" style="flex:1;min-height:44px;border:none;border-radius:999px;background:#fff;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;">🅿️ Parking</button></div>
                 <p id="searchMsg" style="display:none;"></p>
                 <div id="searchResults"></div>
               </div>
@@ -584,6 +586,7 @@
                 <p id="navMsg"></p>
                 <div id="navSteps"></div>
                 <p class="jam-nohours" data-i18n="navNoTraffic">This route is chosen by distance and time — it has no live traffic information.</p>
+                <p class="jam-nohours" data-i18n="navToll">🛣️ Salik / toll may apply on some Dubai roads — check the road signs.</p>
                 <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" class="btn-amber" id="navStartBtn" data-i18n="navStart" style="display:none;">▶ Start navigation</button>
                   <button type="button" class="btn-amber" id="navStopBtn" data-i18n="navStop" style="display:none;">⏹ Stop</button>
@@ -841,7 +844,7 @@
             if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
             var self2 = this;
             this._hkGestureWatchdog = setTimeout(function(){ self2.hkGestureTypes={}; self2.hkGestureActive=false; self2.hkGestureUntil=Date.now()+300; self2._hkManualNotified=false; }, 6000);
-            try{ if(this.gl.stop) this.gl.stop(); }catch(err){}
+            /* v6.4: do NOT gl.stop() here — it killed the pinch/drag gesture itself, so hand zoom/rotate never worked. followOff alone stops GPS fighting. */
             if(!this._hkManualNotified){
               this._hkManualNotified = true;
               if(typeof this.hkOnGesture === 'function'){
@@ -861,7 +864,13 @@
             dragRotate: true, touchPitch: true,
             fadeDuration: 80, collectResourceTiming: false, maxTileCacheSize: 256 /* v3.5: reuse tiles, less re-download */
           });
-          this.gl.touchZoomRotate.enableRotation();
+          try{ this.gl.dragPan.enable(); this.gl.scrollZoom.enable();
+          this.gl.doubleClickZoom.enable(); this.gl.touchZoomRotate.enable();
+          this.gl.touchZoomRotate.enableRotation(); this.gl.dragRotate.enable();
+          if(this.gl.keyboard) this.gl.keyboard.enable();
+          var cv=this.gl.getCanvas&&this.gl.getCanvas(); if(cv) cv.style.touchAction='none';
+          var ct=this.gl.getContainer&&this.gl.getContainer(); if(ct) ct.style.touchAction='none';
+        }catch(err){}
           this.loaded = false;
           this.pending = [];
           this.gl.on('load', function(){
@@ -1446,7 +1455,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 52;
+      var APP_VERSION_CODE = 53;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1490,6 +1499,7 @@
         navLoading: '🔍 Finding the route…',
         navSummary: 'Distance {d} — about {m} minutes',
         navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
+        navToll: '🛣️ Salik / toll may apply on some Dubai roads — check the road signs.',
         trafficBtn: 'Google live traffic',
         trafficClose: 'Back to the delivery map',
         navClose: '✖ Close route',
@@ -1713,6 +1723,7 @@
         navLoading: '🔍 جارٍ البحث عن الطريق…',
         navSummary: 'المسافة {d} — حوالي {m} دقيقة',
         navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
+        navToll: '🛣️ قد تُطبق رسوم سالك على بعض طرق دبي — انتبه للافتات.',
         trafficBtn: 'حركة المرور المباشرة من Google',
         trafficClose: 'عودة إلى خريطة التوصيل',
         navClose: '✖ إغلاق الطريق',
@@ -2289,7 +2300,7 @@
           var m = L.marker([p.lat, p.lng]).addTo(grp);
           m.bindPopup('<strong>' + escHtml(p.name) + '</strong><br />' +
             '<button type="button" class="pin-nav-btn" data-pin-id="' + p.id + '" style="margin:6px 0;padding:8px 12px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button><br />' +
-            '<button type="button" class="pin-del-btn" data-pin-id="' + p.id + '">' + T('pinDelete') + '</button>');
+            '<button type="button" class="pin-del-btn" data-pin-id="' + p.id + '" style="margin:6px 0;padding:10px 16px;border:none;border-radius:8px;background:#c62828;color:#fff;font-weight:800;">🗑 ' + T('pinDelete') + '</button>');
           savedPinMarkers[p.id] = m;
         }
         function openPinDraft(latlng, opts){
@@ -3017,7 +3028,40 @@
             } else if(tries > 40){ clearInterval(iv); }
           }, 150);
         }
+        /* v6.4 free (OSM Overpass): nearest petrol / parking */
+        function doAmenitySearch(amenity, label){
+          var here = (typeof navLastFix !== 'undefined' && navLastFix) ? navLastFix
+                   : ((typeof liveLocPos !== 'undefined' && liveLocPos) ? liveLocPos : null);
+          if(!here){ setSearchMsg('searchOffline'); return; }
+          var seq = ++searchSeq; clearSearchResults(); setSearchMsg('searching');
+          var q = '[out:json][timeout:15];(node["amenity"="' + amenity + '"](around:4000,' +
+            here.lat + ',' + here.lng + ');way["amenity"="' + amenity + '"](around:4000,' +
+            here.lat + ',' + here.lng + '););out center 20;';
+          fetch('https://overpass-api.de/api/interpreter', { method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'data=' + encodeURIComponent(q) })
+            .then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+            .then(function(j){
+              if(seq !== searchSeq) return;
+              var arr = (j.elements || []).map(function(e){
+                var la = e.lat != null ? e.lat : (e.center && e.center.lat);
+                var lo = e.lon != null ? e.lon : (e.center && e.center.lon);
+                if(la == null || lo == null) return null;
+                var nm = (e.tags && (e.tags.name || e.tags.brand)) || label;
+                return { lat: la, lon: lo, name: nm,
+                  display_name: nm + ', ' + (Math.round(navDistM(here,{lat:la,lng:lo})/100)/10) + ' km' };
+              }).filter(Boolean);
+              arr.sort(function(a,b){ return navDistM(here,{lat:a.lat,lng:a.lon}) - navDistM(here,{lat:b.lat,lng:b.lon}); });
+              arr = arr.slice(0, 5);
+              if(!arr.length){ setSearchMsg('searchNone'); return; }
+              setSearchMsg(''); renderSearchResults(arr);
+            }).catch(function(){ if(seq === searchSeq) setSearchMsg('searchOffline'); });
+        }
         (function(){
+          var pb = document.getElementById('petrolBtn');
+          if(pb) pb.addEventListener('click', function(){ doAmenitySearch('fuel', 'Petrol station'); });
+          var kb = document.getElementById('parkingBtn');
+          if(kb) kb.addEventListener('click', function(){ doAmenitySearch('parking', 'Parking'); });
           var inp = document.getElementById('placeSearchInput');
           if(!inp) return;
           inp.addEventListener('input', function(){
@@ -4786,6 +4830,27 @@
          travel once he has actually moved — never jitter at a
          standstill. */
       var hkSpeedShown = 0, hkSpeedTarget = 0, hkSpeedRaf = null, hkSpeedLastT = 0;
+      /* v6.4 speed-limit alert: free OSM maxspeed of the road
+         under the van (Overpass, throttled 20s, only moving).
+         No data = no limit shown, never a guessed limit. */
+      var hkSpeedLimit = null, hkSpeedWarnAt = 0, hkLimitAt = 0, hkLimitKey = '';
+      function hkCheckSpeedLimit(me, kmh){
+        if(!me || kmh < 25 || typeof fetch !== 'function') return;
+        var key = me.lat.toFixed(3) + ',' + me.lng.toFixed(3);
+        if(key === hkLimitKey || Date.now() - hkLimitAt < 20000) return;
+        hkLimitKey = key; hkLimitAt = Date.now();
+        var q = '[out:json][timeout:10];way(around:60,' + me.lat + ',' + me.lng +
+          ')["highway"]["maxspeed"];out tags 5;';
+        fetch('https://overpass-api.de/api/interpreter', { method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'data=' + encodeURIComponent(q) })
+          .then(function(r){ return r.ok ? r.json() : null; })
+          .then(function(j){
+            if(!j || !j.elements || !j.elements.length){ hkSpeedLimit = null; return; }
+            var v = parseInt(j.elements[0].tags.maxspeed, 10);
+            hkSpeedLimit = (isFinite(v) && v >= 20 && v <= 160) ? v : null;
+          }).catch(function(){});
+      }
       function hkSmoothSpeed(kmh){
         hkSpeedTarget = Math.max(0, kmh || 0);
         if(hkSpeedRaf) return;
@@ -4803,7 +4868,15 @@
           if(Math.abs(hkSpeedTarget - hkSpeedShown) < 0.4) hkSpeedShown = hkSpeedTarget;
           var txt = Math.round(hkSpeedShown) + ' km/h';
           var pill = document.getElementById('speedPill');
-          if(pill) pill.textContent = txt;
+          if(pill){
+            var over = hkSpeedLimit && hkSpeedShown > hkSpeedLimit + 5;
+            pill.textContent = txt + (hkSpeedLimit ? (over ? ' ⚠️ limit ' + hkSpeedLimit : ' · limit ' + hkSpeedLimit) : '');
+            pill.style.background = over ? '#c62828' : '';
+            if(over && Date.now() - hkSpeedWarnAt > 60000){
+              hkSpeedWarnAt = Date.now();
+              try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
+            }
+          }
           var sl = document.getElementById('navSpeedLine');
           if(sl) sl.textContent = T('navSpeed') + ': ' + txt;
           if(hkSpeedShown !== hkSpeedTarget && typeof requestAnimationFrame === 'function')
@@ -4830,7 +4903,8 @@
             hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
           }
         }
-        if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh); }
+        if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh);
+        hkCheckSpeedLimit(me, kmh || 0); }
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
@@ -5044,6 +5118,21 @@
               if(typeof renderDelivery === 'function') renderDelivery();
             }
           }
+          else if(e.data.type === 'hk-traffic-pin-delete'){
+            var dlat = Math.round(Number(e.data.lat) * 1e6) / 1e6;
+            var dlng = Math.round(Number(e.data.lng) * 1e6) / 1e6;
+            for(var di = pinArr.length - 1; di >= 0; di--){
+              if(Math.abs(pinArr[di].lat - dlat) < 1e-6 &&
+                 Math.abs(pinArr[di].lng - dlng) < 1e-6){
+                var delId = pinArr[di].id;
+                var si = delStopIds.indexOf(delId);
+                if(si >= 0){ delStopIds.splice(si, 1); saveDelStops(); }
+                deletePin(delId);
+                break;
+              }
+            }
+            if(typeof renderDelivery === 'function') renderDelivery();
+          }
           /* hk-traffic-live: nothing to do — no camera sync exists */
         });
         var mapFullBtn=document.getElementById('mapFullBtn');
@@ -5060,7 +5149,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=59&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=60&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5260,7 +5349,7 @@
         /* Jahid's order: 1 minute for EVERY trigger — manual,
            impact, bang, voice and test mode alike. */
         var seconds = 60;
-        hkSos.active = true; hkSos.sent = false;
+        hkSos.active = true; hkSos.sent = false; hkSos._smsRetried = false;
         hkSos.source = source; hkSos.test = test;
         hkSos.deadline = Date.now() + seconds * 1000;
         hkSos.alertPayload = null;
@@ -5373,6 +5462,13 @@
             : fmt(T('smsTestFail'), { code: code || 'error' });
         } else if(kind === 'alert'){
           var note = document.getElementById('sosSentNote');
+          if(code !== 'ok' && !hkSos._smsRetried && hkSosFamilyCache &&
+             hkSosBridge('smsPermissionState') === 'granted'){
+            hkSos._smsRetried = true; /* one automatic retry — SMS must go */
+            if(hkSosBridge('sendSms', hkSosFamilyCache.phone, hkSosFamilyCache.text) === true){
+              hkSmsWaitStart('alert'); return;
+            }
+          }
           if(code === 'ok'){
             if(note) note.textContent = T(hkSos.test ? 'sosTestSentNote' : 'sosSentNote') + ' ' + T('sosFamilyAutoSent');
           } else {
@@ -5593,7 +5689,7 @@
          A manual OFF during the run is respected until it ends. */
       function hkSosOnFleetState(st){
         var delivering = !!(st && st.delivering);
-        if(delivering && hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){
+        if(hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){ /* v6.4: voice 'help me' listening ON whenever Live ON (permission already granted only) */
           if(hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         }
         if(delivering && !hkBangOn){
