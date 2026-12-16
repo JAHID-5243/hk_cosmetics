@@ -1,0 +1,2043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hong Kong Cosmetics Trading — Smart Delivery Services</title>
+<meta property="og:title" content="Hong Kong Cosmetics Trading — Smart Delivery Services" />
+<meta property="og:description" content="Your delivery is coming — see live where the driver is." />
+<meta property="og:type" content="website" />
+<meta name="description" content="Hong Kong Cosmetics Trading — Smart Delivery Services. Your delivery is coming — see live where the driver is." />
+<link rel="stylesheet" href="maplibre-gl.css" />
+<style>
+  /* v2.0: same Google-Maps-like map on all three surfaces
+     (driver app, customer viewer, GM panel) — MapLibre GL bundled
+     locally, free OpenStreetMap tiles, big round controls on the
+     right like the driver app: + / − / compass / blue live button. */
+  .hk-marker{position:absolute;left:0;top:0;will-change:transform;transition:none;background:none;border:none;cursor:pointer;}
+  .maplibregl-marker{transition:none !important;}
+  .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
+  .maplibregl-popup-close-button{font-size:1.3rem;padding:2px 8px;}
+  /* v3.0: 3D Hiace van marker (no badge circle, like Google Maps vehicle) */
+  .hk-truck-badge{width:88px;height:88px;background:none;border:none;display:flex;align-items:center;justify-content:center;}
+  .hk-truck-badge.purple{}
+  .hk-truck-badge.off{filter:grayscale(1);opacity:.55;}
+  .hk-truck-rot{display:flex;align-items:center;justify-content:center;transition:transform .45s ease;}
+  .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
+  .hk-van-photo{position:absolute;left:18px;top:3px;width:21px;height:21px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
+  .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
+  .hk-person-badge{width:38px;height:38px;border-radius:50%;background:#fff;border:3px solid #0b5fa5;box-shadow:0 0 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1;}
+  .hk-person-badge.off{filter:grayscale(1);opacity:.55;}
+  .hk-map-ctls{position:absolute;top:12px;inset-inline-end:12px;z-index:5;display:flex;flex-direction:column;gap:8px;align-items:center;}
+  .hk-ctl{width:44px;height:44px;border-radius:50%;border:none;background:#fff;color:#173a35;font-size:22px;font-weight:700;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit;}
+  .hk-ctl:active{background:#e3effa;}
+  .hk-ctl .hk-compass-needle{display:block;font-size:20px;transition:transform .2s ease;}
+  .hk-ctl-live{width:48px;height:48px;background:#1a73e8;color:#fff;font-size:22px;}
+  .hk-ctl-live.hk-off{background:#fff;color:#1a73e8;}
+  .hk-ctl-live:active{background:#1557b0;color:#fff;}
+</style>
+<style>
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f2f7f6;color:#173a35;}
+  header{background:#0b5fa5;color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;}
+  header .hdr-logo{width:42px;height:42px;border-radius:11px;border:2px solid rgba(255,255,255,.85);}
+  header h1{font-size:1.3rem;margin:0;}
+  #connCount{font-size:1.15rem;font-weight:800;background:rgba(255,255,255,.16);padding:5px 14px;border-radius:999px;}
+  #fleetPins{font-size:1.05rem;font-weight:700;background:rgba(255,255,255,.16);padding:5px 14px;border-radius:999px;}
+  #panelMsg{font-size:.95rem;opacity:.9;}
+  #userBox{margin-inline-start:auto;display:flex;align-items:center;gap:10px;font-size:.95rem;}
+  #userEmail{font-weight:700;}
+  #adminUid{font-size:.78rem;color:rgba(255,255,255,.78);}
+  #signOutBtn{background:#fff;color:#0b5fa5;border:none;border-radius:999px;padding:7px 16px;font-weight:800;cursor:pointer;font-size:.95rem;}
+  #signOutBtn:hover{background:#e3effa;}
+  #changePwBtn{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.85);border-radius:999px;padding:6px 15px;font-weight:800;cursor:pointer;font-size:.95rem;}
+  #changePwBtn:hover{background:rgba(255,255,255,.16);}
+  /* ---- v2.2: password self-service (forgot + change) ---- */
+  #pwCard{display:none;max-width:900px;margin:14px auto 0;padding:0 14px;}
+  #pwCard .pw-inner{background:#fff;border:1px solid #d7e5e2;border-radius:14px;padding:16px 18px;}
+  #pwCard h3{margin:0 0 6px;font-size:1.15rem;color:#0b3d66;}
+  #pwCard label{display:block;font-weight:700;font-size:.95rem;margin:12px 0 5px;}
+  #pwCard input{width:100%;max-width:420px;padding:12px;border:1px solid #b9cfd6;border-radius:10px;font-size:1.05rem;}
+  #pwCard .pw-btns{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  #pwSaveBtn{padding:12px 26px;border:none;border-radius:10px;background:#0b5fa5;color:#fff;font-weight:800;font-size:1.02rem;cursor:pointer;}
+  #pwCancelBtn{padding:12px 22px;border:1.5px solid #b9cfd6;border-radius:10px;background:#fff;color:#173a35;font-weight:800;font-size:1.02rem;cursor:pointer;}
+  #pwMsg{display:none;font-weight:700;margin-top:13px;font-size:.97rem;}
+  .lang-bar{display:flex;gap:6px;flex-wrap:wrap;}
+  .lang-btn{padding:7px 14px;border:1.5px solid #b9cfd6;border-radius:999px;background:#fff;color:#173a35;font-weight:800;font-family:inherit;font-size:.92rem;cursor:pointer;}
+  .lang-btn.sel{border-color:#0b5fa5;background:#e3effa;color:#0b5fa5;}
+  header .lang-btn{background:transparent;border-color:rgba(255,255,255,.85);color:#fff;}
+  header .lang-btn.sel{background:#fff;color:#0b5fa5;}
+  #loginLangBar{justify-content:center;margin:0 0 6px;}
+  #forgotBtn{display:block;width:100%;margin-top:14px;padding:6px;border:none;background:none;color:#0b5fa5;font-weight:800;font-size:.98rem;cursor:pointer;text-decoration:underline;}
+  #loginOk{display:none;color:#1e6b34;background:#e8f3e2;border:1px solid #b7d9a8;border-radius:10px;padding:9px 11px;margin-top:14px;font-size:.95rem;font-weight:700;}
+  #fleetMap{position:relative;height:52vh;min-height:320px;background:#dfeae8;overflow:hidden;}
+  #fleetList{max-width:900px;margin:0 auto;padding:14px 14px 30px;}
+  .person{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #d7e5e2;border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer;}
+  /* ---- v1.2: customer chats oversight + office reply ---- */
+  .chats{flex-basis:100%;border-top:1px solid #e3eeeb;margin-top:10px;padding-top:10px;cursor:default;}
+  .chats-toggle{background:#eef4fb;color:#0b5fa5;border:1px solid #c3d9ef;border-radius:999px;padding:6px 14px;font-weight:800;cursor:pointer;font-size:.92rem;}
+  .chats-toggle:hover{background:#dfeefc;}
+  .chat-thread{margin-top:10px;}
+  .chat-thread-head{font-weight:800;font-size:.95rem;margin-bottom:5px;}
+  .chat-msgs{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow-y:auto;padding:2px;}
+  .chat-msg{max-width:82%;padding:8px 11px;border-radius:14px;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;}
+  .chat-msg .cm-who{display:block;font-size:.74rem;font-weight:800;opacity:.75;margin-bottom:2px;}
+  .chat-msg .cm-time{display:block;font-size:.7rem;opacity:.6;margin-top:3px;}
+  .chat-msg .cm-orig{display:block;font-size:.82em;opacity:.72;margin-top:3px;}
+  .cm-cust{align-self:flex-start;background:#f2f6f5;border:1px solid #d7e5e2;border-start-start-radius:4px;}
+  .cm-drv{align-self:flex-start;background:#e3effa;border:1px solid #bcd6f2;border-start-start-radius:4px;}
+  .cm-gm{align-self:flex-end;background:#e8f3e2;border:1px solid #b7d9a8;border-end-end-radius:4px;}
+  .chat-empty{color:#4c6660;font-size:.93rem;padding:3px 2px;}
+  .chat-sendrow{display:flex;gap:8px;margin-top:8px;}
+  .chat-input{flex:1;box-sizing:border-box;padding:10px 11px;border:1.5px solid #b9cfd6;border-radius:10px;font-size:.97rem;font-family:inherit;}
+  .chat-sendbtn{padding:10px 18px;border:none;border-radius:10px;font-weight:800;font-family:inherit;font-size:.97rem;cursor:pointer;background:#0b5fa5;color:#fff;}
+  .person:hover{border-color:#0b5fa5;}
+  .person .ic{font-size:1.7rem;line-height:1;}
+  .person .nm{font-weight:800;font-size:1.08rem;}
+  .person .meta{color:#4c6660;font-size:.95rem;margin-top:2px;}
+  .person .st{margin-inline-start:auto;text-align:end;font-weight:700;}
+  .person .st small{display:block;font-weight:600;color:#4c6660;}
+  .person.off{opacity:.55;}
+  .rm-btn{flex:none;background:#fdf0ef;color:#b03a2e;border:1px solid #e5b6b1;border-radius:999px;padding:6px 13px;font-weight:700;cursor:pointer;font-size:.88rem;}
+  .rm-btn:hover{background:#fbe0dd;}
+  .fleet-marker{font-size:26px;line-height:26px;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.4);}
+  .fleet-marker.off{filter:grayscale(1);opacity:.5;}
+  /* v2.4: customer emoji-face feedback (average per driver + recent list) */
+  #feedbackBox{max-width:900px;margin:0 auto;padding:0 14px 34px;}
+  .fb-card{background:#fff;border:1px solid #d7e5e2;border-radius:14px;padding:14px 16px;}
+  .fb-card h3{margin:0 0 10px;font-size:1.15rem;}
+  .fb-row{border-top:1px solid #e3eeeb;padding:9px 2px;}
+  .fb-row:first-of-type{border-top:none;}
+  .fb-face{font-size:1.5rem;line-height:1;}
+  .fb-who{font-weight:800;}
+  .fb-when{color:#4c6660;font-size:.88rem;}
+  .fb-comment{margin-top:3px;overflow-wrap:anywhere;}
+  .empty-note{text-align:center;color:#4c6660;padding:26px 10px;font-size:1.05rem;}
+  /* Accident Alert banners: flashing red (active) / grey (test) */
+  #alertBox{max-width:900px;margin:0 auto;padding:14px 14px 0;}
+  .alert-banner{border-radius:16px;padding:16px 18px;margin-bottom:12px;color:#fff;}
+  .alert-banner.active{background:#b71c1c;animation:alertFlash 1s steps(2,start) infinite;}
+  .alert-banner.test{background:#607d8b;}
+  @keyframes alertFlash{50%{background:#e53935;}}
+  .alert-banner h3{margin:0 0 6px;font-size:1.35rem;}
+  .alert-banner .alert-meta{font-weight:700;font-size:1.02rem;line-height:1.5;}
+  .alert-btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+  .alert-btns a,.alert-btns button{
+    border:none;border-radius:12px;padding:13px 20px;font-weight:800;font-size:1.05rem;
+    font-family:inherit;cursor:pointer;text-decoration:none;display:inline-block;}
+  .alert-call{background:#fff;color:#b71c1c;}
+  .alert-wa{background:#25d366;color:#fff;}
+  .alert-map{background:#0b5fa5;color:#fff;}
+  .alert-resolve{background:transparent;color:#fff;border:2px solid #fff !important;}
+  /* ---- GM login card (the ONLY thing visible while signed out) ---- */
+  #loginView{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#0b5fa5,#083d6b);}
+  .login-card{background:#fff;border-radius:20px;padding:30px 28px;max-width:380px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center;}
+  .login-card img{width:76px;height:76px;border-radius:18px;}
+  .login-card h2{margin:14px 0 2px;font-size:1.35rem;color:#0b3d66;}
+  .login-card .sub{color:#4c6660;margin:0 0 20px;font-size:.98rem;}
+  .login-card label{display:block;text-align:start;font-weight:700;font-size:.92rem;margin:12px 0 5px;color:#173a35;}
+  .login-card input{width:100%;padding:12px;border:1px solid #b9cfd6;border-radius:10px;font-size:1rem;}
+  .login-card button{width:100%;margin-top:20px;padding:13px;border:none;border-radius:10px;background:#0b5fa5;color:#fff;font-weight:800;font-size:1.05rem;cursor:pointer;}
+  .login-card button:hover{background:#083d6b;}
+  #loginError{display:none;color:#b03a2e;font-weight:700;margin-top:14px;font-size:.95rem;}
+  #loginNote{display:none;color:#7a5b00;background:#fdf6e0;border:1px solid #ecd9a0;border-radius:10px;padding:9px 11px;margin-top:14px;font-size:.93rem;}
+</style>
+</head>
+<body>
+
+<!-- Signed-out view: ONLY this card. No map, no list, no fleet data
+     is fetched until the GM has signed in. -->
+<section id="loginView">
+  <form class="login-card" id="loginForm">
+    <img src="logo.png" alt="HK Cosmetics" />
+    <h2>Hong Kong Cosmetics Trading<br><span style="font-size:.8em;">Smart Delivery Services</span></h2>
+    <div class="lang-bar" id="loginLangBar">
+      <button type="button" class="lang-btn" data-plang="en">English</button>
+      <button type="button" class="lang-btn" data-plang="ar">العربية</button>
+      <button type="button" class="lang-btn" data-plang="zh">中文</button>
+    </div>
+    <p class="sub" data-i18n="loginSub">Fleet Panel — GM sign in</p>
+    <label for="loginEmail" data-i18n="email">Email</label>
+    <input id="loginEmail" type="email" autocomplete="username" required />
+    <label for="loginPassword" data-i18n="password">Password</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required />
+    <button type="submit" id="loginBtn" data-i18n="signIn">Sign in</button>
+    <button type="button" id="forgotBtn" data-i18n="forgot">Forgot password?</button>
+    <div id="loginError"></div>
+    <div id="loginOk"></div>
+    <div id="loginNote"></div>
+  </form>
+</section>
+
+<!-- Signed-in view: the fleet itself. -->
+<div id="appView" style="display:none">
+  <header>
+    <img class="hdr-logo" src="logo.png" alt="HK Cosmetics" />
+    <h1>🚚 Hong Kong Cosmetics Trading<br><span style="font-size:.78em;font-weight:700;">Smart Delivery Services</span></h1>
+    <div id="connCount">Connected now: 0</div>
+    <div id="fleetPins">Pins today: 0</div>
+    <div id="panelMsg" data-i18n="loading">Loading…</div>
+    <div class="lang-bar" id="hdrLangBar">
+      <button type="button" class="lang-btn" data-plang="en">English</button>
+      <button type="button" class="lang-btn" data-plang="ar">العربية</button>
+      <button type="button" class="lang-btn" data-plang="zh">中文</button>
+    </div>
+    <div id="userBox"><span id="userEmail"></span><button type="button" id="changePwBtn" data-i18n="changePw">Change password</button><button type="button" id="signOutBtn" data-i18n="signOut">Sign out</button><span id="adminUid"></span></div>
+  </header>
+  <div id="pwCard"><div class="pw-inner">
+    <h3 data-i18n="changePw">Change password</h3>
+    <label for="pwCurrent" data-i18n="pwCurrent">Current password</label>
+    <input id="pwCurrent" type="password" autocomplete="current-password" />
+    <label for="pwNew" data-i18n="pwNew">New password (at least 6 characters)</label>
+    <input id="pwNew" type="password" autocomplete="new-password" />
+    <label for="pwConfirm" data-i18n="pwConfirm">Type the new password again</label>
+    <input id="pwConfirm" type="password" autocomplete="new-password" />
+    <div class="pw-btns"><button type="button" id="pwSaveBtn" data-i18n="pwSave">Save new password</button><button type="button" id="pwCancelBtn" data-i18n="cancel">Cancel</button></div>
+    <div id="pwMsg"></div>
+  </div></div>
+  <div id="alertBox"></div>
+  <div id="fleetMap"></div>
+  <div id="fleetList"></div>
+  <div id="feedbackBox"></div>
+</div>
+
+<script src="maplibre-gl.js"></script>
+<script src="../hk-traffic.js"></script>
+<script>
+  /* v2.0 MAP ENGINE (viewer + panel): MapLibre GL bundled locally
+     (no CDN), the same engine + look as the driver app since v1.8.
+     The pages' map code was written against a small slice of the
+     Leaflet API; this compatibility layer provides that slice on
+     MapLibre so every existing flow (glide, route line, popups,
+     chat, fleet list) keeps working — while the map gains finger
+     rotate + tilt, smooth zoom and a truck that faces its travel
+     direction. Zoom note: MapLibre zoom = Leaflet zoom - 1. */
+  (function(){
+    if(typeof maplibregl === 'undefined') return;
+    var lineSeq = 0;
+    function toLngLat(latlng){
+      if(Array.isArray(latlng)) return [latlng[1], latlng[0]];
+      return [latlng.lng, latlng.lat];
+    }
+    function MapWrap(id){
+      var self = this;
+      this.handlers = { click: [], popupopen: [] };
+      this.currentPopup = null;
+      this.hkOnGesture = null;
+      this.hkGestureActive = false; this.hkGestureUntil = 0; this.hkOnGestureEnd = null;
+          this.hkGestureTypes = {}; this.hkUserZoom = null; /* pinch/button zoom the user chose: follow must never restore the old zoom */  /* user drag/zoom/rotate/pitch */
+      this.hkOnRotate = null;   /* bearing changed (compass + truck facing) */
+      this.gl = new maplibregl.Map({
+        container: id,
+        style: { version: 8, sources: {}, layers: [
+          { id: 'hk-bg', type: 'background', paint: { 'background-color': '#e9e5db' } }
+        ] },
+        center: [55.35, 25.27], zoom: 9,
+        maxZoom: 19, minZoom: 3, maxPitch: 60,
+        attributionControl: { compact: true },
+        dragRotate: true, touchPitch: true,
+        fadeDuration: 80, collectResourceTiming: false, maxTileCacheSize: 256 /* v3.5: reuse tiles, less re-download */
+      });
+      if(this.gl.touchZoomRotate && this.gl.touchZoomRotate.enableRotation)
+        this.gl.touchZoomRotate.enableRotation();
+      this.loaded = false;
+      this.pending = [];
+      this.gl.on('load', function(){
+        self.loaded = true;
+        var q = self.pending; self.pending = [];
+        q.forEach(function(fn){ try{ fn(); }catch(e){} });
+      });
+      this.gl.on('click', function(e){
+        /* Our own short-tap detector below emits first on touch;
+           swallow MapLibre's duplicate click for that same tap. */
+        if(self._hkTapSuppressUntil && Date.now() < self._hkTapSuppressUntil) return;
+        var ev = { latlng: { lat: e.lngLat.lat, lng: e.lngLat.lng } };
+        self.handlers.click.forEach(function(fn){ try{ fn(ev); }catch(err){} });
+      });
+      /* Hand tap-to-pin: a real finger tap often moves a few px,
+         enough for MapLibre to start a drag and swallow its click,
+         so no pin dropped. Detect a SHORT single-finger tap on the
+         map canvas itself (markers, search bar, controls and popups
+         sit above the canvas and never reach this) and emit the
+         same click. Drag (>14px), pinch (second finger) and
+         long-press (>550ms) never emit. */
+      (function(){
+        var canvas = null;
+        try{ canvas = self.gl.getCanvas && self.gl.getCanvas(); }catch(err){}
+        if(!canvas || !canvas.addEventListener) return;
+        var tap = null;
+        function xy(ev){
+          var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+          return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+        }
+        function start(id, p){
+          if(tap){ tap.multi = true; return; }
+          tap = { id: id, x: p.x, y: p.y, at: Date.now(), moved: false, multi: false };
+        }
+        function move(id, p){
+          if(tap && tap.id === id &&
+             (Math.abs(p.x - tap.x) > 14 || Math.abs(p.y - tap.y) > 14)) tap.moved = true;
+        }
+        function end(id, p){
+          if(!tap || tap.id !== id) return;
+          var t = tap; tap = null;
+          if(t.multi || t.moved || Date.now() - t.at > 550 ||
+             Math.abs(p.x - t.x) > 14 || Math.abs(p.y - t.y) > 14) return;
+          try{
+            var ll = self.gl.unproject([p.x, p.y]);
+            self._hkTapSuppressUntil = Date.now() + 700;
+            var ev = { latlng: { lat: ll.lat, lng: ll.lng } };
+            self.handlers.click.forEach(function(fn){ try{ fn(ev); }catch(err){} });
+          }catch(err){}
+        }
+        function cancel(id){ if(tap && (id == null || tap.id === id)) tap = null; }
+        if(typeof window !== 'undefined' && window.PointerEvent){
+          canvas.addEventListener('pointerdown', function(ev){
+            if(ev.button != null && ev.button > 0) return;
+            start(ev.pointerId, xy(ev));
+          });
+          canvas.addEventListener('pointermove', function(ev){ move(ev.pointerId, xy(ev)); });
+          canvas.addEventListener('pointerup', function(ev){ end(ev.pointerId, xy(ev)); });
+          canvas.addEventListener('pointercancel', function(ev){ cancel(ev.pointerId); });
+        } else {
+          canvas.addEventListener('touchstart', function(ev){
+            for(var i = 0; i < ev.changedTouches.length; i++)
+              start(ev.changedTouches[i].identifier, xy(ev.changedTouches[i]));
+          }, { passive: true });
+          canvas.addEventListener('touchmove', function(ev){
+            for(var i = 0; i < ev.changedTouches.length; i++)
+              move(ev.changedTouches[i].identifier, xy(ev.changedTouches[i]));
+          }, { passive: true });
+          canvas.addEventListener('touchend', function(ev){
+            for(var i = 0; i < ev.changedTouches.length; i++)
+              end(ev.changedTouches[i].identifier, xy(ev.changedTouches[i]));
+          }, { passive: true });
+          canvas.addEventListener('touchcancel', function(){ cancel(null); }, { passive: true });
+        }
+      })();
+      ['dragstart','zoomstart','rotatestart','pitchstart'].forEach(function(evName){
+        self.gl.on(evName, function(e){
+          if(e && e.originalEvent){
+            /* Pinch/drag wins instantly: kill any follow-camera ease
+               so it cannot fight the fingers or restore the old view. */
+            self.hkGestureTypes[evName.replace('start','')] = true;
+            self.hkGestureActive = true;
+            self.hkGestureUntil = Date.now() + 4000;
+            if(self._hkGestureWatchdog) clearTimeout(self._hkGestureWatchdog);
+            self._hkGestureWatchdog = setTimeout(function(){ self.hkGestureTypes={}; self.hkGestureActive=false; self.hkGestureUntil=Date.now()+300; }, 6000);
+            try{ if(self.gl.stop) self.gl.stop(); }catch(err){}
+            if(typeof self.hkOnGesture === 'function'){
+              try{ self.hkOnGesture(evName); }catch(err){}
+            }
+          }
+        });
+      });
+      self.gl.on('zoom', function(){
+        if(self.hkGestureActive){
+          try{ self.hkUserZoom = self.gl.getZoom(); }catch(err){}
+        }
+      });
+      ['dragend','zoomend','rotateend','pitchend'].forEach(function(evName){
+        self.gl.on(evName, function(e){
+          var kind = evName.replace('end','');
+          /* MapLibre may omit originalEvent on the final end event
+             after touchend; a tracked gesture type is enough. */
+          if(self.hkGestureTypes[kind] || (e && e.originalEvent)){
+            delete self.hkGestureTypes[kind];
+            try{ self.hkUserZoom = self.gl.getZoom(); }catch(err){}
+            self.hkGestureActive = Object.keys(self.hkGestureTypes).length > 0;
+            self.hkGestureUntil = Date.now() + 2500;
+            if(typeof self.hkOnGestureEnd === 'function'){
+              try{ self.hkOnGestureEnd(evName); }catch(err){}
+            }
+          }
+        });
+      });
+      this.gl.on('rotate', function(){
+        if(typeof self.hkOnRotate === 'function'){
+          try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
+        }
+      });
+    }
+    MapWrap.prototype.whenLoaded = function(fn){
+      if(this.loaded) fn(); else this.pending.push(fn);
+    };
+    MapWrap.prototype.on = function(ev, fn){
+      if(this.handlers[ev]) this.handlers[ev].push(fn);
+      return this;
+    };
+    MapWrap.prototype.setView = function(latlng, zoom){
+        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+      try{ this.gl.jumpTo({ center: toLngLat(latlng), zoom: (zoom || 15) - 1,
+        bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }catch(e){}
+      return this;
+    };
+    MapWrap.prototype.flyTo = function(latlng, zoom, opts){
+        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+      var dur = (opts && opts.duration) ? opts.duration * 1000 : 700;
+      try{
+        if(this.loaded) this.gl.flyTo({ center: toLngLat(latlng), zoom: (zoom || 16) - 1,
+          bearing: this.hkBearing(), pitch: this.hkPitch(),
+          padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: dur, essential: true });
+        else this.setView(latlng, zoom);
+      }catch(e){ this.setView(latlng, zoom); }
+      return this;
+    };
+    MapWrap.prototype.getZoom = function(){
+      try{ return this.gl.getZoom() + 1; }catch(e){ return 15; }
+    };
+    MapWrap.prototype.fitBounds = function(bounds, opts){
+        this.hkUserZoom = null; /* explicit jump/fit replaces the user's zoom choice */
+      if(!bounds) return this;
+      var west, east, south, north;
+      if(Array.isArray(bounds)){
+        west = 180; east = -180; south = 90; north = -90;
+        bounds.forEach(function(p){
+          var lat = Array.isArray(p) ? p[0] : p.lat, lng = Array.isArray(p) ? p[1] : p.lng;
+          if(lng < west) west = lng; if(lng > east) east = lng;
+          if(lat < south) south = lat; if(lat > north) north = lat;
+        });
+      } else { west = bounds.west; east = bounds.east; south = bounds.south; north = bounds.north; }
+      var pad = (opts && opts.padding) ? (Array.isArray(opts.padding) ? opts.padding[0] : opts.padding) : 40;
+      try{
+        this.gl.fitBounds([[west, south], [east, north]],
+          { padding: pad, duration: 600, bearing: 0, pitch: 0, essential: true });
+      }catch(e){}
+      return this;
+    };
+    MapWrap.prototype.invalidateSize = function(){
+      if(this.hkGestureActive) return this;
+      try{ this.gl.resize(); }catch(e){}
+      return this;
+    };
+    MapWrap.prototype.closePopup = function(){
+      if(this.currentPopup){ try{ this.currentPopup.remove(); }catch(e){} this.currentPopup = null; }
+      return this;
+    };
+    MapWrap.prototype.removeLayer = function(layer){
+      if(!layer) return this;
+      try{ layer._removeFrom(this); }catch(e){}
+      return this;
+    };
+    MapWrap.prototype.hkEaseCamera = function(cam){
+      if(!cam.force && (this.hkGestureActive || Date.now() < this.hkGestureUntil)) return;
+      try{
+        this.gl.easeTo({
+          center: [cam.lng, cam.lat],
+          zoom: (!cam.forceZoom && this.hkUserZoom != null) ? this.hkUserZoom : ((typeof cam.zoom === 'number') ? cam.zoom : this.gl.getZoom()), /* follow centres the marker only; user's pinch/button zoom stays */
+          bearing: (typeof cam.bearing === 'number') ? cam.bearing : this.hkBearing(),
+          pitch: (typeof cam.pitch === 'number') ? cam.pitch : this.hkPitch(),
+          padding: { top: cam.paddingTop || 0, bottom: 0, left: 0, right: 0 },
+          duration: cam.duration || 900, essential: true,
+          easing: cam.linear ? function(t){ return t; } : undefined
+        });
+      }catch(e){}
+    };
+    MapWrap.prototype.hkZoomBy = function(delta){
+      try{ var z = (this.hkUserZoom != null ? this.hkUserZoom : this.gl.getZoom()) + delta; try{ z = Math.max(this.gl.getMinZoom(), Math.min(this.gl.getMaxZoom(), z)); }catch(e2){} this.hkUserZoom = z; this.gl.easeTo({ zoom: z, duration: 300, essential: true }); }catch(e){}
+    };
+        MapWrap.prototype.hkClearUserZoom = function(){ this.hkUserZoom = null; };
+    MapWrap.prototype.hkBearing = function(){
+      try{ return (typeof this.gl.getBearing === 'function') ? this.gl.getBearing() : 0; }catch(e){ return 0; }
+    };
+    MapWrap.prototype.hkPitch = function(){
+      try{ return (typeof this.gl.getPitch === 'function') ? this.gl.getPitch() : 0; }catch(e){ return 0; }
+    };
+    MapWrap.prototype.hkNorthUp = function(){
+      var c = null;
+      try{ c = this.gl.getCenter(); }catch(e){}
+      if(!c) return;
+      this.hkGestureUntil = 0; this.hkEaseCamera({ lat: c.lat, lng: c.lng, bearing: 0, pitch: 0, duration: 500, force: true });
+    };
+
+    function TileLayer(url, opts){
+      this.url = url; this.opts = opts || {};
+      this.handlers = { tileload: [], tileerror: [] };
+    }
+    TileLayer.prototype.on = function(ev, fn){
+      if(this.handlers[ev]) this.handlers[ev].push(fn);
+      return this;
+    };
+    TileLayer.prototype.addTo = function(map){
+      var self = this;
+      map.whenLoaded(function(){
+        if(!map.gl.getSource('hk-osm')){
+          map.gl.addSource('hk-osm', {
+            type: 'raster', tiles: [self.url], tileSize: 256,
+            maxzoom: self.opts.maxZoom || 18,
+            attribution: '© OpenStreetMap contributors'
+          });
+          map.gl.addLayer({ id: 'hk-osm-layer', type: 'raster', source: 'hk-osm' });
+        }
+      });
+      return this;
+    };
+    TileLayer.prototype._removeFrom = function(){};
+
+    function Marker(latlng, opts){
+      this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+      this.opts = opts || {};
+      this.map = null; this.group = null; this.popupHtml = null; this.popup = null;
+      this.rotation = null; /* v2.0: truck facing, degrees clockwise from north */
+      this.el = document.createElement('div');
+      this.el.className = 'hk-marker';
+      if(this.opts.interactive === false) this.el.style.pointerEvents = 'none';
+      if(typeof this.opts.zIndexOffset === 'number') this.el.style.zIndex = String(500 + this.opts.zIndexOffset);
+      this._renderIcon();
+      var self = this;
+      this.el.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        if(typeof self.opts.onClick === 'function'){ try{ self.opts.onClick(); }catch(e){} }
+        if(self.popupHtml) self.openPopup();
+      });
+      this.glMarker = null;
+    }
+    Marker.prototype._renderIcon = function(){
+      var icon = this.opts.icon;
+      /* v1.9 lesson: NEVER wipe MapLibre's own classes — the icon
+         swap deleting 'maplibregl-marker' pinned the truck to the
+         map's left edge, off the road and off the line. */
+      var keep = [];
+      if(this.el.classList){
+        for(var i = 0; i < this.el.classList.length; i++){
+          var c = this.el.classList[i];
+          if(c.indexOf('maplibregl-') === 0) keep.push(c);
+        }
+      }
+      if(icon && icon.html){
+        this.el.innerHTML = icon.html;
+        this.el.className = 'hk-marker' + (icon.className ? ' ' + icon.className : '') +
+          (keep.length ? ' ' + keep.join(' ') : '');
+      } else {
+        this.el.innerHTML = '<div class="hk-default-pin">📍</div>';
+        this.el.className = 'hk-marker' + (keep.length ? ' ' + keep.join(' ') : '');
+      }
+      this._applyRotation();
+    };
+    /* v2.0: rotate ONLY the inner truck glyph (the badge circle
+       stays put), shortest-arc via CSS transition on .hk-truck-rot.
+       Callers pass heading - mapBearing so the front points along
+       the road however the user has rotated the map. */
+    Marker.prototype._applyRotation = function(){
+      if(this.rotation == null || !this.el.querySelector) return;
+      var rot = this.el.querySelector('.hk-truck-rot');
+      if(rot) rot.style.transform = 'rotate(' + this.rotation + 'deg)';
+    };
+    Marker.prototype.setRotation = function(deg){
+      if(typeof deg !== 'number' || !isFinite(deg)) return this;
+      var next = ((deg % 360) + 360) % 360;
+      if(this.rotation != null){
+        /* keep turning the short way round (350 -> 10 is +20, not -340) */
+        var diff = ((next - this.rotation + 540) % 360) - 180;
+        next = this.rotation + diff;
+      }
+      this.rotation = next;
+      this._applyRotation();
+      return this;
+    };
+    Marker.prototype._ensureGl = function(){
+      if(this.glMarker || !this.map) return;
+      var anchor = (this.opts.icon && this.opts.icon.html) ? 'center' : 'bottom';
+      var off = [0,0], ic = this.opts.icon;
+      if(ic && ic.iconSize && ic.iconAnchor) off = [ic.iconSize[0]/2-ic.iconAnchor[0], ic.iconSize[1]/2-ic.iconAnchor[1]];
+      this.glMarker = new maplibregl.Marker({ element: this.el, anchor: anchor, offset: off })
+        .setLngLat([this.latlng.lng, this.latlng.lat])
+        .addTo(this.map.gl);
+    };
+    Marker.prototype.addTo = function(target){
+      if(target && target.isLayerGroup){
+        this.group = target;
+        target.markers.push(this);
+        if(target.map){ this.map = target.map; this._ensureGl(); }
+      } else {
+        this.map = target;
+        this._ensureGl();
+      }
+      return this;
+    };
+    Marker.prototype.setLatLng = function(latlng){
+      this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+      if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
+      return this;
+    };
+    /* Smooth vehicle movement — spring dead reckoning.
+       Velocity is estimated from successive fixes and the marker
+       keeps rolling past the last fix with gently decaying
+       velocity (no hard freeze between GPS/publish gaps). A
+       critically-damped spring with velocity feed-forward moves
+       the marker every animation frame, so its own velocity is
+       continuous: a new fix never makes it jump, reverse sharply
+       or stop-start like Google Maps' arrow. Duplicate poll
+       targets do not restart anything. Big jumps (>2 km) snap. */
+    Marker.prototype.setLatLngSmooth = function(latlng, durMs, onStep){
+      var to = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+      var from = this.latlng;
+      if(!from || typeof requestAnimationFrame !== 'function'){ return this.setLatLng(to); }
+      var cosLat = Math.cos(from.lat*Math.PI/180);
+      function distM(a,b){ var dLat=(b.lat-a.lat)*111320, dLng=(b.lng-a.lng)*111320*cosLat; return Math.sqrt(dLat*dLat+dLng*dLng); }
+      if(distM(from,to) > 2000){
+        if(this._glideId!=null) cancelAnimationFrame(this._glideId);
+        this._glideId=null; this._drVel=null; this._drSpringVel=null; this._drFix=null; this._drFixAt=0;
+        return this.setLatLng(to);
+      }
+      var now=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
+      if(onStep) this._glideCb=onStep;
+      if(this._drFix && distM(this._drFix,to) < 0.5){
+        /* Repeated stopped fix: decay velocity hard and reset the
+           extrapolation clock, otherwise the van keeps driving
+           past the stop point toward fix+vel*9s. */
+        var ddt = (this._drFixAt != null) ? Math.max(0, now - this._drFixAt) : 0;
+        if(this._drVel){ var dcy = Math.exp(-ddt/450);
+          this._drVel = { lat:this._drVel.lat*dcy, lng:this._drVel.lng*dcy }; }
+        this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now; this._glideTo = to;
+      } else
+      if(this._drFix && this._drFixAt != null){
+        var dtFix = now - this._drFixAt;
+        var dFix = distM(this._drFix,to);
+        if(dtFix >= 250 && dtFix <= 30000){
+          var spd = dFix/(dtFix/1000); /* m/s */
+          if(spd <= 45){ /* ignore GPS teleports */
+            var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
+            if(spd < 1.5){
+              var decay = Math.exp(-dtFix/500);
+              this._drVel = this._drVel
+                ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
+            } else {
+              var w = Math.max(0.35, Math.min(0.75, dtFix/(dtFix+1200)));
+              this._drVel = this._drVel
+                ? { lat:this._drVel.lat*(1-w)+iv.lat*w, lng:this._drVel.lng*(1-w)+iv.lng*w }
+                : iv;
+            }
+          }
+        }
+      }
+      this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now;
+      this._glideTo = to;
+      if(!this._drSpringVel) this._drSpringVel = this._drVel
+        ? { lat:this._drVel.lat, lng:this._drVel.lng } : { lat:0, lng:0 };
+      var self=this;
+      if(this._glideId==null){
+        var lastT = now;
+        var step=function(t){
+          self._glideId=null;
+          var dt = Math.min(100, Math.max(1, t-lastT)); lastT=t;
+          var cur = self.latlng; if(!cur || !self._drFix) return;
+          var age = Math.max(0, t - self._drFixAt);
+          /* Extrapolated target: integral of velocity decaying
+             with tau 9 s. Derivative is full speed at the fix and
+             eases down only if fixes stop arriving — continuous,
+             bounded, never a sudden freeze or runaway. */
+          var decayF = Math.exp(-age/9000);
+          var ext = Math.min(3000, 9000*(1-decayF)); /* cap invented travel past last fix */
+          var want = self._drVel
+            ? { lat:self._drFix.lat+self._drVel.lat*ext, lng:self._drFix.lng+self._drVel.lng*ext }
+            : self._drFix;
+          var wantVel = self._drVel
+            ? { lat:self._drVel.lat*decayF, lng:self._drVel.lng*decayF }
+            : { lat:0, lng:0 };
+          /* Critically-damped spring (tau 420 ms) in substeps.
+             Feed-forward of target velocity keeps the van glued
+             to the predicted path without lag or overshoot. */
+          var gapM = distM(cur,want);
+          var tau = 420;
+          var pos = { lat:cur.lat, lng:cur.lng };
+          var vel = self._drSpringVel || { lat:0, lng:0 };
+          var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
+          for(var i=0;i<steps;i++){
+            var aLat = (want.lat-pos.lat)/(tau*tau) + 2*(wantVel.lat-vel.lat)/tau;
+            var aLng = (want.lng-pos.lng)/(tau*tau) + 2*(wantVel.lng-vel.lng)/tau;
+            vel = { lat:vel.lat+aLat*h, lng:vel.lng+aLng*h };
+            /* speed cap (higher only to catch up a long publish gap) */
+            var vMs = Math.sqrt(Math.pow(vel.lat*111320,2)+Math.pow(vel.lng*111320*cosLat,2))*1000;
+            var capMs = Math.max(50, Math.min(90, gapM*0.9));
+            if(vMs > capMs){ var s = capMs/vMs; vel.lat*=s; vel.lng*=s; }
+            pos = { lat:pos.lat+vel.lat*h, lng:pos.lng+vel.lng*h };
+          }
+          self._drSpringVel = vel;
+          self.setLatLng([pos.lat,pos.lng]);
+          if(self._glideCb) try{ self._glideCb(pos); }catch(e){}
+          var remaining = distM(pos,want);
+          var springMs = Math.sqrt(Math.pow(vel.lat*111320,2)+Math.pow(vel.lng*111320*cosLat,2))*1000;
+          if(remaining > 0.2 || springMs > 0.25 || (age < 30000 && self._drVel &&
+             Math.sqrt(Math.pow(wantVel.lat*111320,2)+Math.pow(wantVel.lng*111320*cosLat,2))*1000 > 0.8)){
+            self._glideId=requestAnimationFrame(step);
+          }
+        };
+        this._glideId=requestAnimationFrame(step);
+      }
+      return this;
+    };
+    Marker.prototype.getLatLng = function(){ return this.latlng; };
+    Marker.prototype.setIcon = function(icon){
+      this.opts.icon = icon;
+      this._renderIcon();
+      return this;
+    };
+    Marker.prototype.bindPopup = function(html){
+      this.popupHtml = html;
+      return this;
+    };
+    Marker.prototype.openPopup = function(){
+      if(!this.map || !this.popupHtml) return this;
+      var map = this.map;
+      map.closePopup();
+      var popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', offset: 24 })
+        .setLngLat([this.latlng.lng, this.latlng.lat])
+        .setHTML(this.popupHtml)
+        .addTo(map.gl);
+      this.popup = popup;
+      map.currentPopup = popup;
+      popup.on('close', function(){
+        if(map.currentPopup === popup) map.currentPopup = null;
+      });
+      map.handlers.popupopen.forEach(function(fn){ try{ fn(); }catch(e){} });
+      return this;
+    };
+    Marker.prototype._removeFrom = function(){
+      if(this._glideId!=null && typeof cancelAnimationFrame==='function') cancelAnimationFrame(this._glideId);
+      this._glideId=null; this._drVel=null; this._drSpringVel=null; this._glideCb=null;
+      if(this.popup){ try{ this.popup.remove(); }catch(e){} this.popup = null; }
+      if(this.glMarker){ try{ this.glMarker.remove(); }catch(e){} this.glMarker = null; }
+      if(this.group){
+        var i = this.group.markers.indexOf(this);
+        if(i >= 0) this.group.markers.splice(i, 1);
+        this.group = null;
+      }
+      this.map = null;
+    };
+
+    function Line(latlngs, opts){
+      this.id = 'hk-line-' + (++lineSeq);
+      this.coords = (latlngs || []).map(function(p){
+        return Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat];
+      });
+      this.opts = opts || {};
+      this.map = null;
+    }
+    Line.prototype.addTo = function(map){
+      this.map = map;
+      var self = this;
+      map.whenLoaded(function(){
+        if(self.map !== map) return;
+        if(map.gl.getSource(self.id)) return;
+        map.gl.addSource(self.id, { type: 'geojson', data: {
+          type: 'Feature', geometry: { type: 'LineString', coordinates: self.coords }
+        } });
+        var paint = {
+          'line-color': self.opts.color || '#1a73e8',
+          'line-width': self.opts.weight || 5,
+          'line-opacity': (typeof self.opts.opacity === 'number') ? self.opts.opacity : 0.9
+        };
+        if(self.opts.dashArray){
+          paint['line-dasharray'] = String(self.opts.dashArray).split(/\s+/).map(Number);
+        }
+        map.gl.addLayer({ id: self.id, type: 'line', source: self.id,
+          layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: paint });
+      });
+      return this;
+    };
+    /* Move an existing line without recreating it — the route line
+       is re-anchored to the truck so it always starts where he is. */
+    Line.prototype.setLatLngs = function(latlngs){
+      this.coords = (latlngs || []).map(function(p){
+        return Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat];
+      });
+      var self = this, map = this.map;
+      if(!map) return this;
+      map.whenLoaded(function(){
+        if(self.map !== map) return;
+        try{
+          var src = map.gl.getSource(self.id);
+          if(src && typeof src.setData === 'function'){
+            src.setData({ type: 'Feature',
+              geometry: { type: 'LineString', coordinates: self.coords } });
+          }
+        }catch(e){}
+      });
+      return this;
+    };
+    Line.prototype._removeFrom = function(map){
+      var m = map || this.map;
+      this.map = null;
+      if(!m) return;
+      var id = this.id;
+      m.whenLoaded(function(){
+        try{ if(m.gl.getLayer(id)) m.gl.removeLayer(id); }catch(e){}
+        try{ if(m.gl.getSource(id)) m.gl.removeSource(id); }catch(e){}
+      });
+    };
+
+    function LayerGroup(){
+      this.isLayerGroup = true;
+      this.markers = [];
+      this.map = null;
+    }
+    LayerGroup.prototype.addTo = function(map){
+      this.map = map;
+      var self = this;
+      this.markers.forEach(function(mk){ mk.map = map; mk._ensureGl(); });
+      return this;
+    };
+    LayerGroup.prototype.removeLayer = function(marker){
+      if(marker) marker._removeFrom();
+      return this;
+    };
+    LayerGroup.prototype._removeFrom = function(){
+      this.markers.slice().forEach(function(mk){ mk._removeFrom(); });
+      this.map = null;
+    };
+
+    window.L = {
+      map: function(id){ return new MapWrap(id); },
+      tileLayer: function(url, opts){ return new TileLayer(url, opts); },
+      marker: function(latlng, opts){ return new Marker(latlng, opts); },
+      divIcon: function(opts){ return opts || {}; },
+      polyline: function(latlngs, opts){ return new Line(latlngs, opts); },
+      layerGroup: function(){ return new LayerGroup(); }
+    };
+
+    /* ---- v2.0 shared map UI helpers (same look everywhere) ---- */
+    function bearingDeg(from, to){
+      var dLng = (to.lng - from.lng) * Math.PI / 180;
+      var lat1 = from.lat * Math.PI / 180, lat2 = to.lat * Math.PI / 180;
+      var y = Math.sin(dLng) * Math.cos(lat2);
+      var x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+    }
+    function smoothHeading(prev, next, factor){
+      if(prev == null || !isFinite(prev)) return next;
+      var diff = ((next - prev + 540) % 360) - 180;
+      return (prev + diff * factor + 360) % 360;
+    }
+    /* 3D side-view Hiace photo marker (Jahid's approved image,
+           background removed, embedded data-URI so it works
+           offline). Front of the van faces LEFT in the photo, so
+           rotation callers add +90deg: front then faces along the
+           travel heading. Same van app + viewer + panel. */
+        var TRUCK_SVG = '<img src="data:image/webp;base64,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" width="84" height="45" alt="" draggable="false" style="display:block;filter:drop-shadow(0 3px 3px rgba(15,23,42,.35))">';
+    function escAttr(x){ return String(x == null ? '' : x).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+    function truckIconHtml(extraClass, photo, carNumber){
+      var overlays = '';
+      if(photo) overlays += '<img class="hk-van-photo" src="' + escAttr(photo) + '" alt="" />';
+      if(carNumber) overlays += '<span class="hk-van-plate">' + escAttr(carNumber) + '</span>';
+      return '<div class="hk-truck-badge' + (extraClass ? ' ' + extraClass : '') +
+        '"><div class="hk-truck-rot"><div class="hk-van-wrap">' + TRUCK_SVG + overlays + '</div></div></div>';
+    }
+    /* Big round controls, right side, driver-app style:
+       + / − / compass (needle turns with the map, tap = north-up) /
+       blue live button (tap = back to the truck / fit everyone).
+       handlers: {onLive: fn, liveTitle: string} */
+    function addControls(map, container, handlers){
+      handlers = handlers || {};
+      var wrap = document.createElement('div');
+      wrap.className = 'hk-map-ctls';
+      function btn(cls, html, title){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'hk-ctl' + (cls ? ' ' + cls : '');
+        b.innerHTML = html; b.title = title; b.setAttribute('aria-label', title);
+        wrap.appendChild(b);
+        return b;
+      }
+      var zin = btn('', '+', 'Zoom in');
+      var zout = btn('', '−', 'Zoom out');
+      var comp = btn('', '<span class="hk-compass-needle">🧭</span>', 'North up');
+      var live = btn('hk-ctl-live', '◎', handlers.liveTitle || 'Back to live location');
+      zin.addEventListener('click', function(){ map.hkZoomBy(1); });
+      zout.addEventListener('click', function(){ map.hkZoomBy(-1); });
+      comp.addEventListener('click', function(){ map.hkNorthUp(); });
+      live.addEventListener('click', function(){
+        if(typeof handlers.onLive === 'function') handlers.onLive();
+      });
+      container.appendChild(wrap);
+      var needle = comp.querySelector('.hk-compass-needle');
+      return {
+        el: wrap, liveBtn: live,
+        setBearing: function(b){
+          if(needle) needle.style.transform = 'rotate(' + (-(b || 0)) + 'deg)';
+        },
+        setLiveOn: function(on){ live.classList.toggle('hk-off', !on); }
+      };
+    }
+    window.HKMapUI = {
+      bearingDeg: bearingDeg, smoothHeading: smoothHeading,
+      truckSvg: TRUCK_SVG, truckIconHtml: truckIconHtml,
+      addControls: addControls
+    };
+  })();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+(function(){
+  'use strict';
+  /* ================= HK CONFIG =================
+     HK_FIREBASE_BASE: the company Realtime Database (already the
+     live project). HK_FIREBASE_WEB_CONFIG: the Firebase WEB APP
+     config for the SAME project — the apiKey is NOT a secret (it
+     only identifies the project to Google), but it must be the real
+     value from Firebase console → Project settings → "Your apps" →
+     Web app, or sign-in cannot start. The real apiKey was filled
+     in from the console on 2026-12-10; nothing is left blank. */
+  var HK_FIREBASE_BASE = 'https://hk-cosmetics-live-default-rtdb.firebaseio.com';
+  var HK_FIREBASE_WEB_CONFIG = {
+    apiKey: 'AIzaSyBfkArvHbm6aqDZAjqW8m1R30cAX__upso',
+    authDomain: 'hk-cosmetics-live.firebaseapp.com',
+    databaseURL: HK_FIREBASE_BASE,
+    projectId: 'hk-cosmetics-live'
+  };
+  /* A person counts as CONNECTED while their fleet node's timestamp
+     is fresh — the phones re-write about every 12 s (60 s heartbeat
+     when standing still), so 90 s of silence means gone. */
+
+  /* ================= v2.5 panel languages EN / AR / ZH =================
+     Brand name stays English in every language. Choice persists
+     in localStorage hk_panel_lang_v1; Arabic flips dir=rtl (map
+     controls use inset-inline-end, so they mirror safely). */
+  var PSTR = {
+    en: {
+      loginSub: 'Fleet Panel — GM sign in', loginSubWh: 'Warehouse Manager Panel — sign in', panelWh: 'Warehouse Manager Panel', email: 'Email', password: 'Password',
+      signIn: 'Sign in', forgot: 'Forgot password?', changePw: 'Change password',
+      signOut: 'Sign out', loading: 'Loading…', cancel: 'Cancel',
+      pwCurrent: 'Current password', pwNew: 'New password (at least 6 characters)',
+      pwConfirm: 'Type the new password again', pwSave: 'Save new password',
+      connectedNow: 'Connected now: {n}', pinsToday: 'Pins today: {n}',
+      adminUid: 'Admin UID: {uid}',
+      sessionExpired: 'Your session has expired — please sign in again.',
+      libFail: 'The sign-in library could not be loaded — check the connection and reload this page.',
+      notConfigured: 'Sign-in is not configured yet (missing web config).',
+      signInFail: 'Sign-in failed — please try again.',
+      forgotTypeEmail: 'Type your email first, then tap "Forgot password?" again.',
+      resetUnavailable: 'Password reset is not available right now — check the connection and reload this page.',
+      resetSent: 'If this email has a panel account, a reset link has been sent to it. Open the email and follow the link to set a new password.',
+      resetFail: 'Could not send the reset email — please try again.',
+      pwSignInFirst: 'Please sign in again first.',
+      pwTypeCurrent: 'Type your current password.',
+      pwTooShort: 'The new password must be at least 6 characters.',
+      pwMismatch: 'The new password and the repeated password do not match.',
+      pwChanged: 'Password changed ✓ Use the new password next time you sign in.',
+      pwChangeFail: 'Could not change the password — please try again.',
+      unknown: 'unknown', agoS: '{n}s ago', agoM: '{n}m ago', agoH: '{n}h ago',
+      lastSeen: 'Last seen {t}', deliveringTo: 'Delivering → {name}', nextStop: 'next stop',
+      liveOff: '🔴 Live OFF — off duty',
+      freeMoving: 'Free — moving', stopped: 'Stopped',
+      pinsLine: 'Pins today: {a} · Delivered today: {b} · Left: {c}',
+      fitEveryone: 'Fit everyone on the map',
+      removeConfirm: 'Remove {name} from the panel? This deletes the saved record (e.g. a test phone or an uninstalled app).',
+      removeFail: 'Could not remove {name} — please try again.',
+      noChats: 'No customer messages yet', customer: 'Customer', youOffice: 'You (Office)',
+      driver: 'Driver', salesman: 'Salesman', chatsToggle: '💬 Customer chats',
+      liveLink: 'Live link', delivery: 'Delivery', replyPh: 'Reply as the office…', send: 'Send',
+      feedbackTitle: '💬 Customer feedback',
+      feedbackEmpty: 'No customer feedback yet. After a delivery, the customer taps a face on their link.',
+      updated: 'Updated {t}', nobodyYet: 'Nobody has logged in yet.',
+      noPhones: 'No phones yet. When a driver or salesman logs in on the app, he appears here at once.',
+      remove: 'Remove', serverRetry: 'Could not reach the server — retrying…',
+      alertTitle: '🚨 ACCIDENT ALERT — {name}',
+      alertTestTitle: '🧪 TEST alert — {name} (not real)',
+      alertMeta: '{time} · {name} · {phone}',
+      alertEmergency: 'Family: {name} {phone}',
+      alertCall: '📞 Call driver', alertWhatsApp: 'WhatsApp driver',
+      alertMap: '🗺️ Show on map', alertResolve: '✓ Mark resolved',
+      alertResolveFail: 'Could not mark the alert resolved — please try again.'
+    },
+    ar: {
+      loginSub: 'لوحة الأسطول — تسجيل دخول المدير', email: 'البريد الإلكتروني', password: 'كلمة المرور',
+      signIn: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', changePw: 'تغيير كلمة المرور',
+      signOut: 'تسجيل الخروج', loading: 'جارٍ التحميل…', cancel: 'إلغاء',
+      pwCurrent: 'كلمة المرور الحالية', pwNew: 'كلمة المرور الجديدة (6 أحرف على الأقل)',
+      pwConfirm: 'اكتب كلمة المرور الجديدة مرة أخرى', pwSave: 'حفظ كلمة المرور الجديدة',
+      connectedNow: 'المتصلون الآن: {n}', pinsToday: 'دبابيس اليوم: {n}',
+      adminUid: 'معرّف المسؤول: {uid}',
+      sessionExpired: 'انتهت جلستك — يرجى تسجيل الدخول مرة أخرى.',
+      libFail: 'تعذّر تحميل مكتبة تسجيل الدخول — تحقّق من الاتصال وأعد تحميل الصفحة.',
+      notConfigured: 'تسجيل الدخول غير مُعدّ بعد (إعدادات الويب مفقودة).',
+      signInFail: 'فشل تسجيل الدخول — حاول مرة أخرى.',
+      forgotTypeEmail: 'اكتب بريدك الإلكتروني أولاً، ثم اضغط "نسيت كلمة المرور؟" مرة أخرى.',
+      resetUnavailable: 'إعادة تعيين كلمة المرور غير متاحة الآن — تحقّق من الاتصال وأعد تحميل الصفحة.',
+      resetSent: 'إذا كان لهذا البريد حساب في اللوحة، فقد أُرسل إليه رابط إعادة التعيين. افتح البريد واتبع الرابط لتعيين كلمة مرور جديدة.',
+      resetFail: 'تعذّر إرسال بريد إعادة التعيين — حاول مرة أخرى.',
+      pwSignInFirst: 'يرجى تسجيل الدخول مرة أخرى أولاً.',
+      pwTypeCurrent: 'اكتب كلمة المرور الحالية.',
+      pwTooShort: 'يجب أن تكون كلمة المرور الجديدة 6 أحرف على الأقل.',
+      pwMismatch: 'كلمة المرور الجديدة والمكرّرة غير متطابقتين.',
+      pwChanged: 'تم تغيير كلمة المرور ✓ استخدم الجديدة في تسجيل الدخول القادم.',
+      pwChangeFail: 'تعذّر تغيير كلمة المرور — حاول مرة أخرى.',
+      unknown: 'غير معروف', agoS: 'قبل {n} ثانية', agoM: 'قبل {n} دقيقة', agoH: 'قبل {n} ساعة',
+      lastSeen: 'آخر ظهور {t}', deliveringTo: 'يوصّل ← {name}', nextStop: 'المحطة التالية',
+      liveOff: '🔴 المباشر متوقف — خارج الدوام',
+      freeMoving: 'حر — يتحرك', stopped: 'متوقف',
+      pinsLine: 'دبابيس اليوم: {a} · تم توصيله اليوم: {b} · المتبقي: {c}',
+      fitEveryone: 'إظهار الجميع على الخريطة',
+      removeConfirm: 'إزالة {name} من اللوحة؟ سيحذف هذا السجل المحفوظ (مثل هاتف اختبار أو تطبيق محذوف).',
+      removeFail: 'تعذّرت إزالة {name} — حاول مرة أخرى.',
+      noChats: 'لا رسائل من العملاء بعد', customer: 'العميل', youOffice: 'أنت (المكتب)',
+      driver: 'سائق', salesman: 'مندوب مبيعات', chatsToggle: '💬 محادثات العملاء',
+      liveLink: 'رابط مباشر', delivery: 'توصيل', replyPh: 'ردّ بصفتك المكتب…', send: 'إرسال',
+      feedbackTitle: '💬 تقييم العملاء',
+      feedbackEmpty: 'لا تقييم من العملاء بعد. بعد التوصيل، يضغط العميل على وجه في رابطه.',
+      updated: 'تم التحديث {t}', nobodyYet: 'لم يسجّل أحد الدخول بعد.',
+      noPhones: 'لا هواتف بعد. عندما يسجّل سائق أو مندوب الدخول في التطبيق، يظهر هنا فورًا.',
+      remove: 'إزالة', serverRetry: 'تعذّر الوصول إلى الخادم — إعادة المحاولة…',
+      alertTitle: '🚨 تنبيه حادث — {name}',
+      alertTestTitle: '🧪 تنبيه اختبار — {name} (غير حقيقي)',
+      alertMeta: '{time} · {name} · {phone}',
+      alertEmergency: 'العائلة: {name} {phone}',
+      alertCall: '📞 اتصل بالسائق', alertWhatsApp: 'واتساب السائق',
+      alertMap: '🗺️ إظهار على الخريطة', alertResolve: '✓ تم الحل',
+      alertResolveFail: 'تعذّر وضع علامة تم الحل على التنبيه — حاول مرة أخرى.'
+    },
+    zh: {
+      loginSub: '车队面板 — 总经理登录', email: '邮箱', password: '密码',
+      signIn: '登录', forgot: '忘记密码？', changePw: '修改密码',
+      signOut: '退出登录', loading: '加载中…', cancel: '取消',
+      pwCurrent: '当前密码', pwNew: '新密码（至少 6 个字符）',
+      pwConfirm: '再次输入新密码', pwSave: '保存新密码',
+      connectedNow: '当前在线：{n}', pinsToday: '今日图钉：{n}',
+      adminUid: '管理员 UID：{uid}',
+      sessionExpired: '您的会话已过期 — 请重新登录。',
+      libFail: '登录组件无法加载 — 请检查网络并刷新页面。',
+      notConfigured: '登录尚未配置（缺少网页配置）。',
+      signInFail: '登录失败 — 请重试。',
+      forgotTypeEmail: '请先输入邮箱，再点击“忘记密码？”。',
+      resetUnavailable: '目前无法重置密码 — 请检查网络并刷新页面。',
+      resetSent: '如果该邮箱有面板账户，重置链接已发送到该邮箱。打开邮件并按链接设置新密码。',
+      resetFail: '无法发送重置邮件 — 请重试。',
+      pwSignInFirst: '请先重新登录。',
+      pwTypeCurrent: '请输入当前密码。',
+      pwTooShort: '新密码至少需要 6 个字符。',
+      pwMismatch: '两次输入的新密码不一致。',
+      pwChanged: '密码已修改 ✓ 下次登录请使用新密码。',
+      pwChangeFail: '无法修改密码 — 请重试。',
+      unknown: '未知', agoS: '{n} 秒前', agoM: '{n} 分钟前', agoH: '{n} 小时前',
+      lastSeen: '最后在线 {t}', deliveringTo: '正在配送 → {name}', nextStop: '下一站',
+      liveOff: '🔴 实时已关闭 — 非工作时间',
+      freeMoving: '空闲 — 移动中', stopped: '已停下',
+      pinsLine: '今日图钉：{a} · 今日已送达：{b} · 剩余：{c}',
+      fitEveryone: '在地图上显示所有人',
+      removeConfirm: '将 {name} 从面板移除？这会删除保存的记录（例如测试手机或已卸载的应用）。',
+      removeFail: '无法移除 {name} — 请重试。',
+      noChats: '暂无客户消息', customer: '客户', youOffice: '您（办公室）',
+      driver: '司机', salesman: '销售员', chatsToggle: '💬 客户聊天',
+      liveLink: '实时链接', delivery: '配送', replyPh: '以办公室名义回复…', send: '发送',
+      feedbackTitle: '💬 客户反馈',
+      feedbackEmpty: '暂无客户反馈。配送后，客户会在链接上点击表情。',
+      updated: '已更新 {t}', nobodyYet: '还没有人登录。',
+      noPhones: '暂无手机。司机或销售员在应用登录后，会立即出现在这里。',
+      remove: '移除', serverRetry: '无法连接服务器 — 正在重试…',
+      alertTitle: '🚨 事故警报 — {name}',
+      alertTestTitle: '🧪 测试警报 — {name}（非真实）',
+      alertMeta: '{time} · {name} · {phone}',
+      alertEmergency: '家人：{name} {phone}',
+      alertCall: '📞 致电司机', alertWhatsApp: 'WhatsApp 司机',
+      alertMap: '🗺️ 在地图上显示', alertResolve: '✓ 标记已解决',
+      alertResolveFail: '无法标记警报已解决 — 请重试。'
+    }
+  };
+  var panelLang = 'en';
+  try{ panelLang = localStorage.getItem('hk_panel_lang_v1') || 'en'; }catch(e){}
+  if(!PSTR[panelLang]) panelLang = 'en';
+  var IS_WAREHOUSE = /\/warehouse(\/|$)/.test(window.location.pathname);
+  function PT(key, vals){
+    if(IS_WAREHOUSE && key === 'loginSub') key = 'loginSubWh';
+    var s = (PSTR[panelLang] && PSTR[panelLang][key]) || PSTR.en[key] || key;
+    if(vals) for(var k in vals) s = s.split('{' + k + '}').join(vals[k]);
+    return s;
+  }
+  function applyPanelLang(){
+    document.documentElement.lang = panelLang;
+    document.documentElement.dir = (panelLang === 'ar') ? 'rtl' : 'ltr';
+    document.querySelectorAll('[data-i18n]').forEach(function(el){
+      el.textContent = PT(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('.lang-btn').forEach(function(b){
+      b.classList.toggle('sel', b.getAttribute('data-plang') === panelLang);
+    });
+  }
+  function setPanelLang(lang){
+    if(!PSTR[lang]) return;
+    panelLang = lang;
+    try{ localStorage.setItem('hk_panel_lang_v1', lang); }catch(e){}
+    applyPanelLang();
+  if(IS_WAREHOUSE){
+    document.title = 'Hong Kong Cosmetics Trading — Warehouse Manager Panel';
+    var wh1 = document.querySelector('header h1 span');
+    if(wh1) wh1.textContent = 'Warehouse Manager Panel';
+    var wh2 = document.querySelector('.login-card h2 span');
+    if(wh2) wh2.textContent = 'Warehouse Manager Panel';
+  }
+    /* dynamic lists carry the language — rebuild them now */
+    fbSig = null; chatSigs = {}; alertSig = null;
+    if(signedIn) render(lastPeople, Date.now());
+  }
+
+  var CONNECTED_MS = 360000; /* v3.5: idle drivers heartbeat every 4 min to save battery/data */
+
+  var map = null, markers = {}, lastPeople = [];
+  /* v2.0: same Google-Maps-like fleet map as the driver app.
+     Selecting a driver centres + follows him; dragging/rotating
+     pauses the follow; the blue button fits everyone again.
+     Headings come from the fleet node when published, else from
+     each phone's own movement (old app versions). */
+  var mapCtls = null, followId = null, followPaused = false, fleetFitted = false;
+  var personHeading = {}, personLastPos = {};
+  /* Smooth speed per driver: poll values jump between GPS fixes,
+     so the shown number rolls toward the latest target with a
+     time-based ease + accel cap, updated between polls. */
+  var personSpeed = {}; /* id -> {shown, target, lastT} */
+  function smoothSpeedFor(p){
+    if(typeof p.speedKmh !== 'number') return null;
+    var st = personSpeed[p.id];
+    if(!st){ st = personSpeed[p.id] = { shown: Math.max(0,p.speedKmh), target: Math.max(0,p.speedKmh), lastT: Date.now() }; }
+    st.target = Math.max(0, p.speedKmh);
+    return Math.round(st.shown);
+  }
+  setInterval(function(){
+    var nowMs = Date.now(), any = false;
+    Object.keys(personSpeed).forEach(function(id){
+      var st = personSpeed[id];
+      var dt = Math.min(500, Math.max(1, nowMs-st.lastT)); st.lastT = nowMs;
+      if(st.shown === st.target) return;
+      any = true;
+      var want = st.shown + (st.target-st.shown)*(1-Math.exp(-dt/450));
+      var maxStep = (st.target > st.shown ? 45 : 55) * dt/1000;
+      st.shown += Math.max(-maxStep, Math.min(maxStep, want-st.shown));
+      if(Math.abs(st.target-st.shown) < 0.4) st.shown = st.target;
+      document.querySelectorAll('[data-hk-speed]').forEach(function(el){
+        if(el.getAttribute('data-hk-speed') === id) el.textContent = Math.round(st.shown) + ' km/h';
+      });
+    });
+  }, 200);
+  function distM2(a, b){
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function updatePersonHeading(p){
+    if(typeof p.lat !== 'number' || typeof p.lng !== 'number' || !window.HKMapUI) return;
+    var pos = { lat: p.lat, lng: p.lng };
+    var h = null;
+    if(typeof p.heading === 'number' && isFinite(p.heading))
+      h = ((p.heading % 360) + 360) % 360;
+    else if(personLastPos[p.id] && distM2(personLastPos[p.id], pos) >= 8)
+      h = HKMapUI.bearingDeg(personLastPos[p.id], pos);
+    if(h != null)
+      personHeading[p.id] = HKMapUI.smoothHeading(personHeading[p.id], h, 0.5);
+    personLastPos[p.id] = pos;
+  }
+  function applyMarkerFacing(id){
+    var mk = markers[id];
+    if(mk && personHeading[id] != null && map)
+      mk.setRotation(personHeading[id] - map.hkBearing() + 90); /* photo front faces left */
+  }
+  function fitFleet(){
+    if(!map) return;
+    var pts = lastPeople.filter(function(p){
+      return typeof p.lat === 'number' && typeof p.lng === 'number';
+    }).map(function(p){ return [p.lat, p.lng]; });
+    if(pts.length === 1) map.flyTo(pts[0], 15, { duration: 0.6 });
+    else if(pts.length > 1) map.fitBounds(pts, { padding: [50, 50] });
+  }
+  var elLogin = document.getElementById('loginView');
+  var elApp = document.getElementById('appView');
+  var elCount = document.getElementById('connCount');
+  var elPins = document.getElementById('fleetPins');
+  var elMsg = document.getElementById('panelMsg');
+  var elList = document.getElementById('fleetList');
+  var elEmail = document.getElementById('userEmail');
+  var elUid = document.getElementById('adminUid');
+  var elLoginError = document.getElementById('loginError');
+  var elLoginNote = document.getElementById('loginNote');
+  document.querySelectorAll('.lang-btn').forEach(function(b){
+    b.addEventListener('click', function(){ setPanelLang(b.getAttribute('data-plang')); });
+  });
+  applyPanelLang();
+
+  /* ================= auth state =================
+     The panel is LOCKED until the GM signs in with the company
+     Firebase Auth account. While signed out the fleet is never
+     fetched at all; while signed in every fleet read/write carries
+     the GM's ID token (?auth=), and the database rules only accept
+     that token for fleet reads. The token is kept fresh by the SDK
+     and force-refreshed a minute before it expires; a 401 from the
+     database means the session is over -> back to the login card. */
+  var auth = null, idToken = null, signedIn = false;
+  var pollTimer = null, refreshTimer = null, pendingLoginNote = '';
+
+  function showLogin(note){
+    signedIn = false; idToken = null;
+    elUid.textContent = '';
+    if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+    if(refreshTimer){ clearTimeout(refreshTimer); refreshTimer = null; }
+    elApp.style.display = 'none';
+    elLogin.style.display = '';
+    if(typeof elPwCard !== 'undefined' && elPwCard) elPwCard.style.display = 'none';
+    if(note){ elLoginNote.textContent = note; elLoginNote.style.display = 'block'; }
+  }
+  function showApp(email, uid){
+    signedIn = true;
+    elLogin.style.display = 'none';
+    elApp.style.display = '';
+    elEmail.textContent = email || '';
+    /* Small muted line so the admin UID can be read/copied from the
+       panel itself — the database rules are bound to this account. */
+    elUid.textContent = uid ? PT('adminUid', { uid: uid }) : '';
+    elLoginError.style.display = 'none';
+    elLoginNote.style.display = 'none';
+  }
+  function tokenExpMs(tok){
+    try{
+      var part = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      var claims = JSON.parse(atob(part));
+      return (typeof claims.exp === 'number') ? claims.exp * 1000 : 0;
+    }catch(e){ return 0; }
+  }
+  function setToken(tok){
+    idToken = tok || null;
+    if(refreshTimer){ clearTimeout(refreshTimer); refreshTimer = null; }
+    var exp = idToken ? tokenExpMs(idToken) : 0;
+    if(exp && auth && auth.currentUser){
+      var wait = Math.max(5000, exp - Date.now() - 60000);
+      refreshTimer = setTimeout(function(){
+        if(auth && auth.currentUser){
+          auth.currentUser.getIdToken(true).then(setToken).catch(function(){});
+        }
+      }, wait);
+    }
+  }
+  function expireSession(){
+    pendingLoginNote = PT('sessionExpired');
+    if(auth){ auth.signOut().catch(function(){}); }
+    showLogin(pendingLoginNote);
+    pendingLoginNote = '';
+  }
+  function enterApp(user){
+    user.getIdToken().then(function(tok){
+      setToken(tok);
+      showApp(user.email || '', user.uid || '');
+      poll();
+      if(!pollTimer) pollTimer = setInterval(poll, 2000); /* v1.4: was 5 s — closer tracking */
+    }).catch(function(){ expireSession(); });
+  }
+  function initAuth(){
+    if(typeof firebase === 'undefined' || !firebase || typeof firebase.auth !== 'function'){
+      showLogin('');
+      elLoginNote.textContent = PT('libFail');
+      elLoginNote.style.display = 'block';
+      return;
+    }
+    try{
+      firebase.initializeApp(HK_FIREBASE_WEB_CONFIG);
+      auth = firebase.auth();
+    }catch(e){
+      showLogin('');
+      elLoginNote.textContent = PT('notConfigured');
+      elLoginNote.style.display = 'block';
+      return;
+    }
+    auth.onAuthStateChanged(function(user){
+      if(user) enterApp(user);
+      else { var n = pendingLoginNote; pendingLoginNote = ''; showLogin(n); }
+    });
+    if(typeof auth.onIdTokenChanged === 'function'){
+      auth.onIdTokenChanged(function(user){ if(user) user.getIdToken().then(setToken).catch(function(){}); });
+    }
+  }
+  document.getElementById('loginForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    elLoginError.style.display = 'none';
+    document.getElementById('loginOk').style.display = 'none';
+    if(!auth){ return; }
+    var email = document.getElementById('loginEmail').value.trim();
+    var pw = document.getElementById('loginPassword').value;
+    auth.signInWithEmailAndPassword(email, pw).catch(function(err){
+      elLoginError.textContent = (err && err.message) ? err.message : PT('signInFail');
+      elLoginError.style.display = 'block';
+    });
+  });
+  document.getElementById('signOutBtn').addEventListener('click', function(){
+    if(auth) auth.signOut().catch(function(){});
+  });
+
+  /* ================= password self-service (v2.2) =================
+     Forgot password: reset email to the address typed in the
+     login card. Firebase may answer success even for an unknown
+     address, so the wording never claims the account exists.
+     Change password: reauthenticate with the current password,
+     then updatePassword — the GM sets his own password, nobody
+     else ever sees it. */
+  var elLoginOk = document.getElementById('loginOk');
+  document.getElementById('forgotBtn').addEventListener('click', function(){
+    elLoginError.style.display = 'none';
+    elLoginOk.style.display = 'none';
+    var email = document.getElementById('loginEmail').value.trim();
+    if(!email){
+      elLoginError.textContent = PT('forgotTypeEmail');
+      elLoginError.style.display = 'block';
+      return;
+    }
+    if(!auth || typeof auth.sendPasswordResetEmail !== 'function'){
+      elLoginError.textContent = PT('resetUnavailable');
+      elLoginError.style.display = 'block';
+      return;
+    }
+    auth.sendPasswordResetEmail(email).then(function(){
+      elLoginOk.textContent = PT('resetSent');
+      elLoginOk.style.display = 'block';
+    }).catch(function(err){
+      elLoginError.textContent = (err && err.message) ? err.message : PT('resetFail');
+      elLoginError.style.display = 'block';
+    });
+  });
+
+  var elPwCard = document.getElementById('pwCard');
+  var elPwMsg = document.getElementById('pwMsg');
+  function pwShowMsg(text, ok){
+    elPwMsg.textContent = text;
+    elPwMsg.style.color = ok ? '#1e6b34' : '#b03a2e';
+    elPwMsg.style.display = 'block';
+  }
+  function pwClose(){
+    elPwCard.style.display = 'none';
+    document.getElementById('pwCurrent').value = '';
+    document.getElementById('pwNew').value = '';
+    document.getElementById('pwConfirm').value = '';
+    elPwMsg.style.display = 'none';
+  }
+  document.getElementById('changePwBtn').addEventListener('click', function(){
+    if(elPwCard.style.display === 'block'){ pwClose(); return; }
+    elPwCard.style.display = 'block';
+    elPwMsg.style.display = 'none';
+    document.getElementById('pwCurrent').focus();
+  });
+  document.getElementById('pwCancelBtn').addEventListener('click', pwClose);
+  document.getElementById('pwSaveBtn').addEventListener('click', function(){
+    var cur = document.getElementById('pwCurrent').value;
+    var nw = document.getElementById('pwNew').value;
+    var cf = document.getElementById('pwConfirm').value;
+    if(!auth || !auth.currentUser){ pwShowMsg(PT('pwSignInFirst'), false); return; }
+    if(!cur){ pwShowMsg(PT('pwTypeCurrent'), false); return; }
+    if(nw.length < 6){ pwShowMsg(PT('pwTooShort'), false); return; }
+    if(nw !== cf){ pwShowMsg(PT('pwMismatch'), false); return; }
+    var user = auth.currentUser;
+    var cred = firebase.auth.EmailAuthProvider.credential(user.email, cur);
+    user.reauthenticateWithCredential(cred).then(function(){
+      return user.updatePassword(nw);
+    }).then(function(){
+      document.getElementById('pwCurrent').value = '';
+      document.getElementById('pwNew').value = '';
+      document.getElementById('pwConfirm').value = '';
+      pwShowMsg(PT('pwChanged'), true);
+    }).catch(function(err){
+      pwShowMsg((err && err.message) ? err.message : PT('pwChangeFail'), false);
+    });
+  });
+
+  /* ================= fleet view ================= */
+  function isConnected(p, now){
+    /* v3.1: Live OFF (off duty) is never "connected", however
+       fresh the final offline write is. */
+    if(p && p.liveOn === false) return false;
+    return !!(p && typeof p.ts === 'number' && (now - p.ts) <= CONNECTED_MS && (now - p.ts) >= -30000);
+  }
+  function agoText(ts, now){
+    if(typeof ts !== 'number') return PT('unknown');
+    var s = Math.max(0, Math.round((now - ts) / 1000));
+    if(s < 60) return PT('agoS', { n: s });
+    var m = Math.round(s / 60);
+    if(m < 60) return PT('agoM', { n: m });
+    return PT('agoH', { n: Math.round(m / 60) });
+  }
+  function statusOf(p, now){
+    if(p && p.liveOn === false) return { key: 'liveoff', text: PT('liveOff') };
+    if(!isConnected(p, now)) return { key: 'offline', text: PT('lastSeen', { t: agoText(p && p.ts, now) }) };
+    if(p.delivering) return { key: 'delivering', text: PT('deliveringTo', { name: p.nextName || PT('nextStop') }) };
+    if(p.moving) return { key: 'free', text: PT('freeMoving') };
+    return { key: 'stopped', text: PT('stopped') };
+  }
+  function pinsLine(p){
+    return PT('pinsLine', {
+      a: (typeof p.pinnedToday === 'number' ? p.pinnedToday : 0),
+      b: (typeof p.deliveredToday === 'number' ? p.deliveredToday : 0),
+      c: (typeof p.remaining === 'number' ? p.remaining : 0) });
+  }
+  function iconFor(p, connected){
+    /* v2.0: delivering drivers are the same top-down truck badge
+       as everywhere else, rotating to their travel direction;
+       salesmen / free drivers keep their emoji in a matching
+       round badge. Offline = grey, as before. */
+    var html;
+    if(p.delivering && window.HKMapUI) html = HKMapUI.truckIconHtml(connected ? '' : 'off', p.photo, p.carNumber);
+    else {
+      var emoji = p.role === 'salesman' ? '🧑‍💼' : '📍';
+      html = '<div class="hk-person-badge' + (connected ? '' : ' off') + '">' + emoji + '</div>';
+    }
+    var sz = (p.delivering && window.HKMapUI) ? 88 : 44;
+    return L.divIcon({ className: '', html: html, iconSize: [sz, sz], iconAnchor: [sz/2, sz/2] });
+  }
+  function ensureMap(){
+    if(map || typeof L === 'undefined') return;
+    map = L.map('fleetMap').setView([25.27, 55.35], 10);
+    L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    if(window.HKMapUI){
+      mapCtls = HKMapUI.addControls(map, document.getElementById('fleetMap'), {
+        liveTitle: PT('fitEveryone'),
+        onLive: function(){
+          followId = null; followPaused = false;
+          if(mapCtls) mapCtls.setLiveOn(true);
+          fitFleet();
+        }
+      });
+      mapCtls.setLiveOn(true);
+    }
+    if(window.HKTraffic) HKTraffic.attach(map, document.getElementById('fleetMap'));
+    var hkResumeTimer = null;
+    map.hkOnGesture = function(evName){
+      if(hkResumeTimer){ clearTimeout(hkResumeTimer); hkResumeTimer = null; }
+      if(evName === 'dragstart' && followId && !followPaused){
+        followPaused = true;
+        if(mapCtls) mapCtls.setLiveOn(false);
+      }
+    };
+    map.hkOnGestureEnd = function(evName){
+      if(evName === 'dragend' || !followId || followPaused) return;
+      if(hkResumeTimer) clearTimeout(hkResumeTimer);
+      hkResumeTimer = setTimeout(function(){ hkResumeTimer = null; }, 2600);
+    };
+    map.hkOnRotate = function(b){
+      if(mapCtls) mapCtls.setBearing(b);
+      Object.keys(markers).forEach(applyMarkerFacing);
+    };
+  }
+  function focusPerson(p){
+    if(!map || typeof p.lat !== 'number' || typeof p.lng !== 'number') return;
+    followId = p.id; followPaused = false;
+    if(mapCtls) mapCtls.setLiveOn(true);
+    try{ map.flyTo([p.lat, p.lng], 16, { duration: 0.6 }); }catch(e){ map.setView([p.lat, p.lng], 16); }
+  }
+  function removePerson(p){
+    if(!signedIn || !idToken) return;
+    var label = p.name || p.id;
+    if(!window.confirm(PT('removeConfirm', { name: label }))) return;
+    fetch(HK_FIREBASE_BASE + '/fleet/' + encodeURIComponent(p.id) + '.json?auth=' + encodeURIComponent(idToken), { method: 'DELETE' })
+      .then(function(r){
+        if(r.status === 401){ expireSession(); return; }
+        if(!r.ok) throw new Error('delete failed');
+        var mk = markers[p.id];
+        if(mk && map){ try{ map.removeLayer(mk); }catch(e){} delete markers[p.id]; }
+        render(lastPeople.filter(function(x){ return x.id !== p.id; }), Date.now());
+      })
+      .catch(function(){ elMsg.textContent = PT('removeFail', { name: label }); });
+  }
+
+  /* ================= v1.2: customer chats =================
+     Each fleet node lists the driver's ACTIVE live links
+     (liveLinks: [{token, kind, label}]). For every token the panel
+     reads live/<token>/chat — the live nodes are public per token,
+     so the threads need no extra auth; the fleet itself stays
+     behind the GM login. The office can also REPLY: a send writes
+     {from:'gm', ...} into the same thread, where the customer sees
+     it as "Hongkong Cosmetics (Office)" and the driver as "Office".
+     Threads refresh on the same cycle as the fleet poll. Message
+     text always renders through textContent — never innerHTML. */
+  /* v2.6: chat auto-translate (MyMemory free API, no key, CORS ok).
+     Every sent message carries the sender's UI lang; old messages
+     without lang are detected by script. On display, a message in
+     another language is translated into MY UI language: translated
+     text big, original smaller below with a 🌐 marker. Same lang,
+     very short / emoji / number-only, or any API failure/limit ->
+     original only; translation can never break the chat. Results
+     cached in localStorage (hash+src+tgt) so repeats cost nothing. */
+  var hkTrMem = {}, hkTrPending = {};
+  function hkTrDetect(text){
+    var s = String(text || '');
+    if(/[一-鿿㐀-䶿]/.test(s)) return 'zh';
+    if(/[؀-ۿݐ-ݿ]/.test(s)) return 'ar';
+    if(/[ঀ-৿]/.test(s)) return 'bn';
+    if(/[ऀ-ॿ]/.test(s)) return 'hi';
+    if(/[ഀ-ൿ]/.test(s)) return 'ml';
+    return 'en';
+  }
+  function hkTrMsgLang(m){
+    var l = (m && typeof m.lang === 'string') ? m.lang.toLowerCase().slice(0, 2) : '';
+    return /^[a-z]{2}$/.test(l) ? l : hkTrDetect(m && m.text);
+  }
+  function hkTrSkip(text){
+    var s = String(text || '').trim();
+    if(s.length < 3) return true;
+    return !/[A-Za-zÀ-ɏ؀-ۿऀ-ॿঀ-৿ഀ-ൿ㐀-鿿]/.test(s);
+  }
+  function hkTrHash(s){
+    var h1 = 5381, h2 = 52711, i, c;
+    for(i = 0; i < s.length; i++){ c = s.charCodeAt(i); h1 = ((h1 * 33) ^ c) >>> 0; h2 = ((h2 * 31) + c) >>> 0; }
+    return h1.toString(36) + '.' + h2.toString(36) + '.' + s.length;
+  }
+  function hkTrCacheGet(key){
+    if(Object.prototype.hasOwnProperty.call(hkTrMem, key)) return hkTrMem[key];
+    try{
+      var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+      if(all && typeof all[key] === 'string'){ hkTrMem[key] = all[key]; return all[key]; }
+    }catch(e){}
+    return null;
+  }
+  function hkTrCacheSet(key, val){
+    hkTrMem[key] = val;
+    try{
+      var all = JSON.parse(localStorage.getItem('hk_tr_cache_v1') || '{}');
+      if(!all || typeof all !== 'object') all = {};
+      if(Object.keys(all).length > 200) all = {};
+      all[key] = val;
+      localStorage.setItem('hk_tr_cache_v1', JSON.stringify(all));
+    }catch(e){}
+  }
+  function hkTrCode(l){ return l === 'zh' ? 'zh-CN' : l; }
+  function hkTrTranslate(text, src, tgt){
+    var key = hkTrHash(text) + '|' + src + '|' + tgt;
+    var hit = hkTrCacheGet(key);
+    if(hit) return Promise.resolve(hit);
+    if(hkTrPending[key]) return hkTrPending[key];
+    if(typeof fetch !== 'function') return Promise.resolve(null);
+    var p = fetch('https://api.mymemory.translated.net/get?q=' +
+        encodeURIComponent(String(text).slice(0, 500)) +
+        '&langpair=' + encodeURIComponent(hkTrCode(src) + '|' + hkTrCode(tgt)))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        var tr = (d && d.responseData && typeof d.responseData.translatedText === 'string')
+          ? d.responseData.translatedText.trim() : '';
+        var st = d ? String(d.responseStatus) : '';
+        if(!tr || (st && st !== '200') ||
+           /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID (SOURCE|TARGET|EMAIL)|NO QUERY SPECIFIED/i.test(tr))
+          return null;
+        if(tr === String(text).trim()) return null;
+        hkTrCacheSet(key, tr);
+        return tr;
+      })
+      .catch(function(){ return null; })
+      .then(function(v){ delete hkTrPending[key]; return v; });
+    hkTrPending[key] = p;
+    return p;
+  }
+  function hkTrApply(txEl, origEl, m, myLang){
+    try{
+      var src = hkTrMsgLang(m);
+      if(!myLang || src === myLang || hkTrSkip(m.text)) return;
+      hkTrTranslate(m.text, src, myLang).then(function(tr){
+        if(!tr) return;
+        txEl.textContent = tr;
+        origEl.textContent = '🌐 ' + m.text;
+        origEl.style.display = 'block';
+      });
+    }catch(e){}
+  }
+
+  var chatData = {};      /* token -> sorted message array */
+  var chatSigs = {};      /* token -> last rendered signature */
+  var chatCollapsed = {}; /* personId -> true when collapsed */
+  var chatDrafts = {};    /* token -> unsent reply (rows rebuild every poll) */
+
+  function sortedChatMsgs(chatObj){
+    if(!chatObj || typeof chatObj !== 'object') return [];
+    return Object.keys(chatObj).sort().map(function(k){ return chatObj[k]; })
+      .filter(function(m){ return m && typeof m === 'object' && typeof m.text === 'string'; })
+      .sort(function(a, b){ return (a.ts || 0) - (b.ts || 0); });
+  }
+  function chatMsgSig(msgs){
+    return panelLang + '|' + msgs.map(function(m){ return m.from + ':' + m.ts + ':' + (m.lang || '') + ':' + m.text; }).join('|');
+  }
+  function fillChatMsgs(box, msgs, driverName){
+    box.innerHTML = '';
+    if(!msgs.length){
+      var em = document.createElement('div');
+      em.className = 'chat-empty';
+      em.textContent = PT('noChats');
+      box.appendChild(em);
+      return;
+    }
+    msgs.forEach(function(m){
+      var b = document.createElement('div');
+      b.className = 'chat-msg ' + (m.from === 'customer' ? 'cm-cust' : (m.from === 'gm' ? 'cm-gm' : 'cm-drv'));
+      var who = document.createElement('span');
+      who.className = 'cm-who';
+      who.textContent = m.from === 'customer' ? PT('customer') : (m.from === 'gm' ? PT('youOffice') : (driverName || PT('driver')));
+      var tx = document.createElement('span');
+      tx.textContent = m.text;
+      var orig = document.createElement('span');
+      orig.className = 'cm-orig'; orig.style.display = 'none';
+      b.appendChild(who); b.appendChild(tx); b.appendChild(orig);
+      hkTrApply(tx, orig, m, panelLang);
+      if(typeof m.ts === 'number' && m.ts > 0){
+        var tm = document.createElement('span');
+        tm.className = 'cm-time';
+        try{ tm.textContent = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }catch(e){ tm.textContent = ''; }
+        b.appendChild(tm);
+      }
+      box.appendChild(b);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+  function buildChats(p){
+    var links = (Array.isArray(p.liveLinks) ? p.liveLinks : []).filter(function(l){ return l && l.token; });
+    if(!links.length) return null;
+    var wrap = document.createElement('div');
+    wrap.className = 'chats';
+    wrap.addEventListener('click', function(ev){ ev.stopPropagation(); });
+    var toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'chats-toggle';
+    toggle.textContent = PT('chatsToggle');
+    var body = document.createElement('div');
+    body.className = 'chats-body';
+    body.style.display = chatCollapsed[p.id] ? 'none' : '';
+    toggle.addEventListener('click', function(){
+      chatCollapsed[p.id] = !chatCollapsed[p.id];
+      body.style.display = chatCollapsed[p.id] ? 'none' : '';
+    });
+    wrap.appendChild(toggle);
+    wrap.appendChild(body);
+    links.forEach(function(l){
+      var th = document.createElement('div');
+      th.className = 'chat-thread';
+      var head = document.createElement('div');
+      head.className = 'chat-thread-head';
+      head.textContent = (l.kind === 'me' ? '📍 ' : '📦 ') + (l.label || (l.kind === 'me' ? PT('liveLink') : PT('delivery')));
+      var msgs = document.createElement('div');
+      msgs.className = 'chat-msgs';
+      msgs.setAttribute('data-chat-msgs', l.token);
+      fillChatMsgs(msgs, chatData[l.token] || [], p.name);
+      var rowEl = document.createElement('div');
+      rowEl.className = 'chat-sendrow';
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'chat-input';
+      inp.maxLength = 500;
+      inp.placeholder = PT('replyPh');
+      inp.setAttribute('data-chat-input', l.token);
+      if(chatDrafts[l.token]) inp.value = chatDrafts[l.token];
+      inp.addEventListener('input', function(){ chatDrafts[l.token] = inp.value; });
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'chat-sendbtn';
+      btn.textContent = PT('send');
+      btn.setAttribute('data-chat-send', l.token);
+      (function(token, input){
+        btn.addEventListener('click', function(){ gmSend(token, input); });
+        input.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); gmSend(token, input); } });
+      })(l.token, inp);
+      rowEl.appendChild(inp); rowEl.appendChild(btn);
+      th.appendChild(head); th.appendChild(msgs); th.appendChild(rowEl);
+      body.appendChild(th);
+    });
+    return wrap;
+  }
+  function refreshChats(){
+    if(typeof fetch !== 'function') return Promise.resolve();
+    var driverByToken = {};
+    lastPeople.forEach(function(p){
+      (Array.isArray(p.liveLinks) ? p.liveLinks : []).forEach(function(l){
+        if(l && l.token) driverByToken[l.token] = p.name || '';
+      });
+    });
+    var jobs = Object.keys(driverByToken).map(function(token){
+      return fetch(HK_FIREBASE_BASE + '/live/' + encodeURIComponent(token) + '/chat.json')
+        .then(function(r){ return r.json(); })
+        .then(function(chatObj){
+          var msgs = sortedChatMsgs(chatObj);
+          var sig = chatMsgSig(msgs);
+          if(chatSigs[token] === sig) return;
+          chatSigs[token] = sig;
+          chatData[token] = msgs;
+          var box = elList.querySelector('[data-chat-msgs="' + token + '"]');
+          if(box) fillChatMsgs(box, msgs, driverByToken[token]);
+        })
+        .catch(function(){ /* a thread hiccup never breaks the fleet view */ });
+    });
+    return Promise.all(jobs);
+  }
+  function gmSend(token, input){
+    if(!signedIn || typeof fetch !== 'function') return Promise.resolve();
+    var text = (input.value || '').slice(0, 500).trim();
+    if(!text || input._hkSending) return Promise.resolve();
+    input._hkSending = true; input.value = '';
+    chatDrafts[token] = '';
+    return fetch(HK_FIREBASE_BASE + '/live/' + encodeURIComponent(token) + '/chat.json', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'gm', text: text, ts: Date.now(), lang: panelLang })
+    }).then(function(){ input._hkSending = false; return refreshChats(); }).catch(function(){ input._hkSending = false; if(!input.value){ input.value = text; chatDrafts[token] = text; } });
+  }
+
+  /* v2.4: customer emoji-face feedback lives at
+     fleet/<driverId>/feedback/<token> = {stars, comment, ts},
+     written by the customer viewer after delivery (fleet read is
+     admin-only, so only this signed-in panel sees it). All text
+     renders through textContent — comments are customer input. */
+  function feedbackList(p){
+    var out = [];
+    var fb = (p && p.feedback && typeof p.feedback === 'object') ? p.feedback : null;
+    if(!fb) return out;
+    Object.keys(fb).forEach(function(k){
+      var f = fb[k];
+      if(f && typeof f === 'object' && typeof f.stars === 'number' && f.stars >= 1 && f.stars <= 5){
+        out.push({ token: k, stars: Math.round(f.stars),
+          comment: (typeof f.comment === 'string') ? f.comment : '',
+          ts: (typeof f.ts === 'number') ? f.ts : 0,
+          driverName: (p && p.name) || (p && p.id) || '' });
+      }
+    });
+    return out;
+  }
+  function feedbackAvg(p){
+    var list = feedbackList(p);
+    if(!list.length) return null;
+    var sum = 0;
+    list.forEach(function(f){ sum += f.stars; });
+    return { avg: sum / list.length, count: list.length };
+  }
+  var FB_FACES = ['😡', '🙁', '🙂', '😄', '😍'];
+  function faceText(n){
+    var i = Math.min(5, Math.max(1, Math.round(n)));
+    return FB_FACES[i - 1];
+  }
+  var fbSig = null;
+  function renderFeedback(people){
+    var box = document.getElementById('feedbackBox');
+    if(!box) return;
+    var all = [];
+    (people || []).forEach(function(p){ all = all.concat(feedbackList(p)); });
+    all.sort(function(a, b){ return b.ts - a.ts; });
+    var sig = all.map(function(f){ return f.token + ':' + f.stars + ':' + f.ts + ':' + f.comment; }).join('|');
+    if(sig === fbSig) return; /* poll re-renders must not flicker */
+    fbSig = sig;
+    box.innerHTML = '';
+    var card = document.createElement('div'); card.className = 'fb-card';
+    var h = document.createElement('h3');
+    h.textContent = PT('feedbackTitle') + (all.length ? ' (' + all.length + ')' : '');
+    card.appendChild(h);
+    if(!all.length){
+      var empty = document.createElement('div'); empty.className = 'chat-empty';
+      empty.textContent = PT('feedbackEmpty');
+      card.appendChild(empty);
+    }
+    all.slice(0, 20).forEach(function(f){
+      var row = document.createElement('div'); row.className = 'fb-row';
+      var head = document.createElement('div');
+      var st = document.createElement('span'); st.className = 'fb-face';
+      st.textContent = faceText(f.stars) + ' ';
+      var who = document.createElement('span'); who.className = 'fb-who';
+      who.textContent = f.driverName;
+      var when = document.createElement('span'); when.className = 'fb-when';
+      when.textContent = f.ts ? (' · ' + new Date(f.ts).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })) : '';
+      head.appendChild(st); head.appendChild(who); head.appendChild(when);
+      row.appendChild(head);
+      if(f.comment){
+        var cm = document.createElement('div'); cm.className = 'fb-comment';
+        cm.textContent = f.comment;
+        row.appendChild(cm);
+      }
+      card.appendChild(row);
+    });
+    box.appendChild(card);
+  }
+
+  /* Accident Alert: fleet/<id>/alert {type:'accident', source,
+     ts, lat, lng, driverName, phone, emergencyName,
+     emergencyPhone, status:'active'|'test'|'resolved'} written
+     by the driver app when the 60 s "Are you OK?" countdown ends
+     unanswered. Active = flashing red banner + beep on arrival;
+     test = grey (Jahid's safe trial); resolved = hidden. The
+     GM resolves with a PATCH on the alert child only — feedback
+     and fleet fields are siblings and survive. */
+  var alertSig = null;
+  var alertSeenTs = {};   /* driverId -> newest alert ts already beeped/baselined */
+  var alertBaselineDone = false;
+  function alertList(people){
+    var out = [];
+    (people || []).forEach(function(p){
+      var a = (p && p.alert && typeof p.alert === 'object') ? p.alert : null;
+      if(!a || a.type !== 'accident') return;
+      if(a.status !== 'active' && a.status !== 'test') return;
+      out.push({ person: p, alert: a });
+    });
+    out.sort(function(x, y){ return (y.alert.ts || 0) - (x.alert.ts || 0); });
+    return out;
+  }
+  function alertBeep(){
+    try{
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      if(!alertBeep._ac) alertBeep._ac = new AC();
+      var ac = alertBeep._ac;
+      if(ac.resume) ac.resume();
+      [0, 0.45, 0.9].forEach(function(off){
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'square'; o.frequency.value = 988;
+        g.gain.value = 0.14;
+        o.connect(g); g.connect(ac.destination);
+        o.start(ac.currentTime + off); o.stop(ac.currentTime + off + 0.35);
+      });
+    }catch(e){}
+  }
+  function resolveAlert(p){
+    if(!signedIn || !idToken || !p || !p.id) return Promise.resolve();
+    return fetch(HK_FIREBASE_BASE + '/fleet/' + encodeURIComponent(p.id) +
+        '/alert.json?auth=' + encodeURIComponent(idToken), {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'resolved', resolvedAt: Date.now() })
+      })
+      .then(function(r){
+        if(r.status === 401){ expireSession(); return; }
+        if(!r.ok) throw new Error('resolve failed');
+        /* optimistic: hide now, next poll confirms */
+        lastPeople.forEach(function(x){
+          if(x.id === p.id && x.alert) x.alert.status = 'resolved';
+        });
+        alertSig = null;
+        render(lastPeople, Date.now());
+      })
+      .catch(function(){ elMsg.textContent = PT('alertResolveFail'); });
+  }
+  function renderAlerts(people){
+    var box = document.getElementById('alertBox');
+    if(!box) return;
+    var list = alertList(people);
+    /* Beep once per NEW active alert. The first render only
+       baselines (an alert already there at sign-in is shown
+       flashing, but the beep is for alerts arriving while the
+       panel is open). Test alerts never beep. */
+    var beep = false;
+    list.forEach(function(item){
+      var id = item.person.id, ts = item.alert.ts || 0;
+      if(alertBaselineDone && item.alert.status === 'active' &&
+         ts > (alertSeenTs[id] || 0)) beep = true;
+      if(ts > (alertSeenTs[id] || 0)) alertSeenTs[id] = ts;
+    });
+    /* Baseline only on the first render that actually has fleet
+       data — the empty pre-poll render must not make pre-existing
+       alerts look "new" (and beep) when they first load. */
+    if((people || []).length) alertBaselineDone = true;
+    if(beep) alertBeep();
+    var sig = list.map(function(item){
+      var a = item.alert;
+      return item.person.id + ':' + a.status + ':' + (a.ts || 0) + ':' +
+        (a.lat == null ? '' : a.lat) + ',' + (a.lng == null ? '' : a.lng);
+    }).join('|');
+    if(sig === alertSig) return; /* poll re-renders must not flicker */
+    alertSig = sig;
+    box.innerHTML = '';
+    list.forEach(function(item){
+      var p = item.person, a = item.alert;
+      var banner = document.createElement('div');
+      banner.className = 'alert-banner ' + (a.status === 'test' ? 'test' : 'active');
+      banner.setAttribute('data-alert-id', p.id);
+      var h = document.createElement('h3');
+      h.textContent = PT(a.status === 'test' ? 'alertTestTitle' : 'alertTitle',
+        { name: a.driverName || p.name || p.id });
+      banner.appendChild(h);
+      var meta = document.createElement('div');
+      meta.className = 'alert-meta';
+      meta.textContent = PT('alertMeta', {
+        time: a.ts ? new Date(a.ts).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '',
+        name: a.driverName || p.name || p.id,
+        phone: a.phone || p.phone || '' });
+      banner.appendChild(meta);
+      if(a.emergencyName || a.emergencyPhone){
+        var em = document.createElement('div');
+        em.className = 'alert-meta';
+        em.textContent = PT('alertEmergency', {
+          name: a.emergencyName || '', phone: a.emergencyPhone || '' });
+        banner.appendChild(em);
+      }
+      var btns = document.createElement('div');
+      btns.className = 'alert-btns';
+      var phone = a.phone || p.phone || '';
+      if(phone){
+        var call = document.createElement('a');
+        call.className = 'alert-call';
+        call.href = 'tel:' + phone.replace(/[^0-9+]/g, '');
+        call.textContent = PT('alertCall');
+        btns.appendChild(call);
+        var wa = document.createElement('a');
+        wa.className = 'alert-wa';
+        wa.href = 'https://wa.me/' + phone.replace(/[^0-9]/g, '');
+        wa.target = '_blank'; wa.rel = 'noopener';
+        wa.textContent = PT('alertWhatsApp');
+        btns.appendChild(wa);
+      }
+      var mapBtn = document.createElement('button');
+      mapBtn.type = 'button'; mapBtn.className = 'alert-map';
+      mapBtn.textContent = PT('alertMap');
+      mapBtn.addEventListener('click', function(){
+        focusPerson({ id: p.id,
+          lat: (typeof a.lat === 'number') ? a.lat : p.lat,
+          lng: (typeof a.lng === 'number') ? a.lng : p.lng });
+        var fm = document.getElementById('fleetMap');
+        if(fm && fm.scrollIntoView) fm.scrollIntoView();
+      });
+      btns.appendChild(mapBtn);
+      var res = document.createElement('button');
+      res.type = 'button'; res.className = 'alert-resolve';
+      res.textContent = PT('alertResolve');
+      res.setAttribute('data-resolve-id', p.id);
+      res.addEventListener('click', function(){ resolveAlert(p); });
+      btns.appendChild(res);
+      banner.appendChild(btns);
+      box.appendChild(banner);
+    });
+  }
+
+  function render(people, now){
+    lastPeople = people || [];
+    ensureMap();
+    var connected = 0, pinsTotal = 0;
+    var seen = {};
+    lastPeople.forEach(function(p){
+      if(!p || !p.id) return;
+      pinsTotal += (typeof p.pinnedToday === 'number') ? p.pinnedToday : 0;
+      var conn = isConnected(p, now);
+      if(conn) connected++;
+      if(typeof p.lat === 'number' && typeof p.lng === 'number' && map){
+        seen[p.id] = true;
+        var st = statusOf(p, now);
+        updatePersonHeading(p);
+        var mk = markers[p.id];
+        if(!mk){
+          (function(person){
+            mk = L.marker([person.lat, person.lng], {
+              icon: iconFor(person, conn),
+              onClick: function(){ focusPerson(person); }
+            }).addTo(map);
+          })(p);
+          markers[p.id] = mk;
+        } else {
+          mk.setLatLngSmooth([p.lat, p.lng]);
+          var _sig = (p.photo||'')+'|'+(p.carNumber||'')+'|'+conn+'|'+(p.delivering?1:0);
+          if(mk._hkIconSig !== _sig){ mk._hkIconSig = _sig; try{ mk.setIcon(iconFor(p, conn)); }catch(e){} }
+        }
+        applyMarkerFacing(p.id);
+        mk.bindPopup('<strong>' + escapeHtml(p.name || p.id) + '</strong>' +
+          (typeof p.speedKmh === 'number' ? '<br>' + smoothSpeedFor(p) + ' km/h' : '') +
+          '<br>' + escapeHtml(st.text));
+      }
+    });
+    Object.keys(markers).forEach(function(id){
+      if(!seen[id]){ try{ map.removeLayer(markers[id]); }catch(e){} delete markers[id]; }
+    });
+    /* v2.0 camera: fit everyone once on first data; afterwards
+       follow the selected driver until the GM drags the map. */
+    if(map && !fleetFitted && Object.keys(seen).length){
+      fleetFitted = true;
+      fitFleet();
+    } else if(map && followId && !followPaused){
+      var fp = null;
+      lastPeople.forEach(function(p){ if(p.id === followId) fp = p; });
+      if(fp && typeof fp.lat === 'number' && typeof fp.lng === 'number'){
+        var fmk = markers[followId], fpos = (fmk && fmk.getLatLng) ? fmk.getLatLng() : fp;
+        map.hkEaseCamera({ lat: fpos.lat, lng: fpos.lng, duration: 1600, linear: true });
+      }
+    }
+    renderAlerts(lastPeople);
+    elCount.textContent = PT('connectedNow', { n: connected });
+    elPins.textContent = PT('pinsToday', { n: pinsTotal });
+    elMsg.textContent = lastPeople.length ? PT('updated', { t: new Date(now).toLocaleTimeString() }) : PT('nobodyYet');
+    var _ae = document.activeElement;
+    if(_ae && elList.contains(_ae) && (_ae.tagName === 'INPUT' || _ae.tagName === 'TEXTAREA')){
+      refreshChats(); return; /* office is typing: never rebuild chat DOM under focus */
+    }
+    elList.innerHTML = '';
+    if(!lastPeople.length){
+      var empty = document.createElement('div');
+      empty.className = 'empty-note';
+      empty.textContent = PT('noPhones');
+      elList.appendChild(empty);
+      renderFeedback(lastPeople);
+      return;
+    }
+    /* Connected first, then by name. */
+    var sorted = lastPeople.slice().sort(function(a, b){
+      var ca = isConnected(a, now) ? 0 : 1, cb = isConnected(b, now) ? 0 : 1;
+      if(ca !== cb) return ca - cb;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+    sorted.forEach(function(p){
+      var conn = isConnected(p, now);
+      var st = statusOf(p, now);
+      var row = document.createElement('div');
+      row.className = 'person' + (conn ? '' : ' off');
+      row.setAttribute('data-person-id', p.id);
+      var ic = document.createElement('div'); ic.className = 'ic';
+      ic.textContent = p.delivering && conn ? '🚚' : (p.role === 'salesman' ? '🧑‍💼' : '📍');
+      var mid = document.createElement('div');
+      var nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name || p.id;
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var fbAvg = feedbackAvg(p);
+      meta.innerHTML = (p.role === 'salesman' ? PT('salesman') : PT('driver')) +
+        (typeof p.speedKmh === 'number' && conn ? ' · <span data-hk-speed="' + escapeHtml(p.id) + '">' + smoothSpeedFor(p) + ' km/h</span>' : '') +
+        (p.phone ? ' · ' + escapeHtml(p.phone) : '') +
+        (typeof p.battery === 'number' ? ' · 🔋 ' + p.battery + '%' : '') +
+        (fbAvg ? ' · ' + faceText(fbAvg.avg) + ' ' + fbAvg.avg.toFixed(1) + ' (' + fbAvg.count + ')' : '');
+      mid.appendChild(nm); mid.appendChild(meta);
+      var stBox = document.createElement('div'); stBox.className = 'st';
+      stBox.textContent = st.text;
+      var sub = document.createElement('small');
+      sub.textContent = pinsLine(p);
+      stBox.appendChild(sub);
+      var rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'rm-btn'; rm.textContent = PT('remove');
+      rm.setAttribute('data-remove-id', p.id);
+      rm.addEventListener('click', function(ev){ ev.stopPropagation(); removePerson(p); });
+      row.appendChild(ic); row.appendChild(mid); row.appendChild(stBox); row.appendChild(rm);
+      var chatsEl = buildChats(p);
+      if(chatsEl) row.appendChild(chatsEl);
+      row.addEventListener('click', function(){ focusPerson(p); });
+      elList.appendChild(row);
+    });
+    renderFeedback(lastPeople);
+    refreshChats();
+  }
+  function escapeHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function poll(){
+    if(!signedIn || !idToken || typeof fetch !== 'function') return Promise.resolve();
+    return fetch(HK_FIREBASE_BASE + '/fleet.json?auth=' + encodeURIComponent(idToken))
+      .then(function(r){
+        if(r.status === 401){ expireSession(); return null; }
+        return r.json();
+      })
+      .then(function(obj){
+        if(obj === null && !signedIn) return; /* session expired mid-flight */
+        var arr = [];
+        if(obj && typeof obj === 'object'){
+          Object.keys(obj).forEach(function(k){ var p = obj[k]; if(p && typeof p === 'object'){ if(!p.id) p.id = k; arr.push(p); } });
+        }
+        render(arr, Date.now());
+      })
+      .catch(function(){ if(signedIn) elMsg.textContent = PT('serverRetry'); });
+  }
+
+  window.HKFleet = {
+    statusOf: statusOf, isConnected: isConnected, agoText: agoText,
+    render: render, pollNow: poll, refreshChats: refreshChats,
+    chats: function(){ return chatData; },
+    people: function(){ return lastPeople; },
+    markers: function(){ return markers; },
+    headingOf: function(id){ return (personHeading[id] == null) ? null : personHeading[id]; },
+    followingId: function(){ return followPaused ? null : followId; },
+    feedbackAvg: feedbackAvg, feedbackList: feedbackList, faceText: faceText,
+    alertList: alertList, renderAlerts: renderAlerts, resolveAlert: resolveAlert
+  };
+  window.HKPanel = {
+    setLang: setPanelLang, lang: function(){ return panelLang; }, strings: PSTR, trDetect: hkTrDetect, trMsgLang: hkTrMsgLang,
+    signedIn: function(){ return signedIn; },
+    email: function(){ return elEmail.textContent; },
+    signOut: function(){ if(auth) return auth.signOut(); return Promise.resolve(); },
+    hasToken: function(){ return !!idToken; }
+  };
+  initAuth();
+})();
+</script>
+</body>
+</html>
