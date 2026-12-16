@@ -399,6 +399,8 @@
          the rotating element, so overlays turn with the van. */
       .hk-van-wrap{position:relative;width:84px;height:45px;line-height:1;}
       .hk-van-photo{position:absolute;left:18px;top:3px;width:21px;height:21px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
+      .hk-van-flip>img{transform:scaleX(-1);}
+      .hk-van-flip .hk-van-photo{left:auto;right:18px;}
       .hk-van-plate{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
       #osmMap,#osmMap .maplibregl-canvas{touch-action:none;}
       #speedPill{pointer-events:none;position:absolute;inset-inline-start:12px;bottom:12px;z-index:5;background:rgba(10,40,35,.88);color:#fff;border-radius:999px;padding:8px 16px;font-weight:800;font-size:1.05rem;box-shadow:0 2px 10px rgba(0,0,0,.35);}
@@ -463,7 +465,13 @@
       #agentLine{font-weight:600;color:var(--ink);}
       #mapFallback{display:none;padding:14px 16px;color:var(--ink-soft);line-height:1.5;}
 
-    </style>
+    
+  .hk-layers-btn{position:absolute;left:12px;bottom:64px;z-index:6;width:44px;height:44px;border:none;border-radius:50%;background:#fff;color:#173a35;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer}
+  .hk-layers-panel{position:absolute;left:12px;bottom:116px;z-index:7;display:none;background:#fff;border-radius:14px;padding:10px;box-shadow:0 2px 14px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif;color:#173a35;min-width:190px}
+  .hk-layers-panel.hk-show{display:block}
+  .hk-layers-panel button{display:block;width:100%;text-align:left;border:none;background:none;padding:10px 8px;border-radius:9px;font:inherit;cursor:pointer;color:#173a35}
+  .hk-layers-panel button.hk-on{background:#e3f0ff;color:#0b5fa5}
+</style>
   </head>
 
   <body>
@@ -986,6 +994,7 @@
               try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
             }
           });
+          try{ this.hkAddLayersControl(); }catch(e){}
         }
         MapWrap.prototype.whenLoaded = function(fn){
           if(this.loaded) fn(); else this.pending.push(fn);
@@ -1069,6 +1078,109 @@
           try{ return this.gl.getContainer().clientHeight || 380; }catch(e){ return 380; }
         };
 
+    /* v6.6 map types (base MapLibre map): Default / Satellite /
+       Terrain tile swap, Traffic (opens Google jam overlay),
+       Street View (Google pano at centre), Raised buildings
+       (OpenFreeMap 3D extrusion + pitch). Choice remembered. */
+    MapWrap.prototype.hkSetMapType = function(type){
+      var self=this; this.hkMapType=type;
+      try{ localStorage.setItem('hkBaseMapType',type); }catch(e){}
+      var TILES={
+        default:{tiles:['https://tile.openstreetmap.de/{z}/{x}/{y}.png','https://tile.openstreetmap.org/{z}/{x}/{y}.png'],attr:'© OpenStreetMap contributors',max:18},
+        satellite:{tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attr:'Esri World Imagery',max:18},
+        terrain:{tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attr:'© OpenTopoMap (CC-BY-SA)',max:17}
+      };
+      if(type==='streetview'){
+        try{ var c=self.gl.getCenter();
+          window.open('https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+c.lat+','+c.lng,'_blank');
+        }catch(e){}
+        return;
+      }
+      if(type==='traffic'){
+        var b=document.querySelector('.hk-traffic-btn')||document.getElementById('trafficBtn');
+        if(b) b.click();
+        return;
+      }
+      this.whenLoaded(function(){
+        try{
+          if(type==='buildings'){
+            self.hkBuildings=!self.hkBuildings;
+            try{ localStorage.setItem('hkBaseBuildings',self.hkBuildings?'1':'0'); }catch(e){}
+            if(self.hkBuildings){
+              if(!self.gl.getSource('hk-bldg-src'))
+                self.gl.addSource('hk-bldg-src',{type:'vector',url:'https://tiles.openfreemap.org/planet'});
+              if(!self.gl.getLayer('hk-buildings')){
+                var before=null, layers=(self.gl.getStyle().layers||[]);
+                for(var i=0;i<layers.length;i++){ if(layers[i].type==='line'){before=layers[i].id;break;} }
+                self.gl.addLayer({id:'hk-buildings',type:'fill-extrusion',source:'hk-bldg-src',
+                  'source-layer':'building',minzoom:14,
+                  paint:{'fill-extrusion-color':'#d8cfc0','fill-extrusion-opacity':0.85,
+                    'fill-extrusion-height':['coalesce',['get','render_height'],10],
+                    'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}},before||undefined);
+              }
+              self.gl.easeTo({pitch:55,duration:600,essential:true});
+            }else{
+              if(self.gl.getLayer('hk-buildings')) self.gl.removeLayer('hk-buildings');
+              self.gl.easeTo({pitch:0,duration:600,essential:true});
+            }
+            return;
+          }
+          var cfg=TILES[type]||TILES.default;
+          var before2=null, ls=(self.gl.getStyle().layers||[]);
+          for(var j=0;j<ls.length;j++){ if(ls[j].id!=='hk-bg'&&ls[j].id!=='hk-osm-layer'){before2=ls[j].id;break;} }
+          if(self.gl.getLayer('hk-osm-layer')) self.gl.removeLayer('hk-osm-layer');
+          if(self.gl.getSource('hk-osm')) self.gl.removeSource('hk-osm');
+          self.gl.addSource('hk-osm',{type:'raster',tiles:cfg.tiles,tileSize:256,maxzoom:cfg.max,attribution:cfg.attr});
+          self.gl.addLayer({id:'hk-osm-layer',type:'raster',source:'hk-osm'},before2||undefined);
+        }catch(e){}
+      });
+    };
+    MapWrap.prototype.hkAddLayersControl = function(){
+      var self=this, host=null;
+      try{ host=this.gl.getContainer(); }catch(e){}
+      if(!host||host.querySelector('.hk-layers-btn')) return;
+      var btn=document.createElement('button');
+      btn.type='button'; btn.className='hk-layers-btn'; btn.textContent='🗺️';
+      btn.title='Map type'; btn.setAttribute('aria-label','Map type');
+      var panel=document.createElement('div');
+      panel.className='hk-layers-panel';
+      panel.innerHTML='<div style="padding:2px 8px 6px">Map type</div>'+
+        '<button type="button" data-t="default">🗺️ Default</button>'+
+        '<button type="button" data-t="satellite">🛰️ Satellite</button>'+
+        '<button type="button" data-t="terrain">⛰️ Terrain</button>'+
+        '<button type="button" data-t="traffic">🚦 Traffic</button>'+
+        '<button type="button" data-t="streetview">🧍 Street View</button>'+
+        '<button type="button" data-t="buildings">🏢 Raised buildings</button>';
+      function mark(){
+        var cur=self.hkMapType||'default';
+        panel.querySelectorAll('button').forEach(function(b){
+          b.classList.toggle('hk-on', b.getAttribute('data-t')===cur ||
+            (b.getAttribute('data-t')==='buildings'&&!!self.hkBuildings));
+        });
+      }
+      btn.addEventListener('click',function(e){ e.stopPropagation(); panel.classList.toggle('hk-show'); mark(); });
+      panel.querySelectorAll('button').forEach(function(b){
+        b.addEventListener('click',function(e){ e.stopPropagation();
+          self.hkSetMapType(b.getAttribute('data-t')); mark();
+          if(b.getAttribute('data-t')!=='buildings') panel.classList.remove('hk-show');
+        });
+      });
+      ['pointerdown','touchstart'].forEach(function(ev){
+        btn.addEventListener(ev,function(e){e.stopPropagation();},true);
+        panel.addEventListener(ev,function(e){e.stopPropagation();},true);
+      });
+      host.appendChild(btn); host.appendChild(panel);
+      /* restore remembered type */
+      try{
+        var saved=localStorage.getItem('hkBaseMapType');
+        if(saved&&saved!=='default'&&saved!=='traffic'&&saved!=='streetview'&&saved!=='buildings')
+          self.hkSetMapType(saved); else self.hkMapType=saved||'default';
+        if(localStorage.getItem('hkBaseBuildings')==='1'&&!self.hkBuildings)
+          self.hkSetMapType('buildings');
+      }catch(e){}
+    };
+
+
         function TileLayer(url, opts){
           this.url = url; this.opts = opts || {};
           this.handlers = { tileload: [], tileerror: [] };
@@ -1086,7 +1198,7 @@
                 maxzoom: self.opts.maxZoom || 18,
                 attribution: '© OpenStreetMap contributors'
               });
-              map.gl.addLayer({ id: 'hk-osm-layer', type: 'raster', source: 'hk-osm' });
+              map.gl.addLayer({ id: 'hk-osm-layer', type: 'raster', source: 'hk-osm' }); try{ if(map.gl.getLayer('hk-buildings')) map.gl.moveLayer('hk-buildings'); }catch(e){}
             }
           });
           map.gl.on('error', function(e){
@@ -1154,7 +1266,14 @@
         Marker.prototype._applyRotation = function(){
           if(this.rotation == null || !this.el.querySelector) return;
           var rot = this.el.querySelector('.hk-truck-rot');
-          if(rot) rot.style.transform = 'rotate(' + this.rotation + 'deg)';
+          /* v6.6: side-view van stays UPRIGHT (wheels down, plate readable):
+           never sideways/upside-down. Front east-half = mirrored image,
+           slight tilt toward travel. rotation value unchanged. */
+          var _a=(this.rotation-90)*Math.PI/180, _flip=Math.sin(_a)>=0;
+          var _tilt=35*-Math.cos(_a)*(_flip?1:-1);
+          if(rot) rot.style.transform='rotate('+_tilt.toFixed(1)+'deg)';
+          var _wrap=this.el.querySelector('.hk-van-wrap');
+          if(_wrap) _wrap.classList.toggle('hk-van-flip',_flip);
         };
         Marker.prototype.setRotation = function(deg){
           if(typeof deg !== 'number' || !isFinite(deg)) return this;
@@ -1455,7 +1574,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 54;
+      var APP_VERSION_CODE = 55;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5151,7 +5270,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=61&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=62&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
