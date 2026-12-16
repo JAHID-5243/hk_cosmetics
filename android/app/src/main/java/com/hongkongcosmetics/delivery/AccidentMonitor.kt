@@ -255,10 +255,14 @@ object AccidentMonitor {
                 while (soundWanted) {
                     // Voice SOS owns the mic while listening.
                     if (voiceActive(appContext) || !bangEnabled(appContext)) {
+                        // Mic must not stay hot while bang off / voice owns it.
+                        try { if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop() } catch (e: Exception) { }
                         lastPeakDb = -60.0
+                        hotBuffers = 0
                         Thread.sleep(400)
                         continue
                     }
+                    try { if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) record.startRecording() } catch (e: Exception) { }
                     val read = record.read(buf, 0, buf.size)
                     if (read <= 0) {
                         Thread.sleep(60)
@@ -297,9 +301,10 @@ object AccidentMonitor {
                             trigger(appContext, "bang", lat, lng)
                             hotBuffers = 0
                         }
-                    } else if (now - hotSince > 700) {
-                        hotBuffers = 0
+                    } else {
+                        hotBuffers = 0 /* consecutive only: any non-hot buffer resets */
                     }
+                    if (hotBuffers >= 6 && !gate()) hotBuffers = 0
                 }
             } catch (e: Exception) {
                 // Mic unavailable / permission revoked: monitoring

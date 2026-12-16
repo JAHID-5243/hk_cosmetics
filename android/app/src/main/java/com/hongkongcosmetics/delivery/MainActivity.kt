@@ -645,7 +645,7 @@ class MainActivity : Activity() {
                     val texts = results?.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION
                     )
-                    texts?.firstOrNull()?.let { pushVoiceHeard(it) }
+                    texts?.forEach { pushVoiceHeard(it) } /* soft 'help me' may be 2nd/3rd alternative */
                     restartVoiceSos(350)
                 }
 
@@ -655,7 +655,7 @@ class MainActivity : Activity() {
                     )
                     // Partial results catch a shouted phrase early,
                     // before the driver finishes speaking.
-                    texts?.firstOrNull()?.let { pushVoiceHeard(it) }
+                    texts?.forEach { pushVoiceHeard(it) } /* soft 'help me' may be 2nd/3rd alternative */
                 }
 
                 override fun onError(error: Int) {
