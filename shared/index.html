@@ -346,9 +346,11 @@
       .map-head{padding:14px 16px 10px;}
       .map-head h4{margin:0 0 4px;font-size:1.12rem;}
       .map-head p{margin:0;color:var(--ink-soft);line-height:1.5;font-size:.98rem;}
-      #osmMap{position:relative;z-index:1;overflow:hidden;width:100%;height:380px;background:var(--surface2);}
+      #osmMap{position:relative;z-index:1;overflow:hidden;width:100%;height:380px;background:#e9e5db;}
       .map-wrap{position:relative;}
       .map-wrap.nav-mode #osmMap{height:58vh;min-height:420px;}
+      .map-wrap.hk-full{position:fixed;inset:0;z-index:999;background:#e9e5db;}
+      .map-wrap.hk-full #osmMap{height:100%!important;min-height:100%;}
       .map-search{position:absolute;top:8px;left:10px;right:10px;z-index:30;}
       .map-search-bar{min-height:44px;box-sizing:border-box;display:flex;align-items:center;gap:6px;background:#fff;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:2px 13px;}
       .map-search-bar .ms-ic{font-size:1.05rem;flex-shrink:0;}
@@ -552,7 +554,7 @@
             </div>
             <div class="map-wrap" id="mapWrap">
               <div id="osmMap" dir="ltr" role="img" aria-label="OpenStreetMap"></div>
-              <iframe id="trafficFrame" title="Google live traffic" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+              <iframe id="trafficFrame" title="Google live traffic" allow="fullscreen" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
               <div id="speedPill">0 km/h</div>
               <div class="map-search" id="placeSearchCard">
                 <div class="map-search-bar"><span class="ms-ic" aria-hidden="true">🔍</span><input id="placeSearchInput" type="text" data-i18n-ph="searchPh" placeholder="Search a place…" autocomplete="off" /></div>
@@ -564,6 +566,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="mapFullBtn" aria-label="Full screen map" aria-pressed="false">⛶</button>
                 <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
                 <button type="button" id="recenterBtn" aria-label="Recenter">◎</button>
@@ -1070,7 +1073,7 @@
           map.whenLoaded(function(){
             if(!map.gl.getSource('hk-osm')){
               map.gl.addSource('hk-osm', {
-                type: 'raster', tiles: [self.url], tileSize: 256,
+                type: 'raster', tiles: Array.isArray(self.url) ? self.url : [self.url], tileSize: 256,
                 maxzoom: self.opts.maxZoom || 18,
                 attribution: '© OpenStreetMap contributors'
               });
@@ -1443,7 +1446,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 50;
+      var APP_VERSION_CODE = 51;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4964,15 +4967,15 @@
           }catch(e){}
           return out;
         }
-        var trafficVanSig = '';
+        var trafficVanSig = ''; var trafficVanAt = 0;
         function trafficVan(){
           try{
             var html = (typeof hkVanHtml === 'function') ? hkVanHtml() : '';
             var m = html.match(/src="([^"]+)"/);
             var sig = (hkMyPhoto() ? 'p' : '') + '|' + hkMyCar();
             var van = { src: m ? m[1] : '', photo: hkMyPhoto(), car: hkMyCar() };
-            if(sig === trafficVanSig) return null; /* send once, again if photo/plate changes */
-            trafficVanSig = sig; return van;
+            if(sig === trafficVanSig && Date.now()-trafficVanAt < 5000) return null; /* resend: first msg may beat iframe listener */
+            trafficVanSig = sig; trafficVanAt = Date.now(); return van;
           }catch(e){ return null; }
         }
         function trafficSpeed(){
@@ -5034,11 +5037,21 @@
           }
           /* hk-traffic-live: nothing to do — no camera sync exists */
         });
+        var mapFullBtn=document.getElementById('mapFullBtn');
+        if(mapFullBtn) mapFullBtn.addEventListener('click',function(){
+          var wrap=document.getElementById('mapWrap'); if(!wrap)return;
+          var on=!wrap.classList.contains('hk-full');
+          wrap.classList.toggle('hk-full',on);
+          mapFullBtn.textContent=on?'✕':'⛶';
+          mapFullBtn.setAttribute('aria-pressed',on?'true':'false');
+          try{ if(on&&wrap.requestFullscreen) wrap.requestFullscreen().catch(function(){}); else if(!on&&document.fullscreenElement) document.exitFullscreen(); }catch(e){}
+          setTimeout(function(){try{if(leafletMap)leafletMap.invalidateSize();}catch(e){}},120);
+        });
         if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=50&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=55&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5084,14 +5097,14 @@
           if(!window.L){ showMapFallback(); return; }
           var map = L.map('osmMap', { scrollWheelZoom: true });
           var tileErrors = 0, tilesLoaded = 0;
-          var tiles = L.tileLayer('https://tile.openstreetmap.de/{z}/{x}/{y}.png', {
+          var tiles = L.tileLayer(['https://tile.openstreetmap.de/{z}/{x}/{y}.png','https://tile.openstreetmap.org/{z}/{x}/{y}.png'], {
             maxZoom: 18,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
           });
           tiles.on('tileload', function(){ tilesLoaded++; });
           tiles.on('tileerror', function(){
             tileErrors++;
-            if(tilesLoaded === 0 && tileErrors >= 6){ showMapFallback(); }
+            /* tiles may fail on no-signal: keep map+van, retry on online */ if(tilesLoaded===0&&tileErrors>=6){try{map.invalidateSize();}catch(e){}}
           });
           tiles.addTo(map);
           leafletMap = map;
@@ -5116,6 +5129,8 @@
           map.on('popupopen', function(){ wirePinPopup(); });
           map.setView([25.27, 55.35], 10);
           setTimeout(function(){ map.invalidateSize(); }, 60);
+          window.addEventListener('online',function(){try{map.invalidateSize();}catch(e){}});
+          document.addEventListener('visibilitychange',function(){if(!document.hidden){try{map.invalidateSize();}catch(e){}}});
         }catch(err){ showMapFallback(); }
       }
 
