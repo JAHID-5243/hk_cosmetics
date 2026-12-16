@@ -1282,6 +1282,13 @@ class MainActivity : Activity() {
         if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Going to recents/WhatsApp must NOT stop location:
+        // (re)start foreground tracking + watchdog, never stop it.
+        startTrackingService()
+    }
+
     override fun onResume() {
         super.onResume()
         // v4.3: re-assert keep-screen-on every return to the app

@@ -21,6 +21,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -88,6 +89,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // starts reuse the cached notification (onlyAlertOnce), so
     // HONOR does not dong-dong on every refresh/watchdog start.
     private var notificationLiveOn: Boolean? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var cachedNotification: Notification? = null
 
     private val heartbeatHandler = Handler(Looper.getMainLooper())
@@ -103,6 +105,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // (idle 4 min instead of every 60 s); panel connected
             // window widened to match.
             val hbDue = System.currentTimeMillis() - lastFleetWriteMs >= heartbeatIntervalMs()
+            if (fix != null && System.currentTimeMillis() - fix.time > 90_000) kickLocation()
             if (fix != null && hbDue) {
                 writeFleet(fix, force = true)
                 // v1.5: customer live nodes get the heartbeat too —
@@ -127,10 +130,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 // phones silently stop delivering fixes to a
                 // backgrounded service; this revives the stream
                 // without needing the app opened.
-                if (LiveShare.hasTargets(this@TrackingService) &&
-                    System.currentTimeMillis() - fix.time > 120_000
-                ) {
-                    kickLocation()
+                if (System.currentTimeMillis() - fix.time > 90_000) {
+                    kickLocation() // stale fix in background: revive GPS stream
                 }
             }
             heartbeatHandler.postDelayed(this, HEARTBEAT_MS)
@@ -170,6 +171,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             return
         }
         running = true
+        acquireWakeLock()
         startForegroundWithNotification(force = true)
         startListening()
         startAccidentMonitors()
@@ -183,6 +185,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
         // v3.1: Live toggled in the page — refresh the honest
         // notification text; turning ON republishes at once.
+        acquireWakeLock()
         if (intent?.action == ACTION_REFRESH) {
             try { startForegroundWithNotification() } catch (e: Exception) { }
             if (Identity.liveOn(this)) {
@@ -204,6 +207,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 // ignore
             }
         }
+        releaseWakeLock()
         heartbeatHandler.removeCallbacks(heartbeat)
         try {
             (getSystemService(Context.SENSOR_SERVICE) as? SensorManager)
@@ -229,9 +233,30 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
+        // Swiped to recents/WhatsApp: location must CONTINUE.
+        // Restart ourselves at once + watchdog backup.
         if (Identity.exists(this)) {
+            try { start(this) } catch (e: Exception) { }
             TrackingWatchdog.schedule(this)
         }
+    }
+
+    /* Partial wake lock while Live ON so HONOR CPU sleep does not
+       freeze GPS callbacks/heartbeat when WhatsApp is in front or
+       screen is off. Released on Live OFF / destroy. */
+    private fun acquireWakeLock() {
+        try {
+            if (!Identity.liveOn(this)) { releaseWakeLock(); return }
+            if (wakeLock?.isHeld == true) return
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HKCosmetics:Tracking").apply {
+                setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L)
+            }
+        } catch (e: Exception) { }
+    }
+    private fun releaseWakeLock() {
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (e: Exception) { }
+        wakeLock = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -303,6 +328,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 .setDefaults(0)
                 .setSound(null)
                 .setVibrate(null)
+            if (Build.VERSION.SDK_INT >= 29) builder.setSilent(true)
             notification = builder.build()
             cachedNotification = notification
             notificationLiveOn = liveOn
@@ -373,20 +399,16 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             else -> "idle"
         }
     }
-    private fun heartbeatIntervalMs(): Long = when (locMode) {
-        "idle" -> 240_000L
-        "cruise" -> 120_000L
-        else -> HEARTBEAT_MS
-    }
+    private fun heartbeatIntervalMs(): Long = HEARTBEAT_MS // 60s always: panel/customer never stale minutes
     private fun requestUpdates(lm: LocationManager) {
         // v3.5: GPS+network both at 5 s all day was the main drain.
         // Moving modes use GPS only; stopped modes sample slowly.
         val (minTime, minDist, useNetwork) = when (locMode) {
             "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
             "wait" -> Triple(5_000L, 5f, true) // v4.1: slow traffic must not starve customer link
-            "cruise" -> Triple(10_000L, 25f, false)
+            "cruise" -> Triple(5_000L, 10f, true)
             "off" -> Triple(120_000L, 100f, true)
-            else -> Triple(60_000L, 50f, true) // idle
+            else -> Triple(30_000L, 25f, true) // idle
         }
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
@@ -477,13 +499,13 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         val lastLoc = lastFleetWriteLoc
         val minInterval = when (locMode) {
             "active" -> FLEET_FAST_WRITE_MIN_INTERVAL_MS
-            "cruise" -> 30_000L
-            "wait" -> 30_000L
-            else -> 240_000L
+            "cruise" -> 15_000L
+            "wait" -> 15_000L
+            else -> 60_000L
         }
         val minMove = when (locMode) {
             "active" -> FLEET_FAST_WRITE_MIN_MOVE_M
-            "cruise" -> 50f
+            "cruise" -> 25f
             "wait" -> 25f
             else -> 50f
         }
