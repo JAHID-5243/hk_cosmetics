@@ -17,45 +17,14 @@ import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
- * Accident Alert — the native ears/feelers (Jahid's design).
- *
- * Two automatic triggers, OR logic (either one alone starts the
- * page's 60-second "Are you OK?" countdown):
- *  1. IMPACT: accelerometer spike >= [IMPACT_G] g while driving
- *     (recent GPS speed or an active delivery run), felt by
- *     TrackingService's sensor listener.
- *  2. BANG: an EXTREME loud transient heard by the mic — peak
- *     amplitude near clipping. The threshold is deliberately
- *     HIGH: a normal door slam / horn / road noise must stay
- *     below it; only a shocking accident bang crosses it, so the
- *     driver does not need to speak. Jahid's rule (v3.7):
- *     ONLY a very loud sustained bang reacts — shouting must
- *     NOT react, however loud. Sensitivity: "low" (DEFAULT,
- *     bang peak >= 0.99 of full scale, about -0.1 dBFS,
- *     sustained + high RMS) or "medium" (peak >= 0.97, about
- *     -0.3 dBFS). Door slam / horn / talking / shouting must
- *     not trigger.
- *     Phone mics vary a lot, so the page shows a LIVE sound
- *     meter (More + test mode) with the red alert line for
- *     calibration: slam the door, it must stay below the line.
- * The third trigger, the voice phrase "help me" (soft or
- * loud; "Accident, help me" too), lives in MainActivity's
- * SpeechRecognizer. Other speech does not react.
- *
- * On a trigger this object stores a pending flag (so a closed
- * page still opens the countdown on next launch), vibrates, and
- * posts a high-priority full-screen notification that opens the
- * app; if the activity is alive it also pushes straight into
- * the page. A 5-minute cooldown stops repeat triggers.
- *
- * Honest limits: mic monitoring needs RECORD_AUDIO permission
- * and runs while the tracking foreground service runs (the
- * driver turns it on in More; it also auto-starts on a delivery
- * run when permission was already granted). While Voice SOS
- * listening is active the recognizer owns the mic, so bang
- * monitoring pauses (one mic, one listener). Sound level is
- * peak dBFS, not a calibrated SPL meter — thresholds are
- * relative to each phone's mic.
+ * Accident Alert — v7.9 (Jahid's order): ONLY the voice
+ * command "help me" (MainActivity SpeechRecognizer) opens
+ * Accident Alert automatically. Outside sound / extreme
+ * bang listening and crash-impact triggering are TOTALLY
+ * OFF: [trigger] always refuses, bang can never be enabled,
+ * and the sound monitor never starts. The code below is
+ * kept only so old callers compile; it must never wake the
+ * app, vibrate, notify, or store a pending SOS.
  */
 object AccidentMonitor {
 
@@ -83,12 +52,14 @@ object AccidentMonitor {
     private fun prefs(context: Context) =
         context.getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun bangEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_BANG_ON, false)
+    fun bangEnabled(context: Context): Boolean = false // v7.9: bang totally off
 
     fun setBangEnabled(context: Context, on: Boolean, sensitivity: String) {
+        // v7.9: ignore `on` — bang listening can never turn on.
+        stopSoundMonitor()
         prefs(context).edit()
-            .putBoolean(KEY_BANG_ON, on)
+            .putBoolean(KEY_BANG_ON, false)
+            .remove(KEY_PENDING)
             .putString(KEY_BANG_SENS, if (sensitivity == "medium") "medium" else "low")
             .apply()
     }
@@ -114,8 +85,10 @@ object AccidentMonitor {
     fun voiceActive(context: Context): Boolean =
         prefs(context).getBoolean(KEY_VOICE_ACTIVE, false)
 
-    fun pendingJson(context: Context): String =
-        prefs(context).getString(KEY_PENDING, "") ?: ""
+    fun pendingJson(context: Context): String {
+        clearPending(context) // v7.9: stale bang/impact never opens
+        return ""
+    }
 
     fun clearPending(context: Context) {
         prefs(context).edit().remove(KEY_PENDING).apply()
@@ -141,6 +114,9 @@ object AccidentMonitor {
      * phone, etc. must not restart the countdown).
      */
     fun trigger(context: Context, source: String, lat: Double?, lng: Double?): Boolean {
+        // v7.9: impact/bang NEVER trigger — voice command only.
+        clearPending(context)
+        return false
         val now = System.currentTimeMillis()
         val last = prefs(context).getLong(KEY_LAST_TRIGGER, 0L)
         if (now - last < COOLDOWN_MS) return false
@@ -229,6 +205,9 @@ object AccidentMonitor {
         gate: () -> Boolean,
         position: () -> Pair<Double?, Double?>
     ) {
+        // v7.9: outside-sound listening totally off — never record.
+        stopSoundMonitor()
+        return
         if (soundThread != null) return
         soundWanted = true
         val appContext = context.applicationContext

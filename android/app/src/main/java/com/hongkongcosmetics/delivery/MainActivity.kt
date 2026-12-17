@@ -649,29 +649,14 @@ class MainActivity : Activity() {
                 PackageManager.PERMISSION_GRANTED) "granted" else "denied"
 
         /**
-         * Turn extreme-bang listening on/off (+ sensitivity).
-         * The monitor thread itself lives in the tracking
-         * service; here we persist the choice, ask permission in
-         * context, and (re)start tracking so the service picks
-         * the microphone foreground type up.
+         * v7.9: bang listening is totally off — always "off",
+         * never asks mic permission for outside sound. Only the
+         * voice command "help me" opens Accident Alert.
          */
         @JavascriptInterface
         fun setBangMonitor(on: Boolean, sensitivity: String): String {
-            AccidentMonitor.setBangEnabled(this@MainActivity, on, sensitivity)
-            AccidentMonitor.resetHold()
-            if (!on) return "off"
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                mainHandler.post {
-                    requestPermissions(
-                        arrayOf(Manifest.permission.RECORD_AUDIO), REQ_BANG_MIC
-                    )
-                }
-                return "denied"
-            }
-            mainHandler.post { startTrackingService() }
-            return "on"
+            AccidentMonitor.setBangEnabled(this@MainActivity, false, sensitivity)
+            return "off"
         }
 
         /** SOS countdown alarm: let our own beep sound (v7.3). */
@@ -1041,13 +1026,9 @@ class MainActivity : Activity() {
         handleSosIntent(intent)
     }
 
-    /** Accident notification tapped / full-screen intent fired. */
+    /** v7.9: old bang/impact notification intents never open SOS. */
     private fun handleSosIntent(intent: Intent?) {
-        val json = intent?.getStringExtra(EXTRA_SOS) ?: return
-        if (json.isEmpty()) return
-        if (pageLoaded) pushSosToPage(json)
-        // Before page load the page picks the pending flag up via
-        // getPendingSos() at login — nothing else needed here.
+        AccidentMonitor.clearPending(this)
     }
 
     private fun pushSosToPage(json: String) {

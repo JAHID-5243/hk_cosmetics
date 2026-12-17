@@ -328,6 +328,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 .setDefaults(0)
                 .setSound(null)
                 .setVibrate(null)
+            if (Build.VERSION.SDK_INT >= 29) builder.setSilent(true)
             notification = builder.build()
             cachedNotification = notification
             notificationLiveOn = liveOn
@@ -603,41 +604,14 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     }
 
     private fun startAccidentMonitors() {
-        try {
-            val sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-            val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-            if (sm != null && accel != null) {
-                sm.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
-            }
-        } catch (e: Exception) {
-            // No accelerometer: bang + voice + manual SOS remain.
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            AccidentMonitor.startSoundMonitor(
-                this,
-                gate = { soundGate() },
-                position = {
-                    val f = lastFix
-                    if (f != null) f.latitude to f.longitude else null to null
-                }
-            )
-        }
+        // v7.9: impact + bang monitors are totally off. Only the
+        // voice command "help me" opens Accident Alert, so no
+        // accelerometer listener and no mic sound monitor here.
+        AccidentMonitor.stopSoundMonitor()
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event == null || event.sensor?.type != Sensor.TYPE_ACCELEROMETER) return
-        val v = event.values
-        if (v == null || v.size < 3) return
-        val g = AccidentMonitor.gForce(v[0], v[1], v[2])
-        if (g >= AccidentMonitor.IMPACT_G && drivingGate()) {
-            val f = lastFix
-            AccidentMonitor.trigger(
-                this, "impact",
-                f?.latitude, f?.longitude
-            )
-        }
+        // v7.9: crash impact never opens Accident Alert.
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
