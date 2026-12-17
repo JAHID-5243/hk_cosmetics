@@ -1574,7 +1574,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 55;
+      var APP_VERSION_CODE = 56;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1594,7 +1594,7 @@
         creditNote: ' — the map is completely free; this name is the only credit.',
         speakFail: '🔊 Voice is not available right now — please read the advice on screen.',
         tripsRec: '{n} trips recorded',
-        avg: 'Average {m} minutes',
+        avg: 'Average {m}',
         moreTitle: '☰ More',
         nameLabel: 'Name',
         navMap: 'Map',
@@ -1616,7 +1616,7 @@
         pinNavigate: '🧭 Navigate here',
         navTitle: '🧭 Route — how to go',
         navLoading: '🔍 Finding the route…',
-        navSummary: 'Distance {d} — about {m} minutes',
+        navSummary: 'Distance {d} — about {m}',
         navNoTraffic: 'This route is chosen by distance and time from map data — it does not use live traffic.',
         navToll: '🛣️ Salik / toll may apply on some Dubai roads — check the road signs.',
         trafficBtn: 'Google live traffic',
@@ -1639,7 +1639,7 @@
         navDirTurn: 'Turn',
         navStart: '▶ Start navigation',
         navStop: '⏹ Stop',
-        navAltRoute: 'Another road: {m} min',
+        navAltRoute: 'Another road: {m}',
         navArrived: 'You have arrived 🎉',
         navRecalc: 'You went off route — a new route has been calculated',
         navSpeed: 'Speed',
@@ -1671,8 +1671,8 @@
         delNeedStops: "Pick at least one place first.",
         delPlanning: "🔍 Working out the best order…",
         delEstNote: "The best-route service was not available — the order was estimated with straight-line distances.",
-        delTotal: "{n} stops in total · {d} · about {m} min",
-        delLeg: "{d} · about {m} min",
+        delTotal: "{n} stops in total · {d} · about {m}",
+        delLeg: "{d} · about {m}",
         delLegApprox: "straight-line about {d}",
         delNext: "Next delivery: {name} (Stop {i}/{n})",
         delNavigate: "🧭 Navigate",
@@ -1818,7 +1818,7 @@
         creditNote: ' — الخريطة مجانية تمامًا، وهذا الاسم هو الحق الوحيد المطلوب.',
         speakFail: '🔊 الصوت غير متاح الآن — اقرأ النصيحة على الشاشة.',
         tripsRec: 'سُجّلت {n} رحلات',
-        avg: 'المتوسط {m} دقيقة',
+        avg: 'المتوسط {m}',
         moreTitle: '☰ المزيد',
         nameLabel: 'الاسم',
         navMap: 'الخريطة',
@@ -1840,7 +1840,7 @@
         pinNavigate: '🧭 اذهب إلى هنا',
         navTitle: '🧭 الطريق — كيف تذهب',
         navLoading: '🔍 جارٍ البحث عن الطريق…',
-        navSummary: 'المسافة {d} — حوالي {m} دقيقة',
+        navSummary: 'المسافة {d} — حوالي {m}',
         navNoTraffic: 'يُختار هذا الطريق حسب المسافة والوقت من بيانات الخريطة — ولا يستخدم حركة المرور المباشرة.',
         navToll: '🛣️ قد تُطبق رسوم سالك على بعض طرق دبي — انتبه للافتات.',
         trafficBtn: 'حركة المرور المباشرة من Google',
@@ -1863,7 +1863,7 @@
         navDirTurn: 'انعطف',
         navStart: '▶ بدء التنقّل',
         navStop: '⏹ إيقاف',
-        navAltRoute: 'طريق آخر: {m} دقيقة',
+        navAltRoute: 'طريق آخر: {m}',
         navArrived: 'لقد وصلت 🎉',
         navRecalc: 'خرجت عن الطريق — تم حساب طريق جديد',
         navSpeed: 'السرعة',
@@ -1895,8 +1895,8 @@
         delNeedStops: "اختر مكانًا واحدًا على الأقل أولاً.",
         delPlanning: "🔍 جارٍ حساب أفضل ترتيب…",
         delEstNote: "خدمة أفضل طريق غير متاحة — تم تقدير الترتيب بمسافات خط مستقيم.",
-        delTotal: "المجموع {n} محطات · {d} · حوالي {m} دقيقة",
-        delLeg: "{d} · حوالي {m} دقيقة",
+        delTotal: "المجموع {n} محطات · {d} · حوالي {m}",
+        delLeg: "{d} · حوالي {m}",
         delLegApprox: "خط مستقيم حوالي {d}",
         delNext: "التوصيل التالي: {name} (محطة {i}/{n})",
         delNavigate: "🧭 انتقل",
@@ -2156,7 +2156,7 @@
           var ts = document.createElement('span'); ts.className = 'ts';
           ts.textContent = (l.road ? l.road + ' \u00b7 ' : '') + (l.time || (l.when || '').slice(11, 16));
           left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
-          var rt = document.createElement('span'); rt.className = 'tt'; rt.textContent = (l.mins || 0) + ' min';
+          var rt = document.createElement('span'); rt.className = 'tt'; rt.textContent = fmtDur(l.mins || 0);
           row.appendChild(left); row.appendChild(rt);
           box.appendChild(row);
         });
@@ -2463,7 +2463,7 @@
             }
           });
           if(!count) return '';
-          return fmt(T('tripsRec'), { n: count }) + ' · ' + fmt(T('avg'), { m: Math.round(total / count) });
+          return fmt(T('tripsRec'), { n: count }) + ' · ' + fmt(T('avg'), { m: fmtDur(Math.round(total / count)) });
         }
         function lookupRoadForDraft(latlng, fallbackLabel){
           var seq = ++pinLookupSeq;
@@ -2666,6 +2666,7 @@
           if(m < 1000) return Math.round(m) + ' m';
           return (Math.round(m / 100) / 10) + ' km';
         }
+        function fmtDur(mins){ mins=Math.max(0,Math.round(mins||0)); if(mins>=60) return Math.floor(mins/60)+"h "+(mins%60)+"min"; return mins+" min"; }
         function navDirText(stp){
           var man = (stp && stp.maneuver) || {};
           var type = man.type || '', mod = man.modifier || '';
@@ -2765,9 +2766,9 @@
           }
           var mins = Math.max(1, Math.round(route.duration / 60));
           var sum = document.getElementById('navSummary');
-          if(sum) sum.textContent = fmt(T('navSummary'), { d: fmtDist(route.distance), m: mins });
+          if(sum) sum.textContent = fmt(T('navSummary'), { d: fmtDist(route.distance), m: fmtDur(mins) });
           var altEl = document.getElementById('navAlt');
-          if(altEl) altEl.textContent = altRoute ? fmt(T('navAltRoute'), { m: Math.max(1, Math.round(altRoute.duration / 60)) }) : '';
+          if(altEl) altEl.textContent = altRoute ? fmt(T('navAltRoute'), { m: fmtDur(Math.max(1, Math.round(altRoute.duration / 60))) }) : '';
           setNavMsg('');
           navSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
           navStepIdx = navSteps.length > 1 ? 1 : 0;
@@ -3485,7 +3486,7 @@
           if(!delRun){ box.style.display = 'none'; if(runBox) runBox.style.display = 'none'; return; }
           box.style.display = '';
           var tot = document.getElementById('delTotalLine');
-          if(tot) tot.textContent = fmt(T('delTotal'), { n: delRun.totalStops, d: fmtDist(delRun.totalDistance), m: Math.max(1, Math.round(delRun.totalDuration / 60)) });
+          if(tot) tot.textContent = fmt(T('delTotal'), { n: delRun.totalStops, d: fmtDist(delRun.totalDistance), m: fmtDur(Math.max(1, Math.round(delRun.totalDuration / 60))) });
           var est = document.getElementById('delEstLine');
           if(est){ est.style.display = delRun.fallback ? '' : 'none'; if(delRun.fallback) est.textContent = T('delEstNote'); }
           list.innerHTML = '';
@@ -3499,7 +3500,7 @@
             var ts = document.createElement('span'); ts.className = 'ts';
             ts.textContent = delRun.fallback
               ? fmt(T('delLegApprox'), { d: fmtDist(leg.distance) })
-              : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: Math.max(1, Math.round(leg.duration / 60)) });
+              : fmt(T('delLeg'), { d: fmtDist(leg.distance), m: fmtDur(Math.max(1, Math.round(leg.duration / 60))) });
             left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
             row.appendChild(left);
             if(i > delRun.idx && !delPendingActive()){
@@ -5270,7 +5271,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=62&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=63&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
