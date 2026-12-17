@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             AudioManager.STREAM_NOTIFICATION,
             AudioManager.STREAM_ALARM,
             AudioManager.STREAM_DTMF,
-            AudioManager.STREAM_SYSTEM_ENFORCED
+            7 // STREAM_SYSTEM_ENFORCED
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             streams.add(AudioManager.STREAM_ACCESSIBILITY)
