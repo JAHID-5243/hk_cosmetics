@@ -1620,7 +1620,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 88;
+      var APP_VERSION_CODE = 89;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3478,8 +3478,7 @@
        arrives, never waiting for the slowest (that was the stuck
        "Searching…": Promise.all + 9-12s Overpass). Superseded
        searches are aborted, every source has a short hard
-       timeout, whole search caps at 6.5s. No Google Places
-       (not enabled, would cost). */
+       timeout, whole search caps at 6.5s. Google Places added v10.0. */
     var HK_SEARCH_CACHE={}, HK_SEARCH_CTLS=[];
     function hkFetchJson(url,opts,ms){opts=opts||{};var ctl=null,timer=null;
       if(typeof AbortController!=='undefined'){ctl=new AbortController();opts.signal=ctl.signal;
@@ -3499,7 +3498,7 @@
       out.forEach(function(p){if(!isFinite(p.lat)||!isFinite(p.lng))return;
         if(p.lat<22.4||p.lat>26.6||p.lng<51||p.lng>56.6)return;
         var n=hkNorm(p.name);
-        p.score=(p.shared?200:0)+(p.known?100:0)+(p.recent?60:0)
+        p.score=(p.shared?200:0)+(p.known?100:0)+(p.google?90:0)+(p.recent?60:0)
           +(phrase&&n.indexOf(phrase)===0?50:(phrase&&n.indexOf(phrase)>=0?30:0))
           +core.reduce(function(s,w){return s+(n.indexOf(w)===0?25:(n.indexOf(w)>=0?15:0));},0)
           -Math.min(40,hkDistKm(bias,p)/10);
@@ -3507,6 +3506,36 @@
         seen.push(p);res.push(p);});
       res.sort(function(a,b){return b.score-a.score;});
       return res.slice(0,8);}
+    /* v10.0 Google Places name -> address on base map too, via
+       hidden hk-live traffic page (key stays website-restricted;
+       no map load). Fails silently -> free sources still work. */
+    var HK_PLACES_FRAME=null,HK_PLACES_SEQ=0,HK_PLACES_WAIT={};
+    window.addEventListener('message',function(e){
+      if(e.origin!=='https://jahid-5243.github.io')return;
+      var d=e.data||{};if(d.type!=='hk-places-result')return;
+      var w=HK_PLACES_WAIT[d.id];if(w){delete HK_PLACES_WAIT[d.id];w(d.res||[]);}
+    });
+    function hkGooglePlaces(q,bias){
+      return new Promise(function(resolve){
+        try{
+          if(!HK_PLACES_FRAME){
+            HK_PLACES_FRAME=document.createElement('iframe');
+            HK_PLACES_FRAME.style.display='none';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=96&places=1';
+            document.body.appendChild(HK_PLACES_FRAME);
+          }
+          var id=++HK_PLACES_SEQ,done=false;
+          var finish=function(res){if(!done){done=true;resolve(res||[]);}};
+          HK_PLACES_WAIT[id]=finish;
+          setTimeout(function(){delete HK_PLACES_WAIT[id];finish([]);},4500);
+          var send=function(){try{HK_PLACES_FRAME.contentWindow.postMessage(
+            {type:'hk-places-search',id:id,q:q,bias:bias||null},
+            'https://jahid-5243.github.io');}catch(e){finish([]);}};
+          if(HK_PLACES_FRAME.dataset.ready)send();
+          else HK_PLACES_FRAME.onload=function(){HK_PLACES_FRAME.dataset.ready='1';send();};
+        }catch(e){resolve([]);}
+      });
+    }
     function hkSearchPlaces(q,bias,onPartial){
       HK_SEARCH_CTLS.forEach(function(c){try{c.abort();}catch(e){}});HK_SEARCH_CTLS=[];
       var core=hkCore(q),out=[],done=false,lastSig='';
@@ -3540,6 +3569,10 @@
           out.push({name:p.name||[p.street,p.city].filter(Boolean).join(', ')||q,sub:sub,lat:Number(c[1]),lng:Number(c[0])});});
           emit(false);})
         .catch(function(){}));
+      if(q.length>=3){
+        jobs.push(hkGooglePlaces(q,bias).then(function(a){
+          a.forEach(function(p){out.push(p);});emit(false);}));
+      }
       if(q.length>=3){
         var vb=bias?('&viewbox='+(bias.lng-0.6)+','+(bias.lat+0.45)+','+(bias.lng+0.6)+','+(bias.lat-0.45)+'&bounded=0'):'';
         jobs.push(hkFetchJson('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ae&limit=6&addressdetails=1&dedupe=1&q='+
@@ -5964,7 +5997,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=95&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=96&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
