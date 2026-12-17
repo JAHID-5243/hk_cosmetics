@@ -1566,7 +1566,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 70;
+      var APP_VERSION_CODE = 71;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5225,7 +5225,7 @@
           if(hkNavResumeTimer){ clearTimeout(hkNavResumeTimer); hkNavResumeTimer = null; } }
         if(mode === 'follow' || mode === 'north'){
           hkNavUserZoom = null; /* explicit recenter tap resets zoom choice */
-          if(leafletMap){ leafletMap.hkFollowOff = false; leafletMap._hkManualNotified = false; leafletMap.hkGestureUntil = 0; }
+          if(leafletMap){ leafletMap.hkFollowOff = false; leafletMap._hkManualNotified = false; leafletMap.hkGestureUntil = 0; leafletMap.hkGestureActive = false; leafletMap.hkGestureTypes = {}; } /* v8.2: no stale gesture can freeze the camera */
           if(leafletMap && leafletMap.hkClearUserZoom) leafletMap.hkClearUserZoom();
         } /* free (hand drag/pinch): keep the zoom the driver chose */
         hkNavRenderControls();
@@ -5233,7 +5233,8 @@
       }
       /* Run/navigation started (or restored): follow by default. */
       function hkNavActivate(){
-        if(hkNavMode === 'off') hkNavMode = 'follow'; /* free = hand moved map: stay free until recenter tap */
+        if(hkNavMode === 'off') hkNavMode = 'follow';
+        if(leafletMap){ leafletMap.hkFollowOff = false; leafletMap.hkGestureUntil = 0; } /* v8.2 */
         hkNavRenderControls();
         hkUpdateKeepScreenOn();
         if(hkNavLastPos) hkNavApplyCamera(true);
@@ -5267,7 +5268,7 @@
             bearing: (hkNavHeading == null ? 0 : hkNavHeading),
             pitch: 52,
             paddingTop: 0, /* v8.1: van exactly centred, map moves behind it */
-            duration: instant ? 600 : 650, linear: true /* linear follow: no ease-in/out stop-start */
+            duration: instant ? 600 : 500, linear: true /* linear follow: no ease-in/out stop-start */
           });
         } else {
           leafletMap.hkEaseCamera({
@@ -5364,9 +5365,17 @@
         /* v8.1: hand drag pauses only briefly. While driving, if the
            van nears the edge (or 10s pass) and he is not pinning/
            searching, follow resumes by itself - van never disappears. */
-        if(hkNavMode === 'free' && hkNavActive() && !hkNavInspecting() &&
+        /* v8.2 Jahid: map must move behind, van must NEVER
+           disappear. Hand drag pauses only while the finger is
+           down + 3.5s after release (pin card open = only real
+           pause); then follow resumes by itself, edge or not. */
+        if(hkNavMode === 'free' && hkNavActive() &&
+           !document.getElementById('pinNameInput') &&
            leafletMap && !leafletMap.hkGestureActive &&
-           (hkVanNearEdge(me) || (hkNavManualAt && Date.now() - hkNavManualAt > 10000 && hkNavSpeedKmh > 5))){
+           (hkVanNearEdge(me) || !hkNavManualAt ||
+            Date.now() - hkNavManualAt > 3500)){
+          if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo &&
+             typeof clearSearchPlace === 'function') clearSearchPlace();
           hkNavSetMode('follow');
         }
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
@@ -5623,7 +5632,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=77&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=78&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5692,12 +5701,13 @@
           map.hkOnGestureEnd = function(evName){
             /* Keep the pinch zoom the driver chose; do NOT resume
                follow — only the recenter button does that. */
+            hkNavManualAt = Date.now(); /* v8.2: resume clock starts at finger release */
             try{ hkNavUserZoom = (map.hkUserZoom != null ? map.hkUserZoom : map.gl.getZoom()); }catch(e){}
           };
           map.hkOnRotate = function(){ if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); };
           drawSavedPinMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
-          map.on('click', function(e){ try{ if(typeof hkNavActive==='function' && hkNavActive()) hkNavSetMode('free'); }catch(err){}
+          map.on('click', function(e){ hkNavManualAt = Date.now(); /* v8.2: tap-to-pin pauses via pin card only, follow resumes after */
             /* v7.6: THIS tap drops the pin. If it lands near the
                searched place, its name pre-fills the pin. */
             var fb = '';
