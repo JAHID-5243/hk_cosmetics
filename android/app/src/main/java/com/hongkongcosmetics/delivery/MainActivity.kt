@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -453,6 +454,18 @@ class MainActivity : Activity() {
         /** A shared location waiting for the page, or "". */
         @JavascriptInterface
         fun getSharedLocation(): String = sharedLocJson
+
+        /** v7.7: a Google Maps link pasted into the app search.
+         *  Resolved natively (short links, plus codes, place-name
+         *  links) and pushed back as HKOnSharedLocation — the pin
+         *  falls inside HK, never in Google Maps. */
+        @JavascriptInterface
+        fun resolveMapLink(url: String) {
+            val u = url.trim()
+            if (u.isEmpty()) return
+            val host = try { Uri.parse(u).host } catch (e: Exception) { null }
+            handleSharedUrl(u, host)
+        }
 
         /**
          * v2.7 update checker: open a web link in the system
@@ -1099,9 +1112,10 @@ class MainActivity : Activity() {
                 val data = intent.data ?: return
                 handleSharedUrl(data.toString(), data.host)
             }
-            Intent.ACTION_SEND -> {
+            Intent.ACTION_SEND, Intent.ACTION_PROCESS_TEXT -> {
                 if (intent.type != "text/plain") return
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    ?: intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT) ?: return
                 val url = extractUrlFromText(text)
                 if (url != null) {
                     handleSharedUrl(url, try { Uri.parse(url).host } catch (e: Exception) { null })
@@ -1123,15 +1137,162 @@ class MainActivity : Activity() {
             setSharedLocation(direct.first, direct.second, extractLabel(url))
             return
         }
-        if (host == "maps.app.goo.gl" || host == "goo.gl" || host == "share.google") {
-            Thread {
-                val resolved = resolveShortLink(url)
-                val p = resolved?.let { extractLatLng(it) }
-                if (p != null && resolved != null) {
-                    val label = extractLabel(resolved)
-                    runOnUiThread { setSharedLocation(p.first, p.second, label) }
+        /* v7.7: most shared Google links carry NO coordinates.
+           Jahid's maps.app.goo.gl link resolves to
+           /maps/place/8JHV+5QP <name> - Al Shawamekh - Abu Dhabi
+           — a short plus code + place name only, so the old code
+           silently did nothing and the pin never fell in HK.
+           Now: follow the short link, then (1) coordinates if the
+           final URL has them, (2) plus code decoded against the
+           locality in the place name (geocoded), (3) the place
+           name itself geocoded. All async, silent on failure. */
+        Thread {
+            var target = url
+            if (host == "maps.app.goo.gl" || host == "goo.gl" ||
+                host == "share.google" || extractLatLng(url) == null) {
+                resolveShortLink(url)?.let { target = it }
+            }
+            val found = locationFromMapsUrl(target)
+            if (found != null) {
+                runOnUiThread { setSharedLocation(found.first, found.second, found.third) }
+            }
+        }.start()
+    }
+
+    /** Coordinates + label from a (resolved) Google Maps URL. */
+    private fun locationFromMapsUrl(url: String): Triple<Double, Double, String>? {
+        val label = extractLabel(url)
+        extractLatLng(url)?.let { return Triple(it.first, it.second, label) }
+        val place = placeNameFromUrl(url)
+        // The plus arrives percent-encoded (%2B) in place URLs.
+        val plus = Regex("([23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3})")
+            .find(url.replace("%2B", "+").replace("%2b", "+").uppercase())
+            ?.groupValues?.get(1)
+        if (plus != null) {
+            if (plus.indexOf('+') >= 8) {
+                decodePlusCode(plus)?.let { return Triple(it.first, it.second, label) }
+            }
+            // Short plus code: needs a nearby reference. The place
+            // text after the code ("Al Shawamekh - SHM11 - Abu
+            // Dhabi") geocodes to within a few km — enough.
+            val ref = place?.let { geocodePlace(it.second) }
+                ?: place?.let { geocodePlace(it.first) }
+            if (ref != null) {
+                recoverPlusCode(plus, ref.first, ref.second)?.let {
+                    return Triple(it.first, it.second, label)
                 }
-            }.start()
+            }
+        }
+        if (place != null) {
+            geocodePlace(place.first + " " + place.second)?.let {
+                return Triple(it.first, it.second, label)
+            }
+        }
+        return null
+    }
+
+    /** /maps/place/<text>/ -> (name, locality text after name). */
+    private fun placeNameFromUrl(url: String): Pair<String, String>? {
+        val m = Regex("/maps/place/([^/]+)").find(url) ?: return null
+        var text = try {
+            java.net.URLDecoder.decode(m.groupValues[1].replace("+", " "), "UTF-8")
+        } catch (e: Exception) { m.groupValues[1] }
+        text = text.replace(Regex("^[23456789CFGHJMPQRVWX]{4,8}\\+[23456789CFGHJMPQRVWX]{2,3}\\s*"), "").trim()
+        if (text.isEmpty()) return null
+        val parts = text.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return null
+        return parts[0] to parts.drop(1).joinToString(" ")
+    }
+
+    /** Free Photon geocode, UAE-biased. Null on any failure. */
+    private fun geocodePlace(q: String): Pair<Double, Double>? {
+        if (q.isBlank()) return null
+        return try {
+            val enc = java.net.URLEncoder.encode(q, "UTF-8")
+            val conn = URL("https://photon.komoot.io/api/?limit=1&bbox=51,22.4,56.6,26.6&q=" + enc)
+                .openConnection() as HttpURLConnection
+            conn.connectTimeout = 5000; conn.readTimeout = 5000
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+            val body = conn.inputStream.bufferedReader().readText()
+            conn.disconnect()
+            val feats = JSONObject(body).optJSONArray("features") ?: return null
+            if (feats.length() == 0) return null
+            val coords = feats.getJSONObject(0).getJSONObject("geometry")
+                .getJSONArray("coordinates")
+            val lng = coords.getDouble(0); val lat = coords.getDouble(1)
+            if (lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
+        } catch (e: Exception) { null }
+    }
+
+    /* Open Location Code (plus code) decode. Pair resolutions
+       20, 1, 0.05, 0.0025, 0.000125 degrees; grid chars after
+       the 5th pair split lat by 5 and lng by 4. */
+    private fun decodePlusCode(code: String): Pair<Double, Double>? {
+        val alphabet = "23456789CFGHJMPQRVWX"
+        val c = code.replace("+", "").uppercase()
+        if (c.length < 4 || c.any { alphabet.indexOf(it) < 0 }) return null
+        var lat = -90.0; var lng = -180.0; var place = 20.0; var i = 0; var last = place
+        while (i + 1 < c.length && i < 10) {
+            lat += alphabet.indexOf(c[i]) * place
+            lng += alphabet.indexOf(c[i + 1]) * place
+            last = place; place /= 20.0; i += 2
+        }
+        var h = last; var w = last
+        while (i < c.length) {
+            val v = alphabet.indexOf(c[i]); h /= 5.0; w /= 4.0
+            lat += (v / 4) * h; lng += (v % 4) * w; i++
+        }
+        return (lat + h / 2) to (lng + w / 2)
+    }
+
+    private fun plusPrefix(lat: Double, lng: Double): String {
+        val alphabet = "23456789CFGHJMPQRVWX"
+        var la = lat + 90.0; var lo = lng + 180.0; var place = 20.0
+        val out = StringBuilder()
+        repeat(2) {
+            val dLa = (la / place).toInt().coerceIn(0, 19)
+            out.append(alphabet[dLa]); la -= dLa * place
+            val dLo = (lo / place).toInt().coerceIn(0, 19)
+            out.append(alphabet[dLo]); lo -= dLo * place
+            place /= 20.0
+        }
+        return out.toString()
+    }
+
+    /** Short plus code + nearby reference -> exact point. Tries
+     *  the reference cell and its 8 neighbours, keeps the
+     *  candidate closest to the reference. */
+    private fun recoverPlusCode(short: String, refLat: Double, refLng: Double): Pair<Double, Double>? {
+        var best: Pair<Double, Double>? = null; var bestD = Double.MAX_VALUE
+        for (dLa in listOf(-1.0, 0.0, 1.0)) for (dLo in listOf(-1.0, 0.0, 1.0)) {
+            val cand = decodePlusCode(plusPrefix(refLat + dLa, refLng + dLo) + short) ?: continue
+            val d = (cand.first - refLat) * (cand.first - refLat) +
+                (cand.second - refLng) * (cand.second - refLng)
+            if (d < bestD) { bestD = d; best = cand }
+        }
+        return best
+    }
+
+    /** v7.7 clipboard: Jahid copies a Maps link in WhatsApp,
+     *  opens HK, the pin falls by itself. Only a NEW link (not
+     *  the one already imported) triggers, once. */
+    private fun checkClipboardForMapLink() {
+        try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: return
+            val url = extractUrlFromText(text) ?: return
+            val host = try { Uri.parse(url).host } catch (e: Exception) { null }
+            val isMaps = url.startsWith("geo:") || host == "maps.app.goo.gl" ||
+                host == "goo.gl" || host == "share.google" ||
+                host == "maps.google.com" ||
+                ((host == "www.google.com" || host == "google.com") && url.contains("/maps")) ||
+                (host?.contains("waze") == true)
+            if (!isMaps) return
+            if (prefs.getString("hk_last_clip_link", "") == url) return
+            prefs.edit().putString("hk_last_clip_link", url).apply()
+            handleSharedUrl(url, host)
+        } catch (e: Exception) {
+            // Clipboard unreadable — paste-in-search still works.
         }
     }
 
@@ -1212,6 +1373,7 @@ class MainActivity : Activity() {
      * the page then reverse-geocodes the name itself.
      */
     private fun extractLabel(url: String): String {
+        placeNameFromUrl(url)?.let { if (it.first.isNotEmpty()) return it.first }
         try {
             val uri = Uri.parse(url)
             // Waze: ll holds the coordinates, q holds the name.
@@ -1266,7 +1428,7 @@ class MainActivity : Activity() {
     private fun resolveShortLink(startUrl: String): String? {
         var current = startUrl
         try {
-            repeat(3) {
+            repeat(5) {
                 val conn = URL(current).openConnection() as HttpURLConnection
                 conn.instanceFollowRedirects = false
                 conn.connectTimeout = 5000
@@ -1403,6 +1565,7 @@ class MainActivity : Activity() {
         // v3.2: returning from App info / restricted-settings — let the
         // page re-render the SMS permission state right away.
         pushSosPermission()
+        checkClipboardForMapLink()
     }
 
     override fun onDestroy() {
