@@ -730,7 +730,7 @@
 
           <div class="card">
             <h4 data-i18n="sosCardTitle">🆘 Accident Alert</h4>
-            <p data-i18n="sosCardNote">If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.</p>
+            <p data-i18n="sosCardNote">Only your voice command "help me" (soft or loud) opens "Are you OK?" automatically. Outside sound, a bang, or a crash impact will NOT open it. No answer in 1 minute and the company panel + your family get an alert with your location.</p>
             <div class="fld">
               <label for="emergName" data-i18n="emergName">Family emergency contact name</label>
               <input id="emergName" type="text" autocomplete="name" />
@@ -748,24 +748,9 @@
             </div>
             <button class="btn-cancel" type="button" id="smsTestBtn" data-i18n="smsTestBtn" style="margin-top:10px;">🧪 Send a test SMS now</button>
             <p id="smsTestState" style="margin-top:8px;font-weight:700;"></p>
-            <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.</p>
+            <p data-i18n="voiceNote" style="margin-top:14px;">Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Outside sound, bangs and shouting other words will not start it. Say "Call 999" to open the dialler.</p>
             <button class="btn-cancel" type="button" id="voiceSosBtn" data-i18n="voiceBtnOff">🎤 Voice SOS listening: OFF</button>
             <p id="voiceSosState" style="margin-top:8px;font-weight:700;"></p>
-            <p data-i18n="bangNote" style="margin-top:14px;">Accident bang listening: only an EXTREME bang (far louder than a door slam) starts the alert by itself — you do not need to speak. Watch the sound meter and slam the door: it must stay below the red line.</p>
-            <button class="btn-cancel" type="button" id="bangBtn" data-i18n="bangBtnOff">🔊 Accident bang listening: OFF</button>
-            <div style="display:flex;gap:8px;margin-top:10px;">
-              <button class="btn-cancel" type="button" id="bangSensMed" data-i18n="bangSensMed" style="margin-top:0;">Sensitivity: Low (extreme bang only)</button>
-              <button class="btn-cancel" type="button" id="bangSensHigh" data-i18n="bangSensHigh" style="margin-top:0;">Sensitivity: Medium (very loud only)</button>
-            </div>
-            <p id="bangState" style="margin-top:8px;font-weight:700;"></p>
-            <div style="margin-top:10px;">
-              <div style="font-weight:700;" data-i18n="bangMeterLabel">🎚️ Live sound level (for testing)</div>
-              <div style="position:relative;height:22px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:6px;">
-                <div id="bangMeterFill" style="height:100%;width:0%;background:#1e8e3e;"></div>
-                <div id="bangMeterLine" style="position:absolute;top:0;bottom:0;width:3px;background:#c62828;"></div>
-              </div>
-              <p id="bangMeterText" style="margin-top:6px;font-weight:700;">—</p>
-            </div>
             <p data-i18n="testSosNote" style="margin-top:14px;">Try it safely: test mode shows the countdown and a grey TEST on the company panel — no real alert, no family SMS.</p>
             <button class="btn-cancel" type="button" id="testSosBtn" data-i18n="testSosBtn">🧪 Test accident alert</button>
           </div>
@@ -795,14 +780,6 @@
       <h2 id="sosTitle" data-i18n="sosAreYouOk">🆘 Are you OK?</h2>
       <p class="sos-sub" id="sosSub" data-i18n="sosSendingIn">Alert sends to the company + your family in</p>
       <div id="sosCount">60</div>
-      <div id="sosMeterBox" style="display:none;max-width:520px;margin:10px auto 0;">
-        <div style="font-weight:800;" data-i18n="bangMeterLabel">🎚️ Live sound level (for testing)</div>
-        <div style="position:relative;height:24px;background:rgba(255,255,255,.25);border-radius:8px;overflow:hidden;margin-top:6px;">
-          <div id="sosMeterFill" style="height:100%;width:0%;background:#ffeb3b;"></div>
-          <div id="sosMeterLine" style="position:absolute;top:0;bottom:0;width:3px;background:#fff;"></div>
-        </div>
-        <p id="sosMeterText" style="font-weight:800;margin:6px 0 0;">—</p>
-      </div>
       <p class="sos-sub" id="sosSentNote" style="display:none;"></p>
       <button type="button" class="sos-ok" id="sosOkBtn" data-i18n="sosImOk">✅ I am OK</button>
       <a class="sos-call999" id="sosCall999" href="tel:999" data-i18n="sosCall999">📞 Call 999</a>
@@ -1580,7 +1557,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 67;
+      var APP_VERSION_CODE = 68;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1754,7 +1731,7 @@
         fbText: 'The live map could not load. Check the internet connection and reopen the app.',
         sosBtn: '🆘 Accident / SOS',
         sosCardTitle: '🆘 Accident Alert',
-        sosCardNote: 'If a strong crash is felt, or you say "help me" (soft or loud), the app asks "Are you OK?" — no answer in 1 minute and the company panel + your family get an alert with your location.',
+        sosCardNote: 'Only your voice command "help me" (soft or loud) opens "Are you OK?" automatically. Outside sound, a bang, or a crash impact will NOT open it. No answer in 1 minute and the company panel + your family get an alert with your location.',
         emergName: 'Family emergency contact name',
         emergPhone: 'Family emergency phone number',
         emergSave: 'Save emergency contact',
@@ -1775,7 +1752,7 @@
         emergPhoneInvalid: '⚠️ Number looks wrong. Use the country code — like +8801XXXXXXXXX (Bangladesh) or +9715XXXXXXXX (UAE)',
         sosFamilySmsSending: 'Texting your family…',
         sosFamilySmsFail: '❌ Automatic SMS to your family failed — tap a button below to send it yourself.',
-        voiceNote: 'Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Shouting other words will not start it. Say "Call 999" to open the dialler.',
+        voiceNote: 'Voice SOS: while this is on and the app is open, say "help me" — soft or loud — and the alert starts. Outside sound, bangs and shouting other words will not start it. Say "Call 999" to open the dialler.',
         voiceBtnOff: '🎤 Voice SOS listening: OFF',
         voiceBtnOn: '🎤 Voice SOS listening: ON',
         voiceDenied: 'Microphone not allowed — voice SOS cannot listen.',
@@ -1977,7 +1954,7 @@
         fbText: 'تعذّر تحميل الخريطة المباشرة. تحقّق من الاتصال بالإنترنت وأعد فتح التطبيق.',
         sosBtn: '🆘 حادث / استغاثة',
         sosCardTitle: '🆘 تنبيه الحوادث',
-        sosCardNote: 'إذا شعر التطبيق بصدمة قوية، أو قلت "help me" بصوت منخفض أو مرتفع، سيسألك "هل أنت بخير؟" — وإذا لم ترد خلال دقيقة واحدة، يصل تنبيه مع موقعك إلى لوحة الشركة وعائلتك.',
+        sosCardNote: 'أمرك الصوتي "help me" فقط (بصوت منخفض أو مرتفع) يفتح "هل أنت بخير؟" تلقائيًا. الصوت الخارجي أو الانفجار أو الصدمة لن يفتحه. وإذا لم ترد خلال دقيقة واحدة، يصل تنبيه مع موقعك إلى لوحة الشركة وعائلتك.',
         emergName: 'اسم جهة اتصال الطوارئ من العائلة',
         emergPhone: 'رقم هاتف الطوارئ للعائلة',
         emergSave: 'حفظ جهة اتصال الطوارئ',
@@ -1998,7 +1975,7 @@
         emergPhoneInvalid: '⚠️ الرقم يبدو غير صحيح. استخدم رمز الدولة — مثل +8801XXXXXXXXX (بنغلاديش) أو +9715XXXXXXXX (الإمارات)',
         sosFamilySmsSending: 'جارٍ مراسلة عائلتك…',
         sosFamilySmsFail: '❌ فشلت الرسالة التلقائية إلى عائلتك — اضغط زرًا أدناه لإرسالها بنفسك.',
-        voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، قل "help me" بصوت منخفض أو مرتفع وسيبدأ التنبيه. الصراخ بكلمات أخرى لن يبدأه. قل "Call 999" لفتح الاتصال.',
+        voiceNote: 'الاستغاثة الصوتية: أثناء تشغيلها والتطبيق مفتوح، قل "help me" بصوت منخفض أو مرتفع وسيبدأ التنبيه. الصوت الخارجي والانفجار والصراخ بكلمات أخرى لن يبدأه. قل "Call 999" لفتح الاتصال.',
         voiceBtnOff: '🎤 الاستماع للاستغاثة الصوتية: متوقف',
         voiceBtnOn: '🎤 الاستماع للاستغاثة الصوتية: يعمل',
         voiceDenied: 'الميكروفون غير مسموح — الاستغاثة الصوتية لا تستطيع الاستماع.',
@@ -5543,7 +5520,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=74&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=75&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5634,20 +5611,14 @@
       }
 
       /* ---------- Accident Alert SOS ----------
-         Jahid's design: (1) a strong crash impact felt by the
-         phone, (2) an EXTREME bang heard by the mic (far louder
-         than a door slam — high threshold, calibrated with the
-         live meter in More/test), or (3) the driver saying
-         "help me" (soft or loud) — any one opens this
-         full-screen "Are you OK?" with alarm + vibration and a
-         60-second countdown. "I am OK" cancels. No answer in
-         60 s writes fleet/<id>/alert (company panel red banner)
-         and texts the family emergency contact (automatic SMS
-         if allowed, else one-tap SMS/WhatsApp buttons). 999 is
-         a big dial button only — never auto-dialled. Manual
-         SOS button and test mode = same flow, same 60 s
-         countdown. Test mode alert status
-         "test" (grey on the panel), family SMS marked TEST ONLY. */
+         Jahid v7.9: ONLY the voice command "help me" (soft or
+         loud) opens this automatically. Outside sound, an
+         extreme bang, shouting other words, and crash impact
+         are TOTALLY OFF as triggers — they must never open
+         "Are you OK?". Manual SOS button / test = deliberate
+         tap only. 60-second countdown; "I am OK" cancels; no
+         answer writes fleet/<id>/alert and texts family.
+         999 is a dial button only — never auto-dialled. */
       var hkSos = { active: false, sent: false, source: '', test: false,
                     deadline: 0, timer: null, lastAction: '', alertPayload: null };
       var hkVoiceOn = false, hkVoiceAutoSuppressed = false;
@@ -5748,8 +5719,7 @@
         opts = opts || {};
         if(hkSos.active && !hkSos.sent) return; /* already counting */
         var test = !!opts.test || source === 'test';
-        /* Jahid's order: 1 minute for EVERY trigger — manual,
-           impact, bang, voice and test mode alike. */
+        /* 1 minute for voice command, manual SOS and test alike. */
         var seconds = 60;
         hkSos.active = true; hkSos.sent = false; hkSos._smsRetried = false;
         hkSos.source = source; hkSos.test = test;
@@ -5758,7 +5728,7 @@
         var ov = document.getElementById('sosOverlay');
         if(ov){ ov.style.display = 'block'; ov.classList.toggle('sos-test', test); }
         hkSosShow('sosTestBadge', test);
-        hkSosShow('sosMeterBox', test);
+        /* v7.9: no sound meter — bang listening removed. */
         hkSosShow('sosOkBtn', true);
         hkSosShow('sosCloseBtn', false);
         hkSosShow('sosFamilySms', false);
@@ -5977,10 +5947,10 @@
       }
       window.HKOnVoiceHeard = hkSosVoiceHeard;
       window.HKOnSosTrigger = function(json){
-        var src = 'impact';
-        try{ var o = JSON.parse(json || '{}'); if(o && o.source) src = o.source; }catch(e){}
+        /* v7.9: bang/impact pushes are ignored totally — only
+           the voice command opens Accident Alert. Clear any
+           stale pending flag so it can never open later. */
         hkSosBridge('clearPendingSos');
-        hkSosStart(src === 'bang' ? 'bang' : 'impact');
       };
       window.HKOnSosPermission = function(){ hkSosRenderSettings(); };
 
@@ -6026,22 +5996,13 @@
         return hkVoiceOn;
       }
       function hkBangSet(on){
-        var state = hkSosBridge('setBangMonitor', on === true, hkBangSens);
-        if(state === 'on'){ hkBangOn = true; }
-        else if(state === 'off'){ hkBangOn = false; }
-        else if(state === 'denied' || state === 'unsupported'){
-          hkBangOn = false;
-          var bs = document.getElementById('bangState');
-          if(bs) bs.textContent = T(state === 'denied' ? 'bangDenied' : 'bangUnsupported');
-        } else {
-          hkBangOn = false;
-          var bs2 = document.getElementById('bangState');
-          if(bs2) bs2.textContent = T('bangUnsupported');
-        }
-        try{ localStorage.setItem('hk_bang_sos_v1', hkBangOn ? '1' : '0'); }catch(e){}
+        /* v7.9: bang listening is removed — always OFF, whatever
+           an old saved choice or caller asks. */
+        hkBangOn = false;
+        hkSosBridge('setBangMonitor', false, hkBangSens);
+        try{ localStorage.setItem('hk_bang_sos_v1', '0'); }catch(e){}
         hkSosRenderSettings();
-        hkMeterStart();
-        return hkBangOn;
+        return false;
       }
       /* Live sound meter (calibration): native reports peak dBFS
          (0 = loudest the mic can hear). Red line = alert level
@@ -6094,30 +6055,22 @@
         if(hkLiveOn && !hkVoiceOn && !hkVoiceAutoSuppressed){ /* v6.4: voice 'help me' listening ON whenever Live ON (permission already granted only) */
           if(hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
         }
-        if(delivering && !hkBangOn){
-          if(hkSosBridge('bangState') === 'granted') hkBangSet(true);
-        }
         if(!delivering) hkVoiceAutoSuppressed = false;
       }
       function hkSosOnEnterApp(){
-        /* Restore listening choices; check for an impact/bang that
-           fired while the page was closed (native pending flag). */
-        var wantVoice = false, wantBang = false;
+        /* Restore voice choice only. v7.9: bang/impact are off
+           forever — force native bang off, clear the old saved
+           choice, and clear (never open) any stale pending
+           bang/impact trigger from an older build. */
+        var wantVoice = false;
         try{
           wantVoice = localStorage.getItem('hk_voice_sos_v1') === '1';
-          wantBang = localStorage.getItem('hk_bang_sos_v1') === '1';
+          localStorage.setItem('hk_bang_sos_v1', '0');
         }catch(e){}
+        hkBangOn = false;
+        hkSosBridge('setBangMonitor', false, hkBangSens);
+        hkSosBridge('clearPendingSos');
         if(wantVoice && hkLiveOn && hkSosBridge('voiceSosState') === 'granted') hkVoiceSet(true, true);
-        if(wantBang && hkSosBridge('bangState') === 'granted') hkBangSet(true);
-        var pending = hkSosBridge('getPendingSos');
-        if(pending){
-          hkSosBridge('clearPendingSos');
-          var src = 'impact', ts = 0;
-          try{ var o = JSON.parse(pending); src = o.source || src; ts = o.ts || 0; }catch(e){}
-          /* Only a fresh trigger (last 5 minutes) opens the
-             countdown; an old one is stale news, not an emergency. */
-          if(Date.now() - ts < 300000) hkSosStart(src === 'bang' ? 'bang' : 'impact');
-        }
         hkSosRenderSettings();
         hkMeterStart();
       }
