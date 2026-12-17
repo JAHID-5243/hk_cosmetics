@@ -156,7 +156,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         try {
             val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            if (last != null && (lastFix == null || last.time > lastFix!!.time)) {
+            if (last != null && System.currentTimeMillis() - last.time < 120_000 &&
+                (lastFix == null || last.time > lastFix!!.time)) { // v8.6: stale last-known never published as live
                 lastFix = last
                 writeFleet(last, force = true)
                 maybeWriteLive(last)
@@ -377,7 +378,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         try {
             val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            if (last != null) {
+            if (last != null && System.currentTimeMillis() - last.time < 120_000) { // v8.6 fresh seed only
                 lastFix = last
                 writeFleet(last, force = true)
                 // v1.5: seed the customer nodes too — after an update
@@ -408,9 +409,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         val (minTime, minDist, useNetwork) = when (locMode) {
             "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
             "wait" -> Triple(5_000L, 5f, true) // v4.1: slow traffic must not starve customer link
-            "cruise" -> Triple(5_000L, 10f, true)
+            "cruise" -> Triple(3_000L, 5f, true)
             "off" -> Triple(120_000L, 100f, true)
-            else -> Triple(30_000L, 25f, true) // idle
+            else -> Triple(10_000L, 10f, true) // idle v8.6: was 30s/25m, van lagged wrong place
         }
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
@@ -461,6 +462,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         // — the customer's truck then sits still and jumps. Ignore it.
         val prev = lastFix
         if (prev != null && rawLocation.time < prev.time) return
+        // v8.6: coarse network fix (>200 m) must not drag the van to a
+        // wrong place while a good recent GPS fix exists.
+        if (prev != null && rawLocation.hasAccuracy() && rawLocation.accuracy > 200f &&
+            prev.hasAccuracy() && prev.accuracy < 100f &&
+            rawLocation.time - prev.time < 30_000 && prev.distanceTo(rawLocation) > 100f) return
         var location = rawLocation
         if (prev != null && rawLocation.time > prev.time) {
             val dt = (rawLocation.time - prev.time) / 1000.0
