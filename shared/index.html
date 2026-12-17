@@ -374,6 +374,7 @@
       .map-wrap.traffic-on #mapNavCtl{display:none!important;} /* fs/X live in traffic iframe serial stack: no duplicate, no overlap */
       #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;transition:none;background:none;border:none;cursor:pointer;}
+      .hk-search-place{pointer-events:none!important;}
       .maplibregl-marker{transition:none !important;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
       .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
@@ -1587,7 +1588,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 64;
+      var APP_VERSION_CODE = 65;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1662,6 +1663,7 @@
         searchNone: "No place found — check the name and try again.",
         searchError: "Search failed — this needs internet.",
         searchOffline: "📴 No connection — search needs internet. You can still tap the map to pin.",
+        searchTapPin: "Tap the map to drop a pin there.",
         followOn: "🧭 Following — road ahead up",
         followNorth: "🧭 North up",
         recenter: "◎ Recenter",
@@ -1886,6 +1888,7 @@
         searchNone: "لم يتم العثور على مكان — تحقق من الاسم وحاول مرة أخرى.",
         searchError: "فشل البحث — يحتاج إلى الإنترنت.",
         searchOffline: "📴 لا يوجد اتصال — البحث يحتاج إلى الإنترنت. يمكنك الضغط على الخريطة لوضع دبوس.",
+        searchTapPin: "اضغط على الخريطة لوضع دبوس هناك.",
         followOn: "🧭 المتابعة — الطريق أمامك للأعلى",
         followNorth: "🧭 الشمال للأعلى",
         recenter: "◎ إعادة التمركز",
@@ -3259,6 +3262,26 @@
             box.appendChild(b);
           });
         }
+        /* v7.6 searched-place highlight: blue ring + name chip,
+           NOT a pin. Tap passes through it to the map, and that
+           tap is what drops the pin (name pre-filled if the tap
+           is near the searched place). */
+        var searchPlaceMarker = null, searchPlaceInfo = null;
+        function clearSearchPlace(){
+          if(searchPlaceMarker && leafletMap){ try{ leafletMap.removeLayer(searchPlaceMarker); }catch(e){} }
+          searchPlaceMarker = null; searchPlaceInfo = null;
+        }
+        function showSearchPlace(lat, lng, label){
+          clearSearchPlace();
+          searchPlaceInfo = { lat: lat, lng: lng, name: label || '' };
+          if(!leafletMap || typeof L === 'undefined') return;
+          var html = '<div style="pointer-events:none;text-align:center;">' +
+            '<div style="width:46px;height:46px;margin:0 auto;border-radius:50%;border:3px solid #1a73e8;background:rgba(26,115,232,.18);box-shadow:0 0 0 6px rgba(26,115,232,.18);"></div>' +
+            (label ? '<div style="margin-top:6px;display:inline-block;max-width:220px;background:#fff;color:#173a35;font-weight:800;font-size:.85rem;border-radius:999px;padding:5px 11px;box-shadow:0 2px 10px rgba(0,0,0,.35);">' + escHtml(label) + '</div>' : '') +
+            '<div style="margin-top:5px;"><span style="display:inline-block;background:rgba(10,40,35,.88);color:#fff;font-weight:700;font-size:.78rem;border-radius:999px;padding:4px 10px;">' + escHtml(T('searchTapPin')) + '</span></div></div>';
+          searchPlaceMarker = L.marker([lat, lng], { icon: L.divIcon({
+            className: 'hk-search-place', html: html, iconSize: [240, 110], iconAnchor: [120, 26] }) }).addTo(leafletMap);
+        }
         function selectSearchResult(it){
           var lat = parseFloat(it.lat), lng = parseFloat(it.lon);
           if(!isFinite(lat) || !isFinite(lng)) return;
@@ -3274,9 +3297,12 @@
             tries++;
             if(leafletMap){
               clearInterval(iv);
+              /* v7.6 Jahid: search tap only SHOWS the place zoomed
+                 (ring + name). NO pin falls by itself — the pin
+                 drops only when he taps the map himself. */
               try{ leafletMap.flyTo([lat, lng], 17, { duration: 0.7 }); }
               catch(e){ try{ leafletMap.setView([lat, lng], 17); }catch(e2){} }
-              openPinDraft({ lat: lat, lng: lng }, { fallbackLabel: label });
+              showSearchPlace(lat, lng, label);
             } else if(tries > 40){ clearInterval(iv); }
           }, 150);
         }
@@ -5421,7 +5447,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=71&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=72&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5495,7 +5521,14 @@
           map.hkOnRotate = function(){ if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); };
           drawSavedPinMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
-          map.on('click', function(e){ try{ if(typeof hkNavActive==='function' && hkNavActive()) hkNavSetMode('free'); }catch(err){} openPinDraft(e.latlng); });
+          map.on('click', function(e){ try{ if(typeof hkNavActive==='function' && hkNavActive()) hkNavSetMode('free'); }catch(err){}
+            /* v7.6: THIS tap drops the pin. If it lands near the
+               searched place, its name pre-fills the pin. */
+            var fb = '';
+            if(searchPlaceInfo && e.latlng && typeof hkDistKm === 'function' &&
+               hkDistKm(searchPlaceInfo, e.latlng) < 0.3) fb = searchPlaceInfo.name;
+            clearSearchPlace();
+            openPinDraft(e.latlng, fb ? { fallbackLabel: fb } : null); });
           map.on('popupopen', function(){ wirePinPopup(); });
           map.setView([25.27, 55.35], 10);
           setTimeout(function(){ map.invalidateSize(); }, 60);
