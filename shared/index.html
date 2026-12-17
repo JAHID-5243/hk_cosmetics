@@ -828,6 +828,15 @@
           this.hkGestureTypes = {}; this.hkUserZoom = null; /* pinch/button zoom the user chose: follow must never restore the old zoom */
           this.hkFollowOff = false; this._hkManualNotified = false; /* hand drag/pinch: follow OFF until Live/recenter tap */
           this.hkManualGesture = function(evName){
+            /* v8.1: pinch/button zoom keeps follow - van stays centred
+               at the zoom the hand chose. Only drag/rotate/pitch pause. */
+            if(evName === 'zoomstart'){
+              this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 600;
+              if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
+              var selfZ = this;
+              this._hkGestureWatchdog = setTimeout(function(){ selfZ.hkGestureTypes={}; selfZ.hkGestureActive=false; selfZ.hkGestureUntil=0; }, 3000);
+              return;
+            }
             this.hkFollowOff = true;
             this.hkGestureActive = true;
             this.hkGestureUntil = Date.now() + 4000;
@@ -964,7 +973,7 @@
                 try{ self.hkUserZoom = self.gl.getZoom(); }catch(err){}
                 self.hkGestureActive = Object.keys(self.hkGestureTypes).length > 0;
                 if(!self.hkGestureActive) self._hkManualNotified = false;
-                self.hkGestureUntil = Date.now() + 2500;
+                self.hkGestureUntil = Date.now() + 300; /* v8.1: camera resumes promptly */
                 if(typeof self.hkOnGestureEnd === 'function'){
                   try{ self.hkOnGestureEnd(evName); }catch(err){}
                 }
@@ -1557,7 +1566,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 69;
+      var APP_VERSION_CODE = 70;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3532,7 +3541,7 @@
             if(!navLive && liveLocWatchId == null) startLiveLoc(); /* resume the live watch if it is idle */
             var p = (navLive && navLastFix) ? navLastFix : liveLocPos;
             if(p && leafletMap){ try{ leafletMap.flyTo([p.lat, p.lng], 16, { duration: 0.6 }); }catch(e){}
-              if(typeof hkNavSetMode === 'function' && typeof hkNavActive === 'function' && hkNavActive()) hkNavSetMode('follow'); }
+              if(typeof hkNavSetMode === 'function') hkNavSetMode('follow'); }
           });
         })();
         var shareLinkBuilt = '';
@@ -5141,7 +5150,7 @@
          appears, one tap returns to follow — same as Google Maps).
          The toggle switches follow <-> north-up overview. */
       var hkNavMode = 'off'; /* 'off' | 'follow' | 'north' | 'free' */
-      var hkNavUserZoom = null, hkNavResumeTimer = null;
+      var hkNavUserZoom = null, hkNavResumeTimer = null, hkNavManualAt = 0;
       var hkNavHeading = null; /* smoothed degrees, null = unknown */
       var hkNavLastPos = null, hkNavLastTs = 0, hkNavSpeedKmh = 0;
       var hkKeepScreenOn = false, hkWakeLock = null;
@@ -5171,8 +5180,25 @@
         return z;
       }
       function hkNavActive(){
-        return !!((typeof delRun !== 'undefined' && delRun) ||
+        /* v8.1: Live ON alone is enough - driving with no run/nav
+           still follows: map moves behind, van centred, never lost. */
+        return !!((typeof hkLiveOn !== 'undefined' && hkLiveOn) ||
+                  (typeof delRun !== 'undefined' && delRun) ||
                   (typeof navLive !== 'undefined' && navLive));
+      }
+      function hkNavInspecting(){
+        return !!((typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo) ||
+                  document.getElementById('pinNameInput'));
+      }
+      function hkVanNearEdge(pos){
+        try{
+          if(!leafletMap || !leafletMap.gl || !pos) return false;
+          var pt = leafletMap.gl.project([pos.lng, pos.lat]);
+          var c = leafletMap.gl.getContainer();
+          var w = c.clientWidth || 0, h = c.clientHeight || 0;
+          if(!w || !h) return false;
+          return pt.x < w*0.18 || pt.x > w*0.82 || pt.y < h*0.18 || pt.y > h*0.82;
+        }catch(e){ return false; }
       }
       function hkNavRenderControls(){
         var wrap = document.getElementById('mapWrap');
@@ -5194,6 +5220,9 @@
       }
       function hkNavSetMode(mode){
         hkNavMode = mode;
+        if(mode === 'free') hkNavManualAt = Date.now();
+        if(mode === 'follow' || mode === 'north'){ hkNavManualAt = 0;
+          if(hkNavResumeTimer){ clearTimeout(hkNavResumeTimer); hkNavResumeTimer = null; } }
         if(mode === 'follow' || mode === 'north'){
           hkNavUserZoom = null; /* explicit recenter tap resets zoom choice */
           if(leafletMap){ leafletMap.hkFollowOff = false; leafletMap._hkManualNotified = false; leafletMap.hkGestureUntil = 0; }
@@ -5237,7 +5266,7 @@
             zoom: (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext)),
             bearing: (hkNavHeading == null ? 0 : hkNavHeading),
             pitch: 52,
-            paddingTop: Math.round(h * 0.42), /* truck low, road ahead fills the frame */
+            paddingTop: 0, /* v8.1: van exactly centred, map moves behind it */
             duration: instant ? 600 : 650, linear: true /* linear follow: no ease-in/out stop-start */
           });
         } else {
@@ -5332,6 +5361,14 @@
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
+        /* v8.1: hand drag pauses only briefly. While driving, if the
+           van nears the edge (or 10s pass) and he is not pinning/
+           searching, follow resumes by itself - van never disappears. */
+        if(hkNavMode === 'free' && hkNavActive() && !hkNavInspecting() &&
+           leafletMap && !leafletMap.hkGestureActive &&
+           (hkVanNearEdge(me) || (hkNavManualAt && Date.now() - hkNavManualAt > 10000 && hkNavSpeedKmh > 5))){
+          hkNavSetMode('follow');
+        }
         if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
       }
       /* v4.3: screen stays on ALWAYS while the driver app is open
@@ -5586,7 +5623,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=76&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=77&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
