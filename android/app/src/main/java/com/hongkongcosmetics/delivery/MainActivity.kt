@@ -451,9 +451,52 @@ class MainActivity : Activity() {
             }
         }
 
-        /** A shared location waiting for the page, or "". */
+        /** A shared location waiting for the page, or "".
+         *  Consumed once, so a deleted pin never resurrects. */
         @JavascriptInterface
-        fun getSharedLocation(): String = sharedLocJson
+        fun getSharedLocation(): String {
+            val s = sharedLocJson
+            sharedLocJson = ""
+            return s
+        }
+
+        /** v8.3: page asks again once it truly has focus —
+         *  Android blocks clipboard reads before window focus,
+         *  which made copy-link -> open-HK silently fail. */
+        @JavascriptInterface
+        fun checkClipboardLink() {
+            mainHandler.post { checkClipboardForMapLink() }
+        }
+
+        /** v8.3: maps.app.goo.gl is Google Maps' verified App
+         *  Link — Android sends WhatsApp taps straight there and
+         *  never offers HK. The only door: turn OFF "Open
+         *  supported links" for Google Maps, then the next tap
+         *  shows the chooser and HK can be picked Always.
+         *  This opens that exact settings page in one tap. */
+        @JavascriptInterface
+        fun openGoogleMapsLinkSettings() {
+            mainHandler.post {
+                val mapsPkg = "com.google.android.apps.maps"
+                try {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        startActivity(Intent(
+                            Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS,
+                            Uri.parse("package:" + mapsPkg)))
+                    } else {
+                        startActivity(Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + mapsPkg)))
+                    }
+                } catch (e: Exception) {
+                    try {
+                        startActivity(Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + mapsPkg)))
+                    } catch (e2: Exception) { }
+                }
+            }
+        }
 
         /** v7.7: a Google Maps link pasted into the app search.
          *  Resolved natively (short links, plus codes, place-name
@@ -1136,6 +1179,9 @@ class MainActivity : Activity() {
             val found = locationFromMapsUrl(target)
             if (found != null) {
                 runOnUiThread { setSharedLocation(found.first, found.second, found.third) }
+            } else if (prefs.getString("hk_last_clip_link", "") == url) {
+                // Failed once (no signal?) — allow a retry next open.
+                prefs.edit().remove("hk_last_clip_link").apply()
             }
         }.start()
     }
@@ -1261,7 +1307,13 @@ class MainActivity : Activity() {
         try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: return
-            val url = extractUrlFromText(text) ?: return
+            val url = extractUrlFromText(text)
+            if (url == null) {
+                // Clipboard moved on — copying the same map link
+                // again later must import it again.
+                prefs.edit().remove("hk_last_clip_link").apply()
+                return
+            }
             val host = try { Uri.parse(url).host } catch (e: Exception) { null }
             val isMaps = url.startsWith("geo:") || host == "maps.app.goo.gl" ||
                 host == "goo.gl" || host == "share.google" ||
@@ -1547,6 +1599,12 @@ class MainActivity : Activity() {
         // page re-render the SMS permission state right away.
         pushSosPermission()
         checkClipboardForMapLink()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Clipboard is only readable with window focus (Android 10+).
+        if (hasFocus) checkClipboardForMapLink()
     }
 
     override fun onDestroy() {
