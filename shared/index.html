@@ -1616,7 +1616,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 79;
+      var APP_VERSION_CODE = 80;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5580,7 +5580,7 @@
             zoom: (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext)),
             bearing: (hkNavHeading == null ? 0 : hkNavHeading),
             pitch: 52,
-            paddingTop: 0, /* v8.1: van exactly centred, map moves behind it */
+            paddingTop: Math.round(h * 0.44), /* v9.1 Google nav: van lower-third (~72% height), nose up, road ahead fills top */
             duration: instant ? 600 : 500, linear: true /* linear follow: no ease-in/out stop-start */
           });
         } else {
@@ -5960,7 +5960,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=86&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=87&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
