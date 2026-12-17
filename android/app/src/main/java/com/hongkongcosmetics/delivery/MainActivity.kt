@@ -115,6 +115,8 @@ class MainActivity : Activity() {
     private var voiceBeepMutedByUs = false
     private var voiceMusicWasMuted = false
     private var voiceSystemWasMuted = false
+    private var voiceNotifWasMuted = false
+    private var voiceAlarmWasMuted = false
     private var voiceRestartPending = false
     private val voiceUnmuteRunnable = Runnable { unmuteVoiceBeep() }
 
@@ -671,11 +673,11 @@ class MainActivity : Activity() {
                     restartVoiceSos(delay)
                 }
 
-                override fun onReadyForSpeech(params: Bundle?) { scheduleVoiceUnmute(700) }
+                override fun onReadyForSpeech(params: Bundle?) { /* v6.7 keep muted: HONOR dong comes after ready */ }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() {}
+                override fun onEndOfSpeech() { muteVoiceBeep() }
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
@@ -688,11 +690,17 @@ class MainActivity : Activity() {
             if (!voiceBeepMutedByUs) {
                 voiceMusicWasMuted = am.isStreamMute(AudioManager.STREAM_MUSIC)
                 voiceSystemWasMuted = am.isStreamMute(AudioManager.STREAM_SYSTEM)
+                voiceNotifWasMuted = am.isStreamMute(AudioManager.STREAM_NOTIFICATION)
+                voiceAlarmWasMuted = am.isStreamMute(AudioManager.STREAM_ALARM)
             }
             if (!voiceMusicWasMuted) am.adjustStreamVolume(
                 AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0)
             if (!voiceSystemWasMuted) am.adjustStreamVolume(
                 AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_MUTE, 0)
+            if (!voiceNotifWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_MUTE, 0)
+            if (!voiceAlarmWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_ALARM, AudioManager.ADJUST_MUTE, 0)
             voiceBeepMutedByUs = true
         } catch (e: Exception) { }
     }
@@ -706,6 +714,10 @@ class MainActivity : Activity() {
                 AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
             if (!voiceSystemWasMuted) am.adjustStreamVolume(
                 AudioManager.STREAM_SYSTEM, AudioManager.ADJUST_UNMUTE, 0)
+            if (!voiceNotifWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_NOTIFICATION, AudioManager.ADJUST_UNMUTE, 0)
+            if (!voiceAlarmWasMuted) am.adjustStreamVolume(
+                AudioManager.STREAM_ALARM, AudioManager.ADJUST_UNMUTE, 0)
         } catch (e: Exception) { }
     }
 
@@ -719,7 +731,7 @@ class MainActivity : Activity() {
         try {
             muteVoiceBeep()
             // Safety: never leave streams muted if callbacks die.
-            scheduleVoiceUnmute(2500)
+            scheduleVoiceUnmute(6000)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
