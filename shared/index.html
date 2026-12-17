@@ -638,6 +638,14 @@
             <div id="pinsList"></div>
           </div>
 
+          <div class="card" id="sharedPlacesCard">
+            <h4 data-i18n="sharedTitle">⭐ Shared customer places — all drivers</h4>
+            <p data-i18n="sharedHint">Save a customer name once and every driver sees it here and in search. Tap ➕ Delivery to use it.</p>
+            <p id="sharedEmpty" data-i18n="sharedEmpty">No shared customer place yet. Save a pin with the customer name.</p>
+            <div id="sharedList"></div>
+            <p id="sharedMsg" style="font-weight:700;"></p>
+          </div>
+
           <div class="card" id="deliveryCard">
             <h4 data-i18n="delTitle">🚚 Today's delivery</h4>
             <p data-i18n="delHint">Choose today's delivery places from your saved pins below. Then press "Start delivery" and the app arranges them in the closest order and tells you which place comes after which.</p>
@@ -1568,7 +1576,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 72;
+      var APP_VERSION_CODE = 73;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1604,6 +1612,15 @@
         pinCancel: 'Cancel',
         pinShow: 'Show →',
         pinDelete: 'Delete',
+        sharedTitle: '⭐ Shared customer places — all drivers',
+        sharedHint: 'Save a customer name once and every driver sees it here and in search. Tap ➕ Delivery to use it.',
+        sharedEmpty: 'No shared customer place yet. Save a pin with the customer name.',
+        sharedSaveAll: '⭐ Save for all drivers',
+        sharedSaved: '⭐ Saved for all drivers — {name}',
+        sharedBy: 'Saved by {name}',
+        sharedAddDel: '➕ Delivery',
+        sharedAddedDel: '✓ Added to delivery — {name}',
+        sharedFail: 'Could not save for all drivers — check internet and save again.',
         pinLookingUp: '🔍 Looking up the road name…',
         pinFoundRoad: '🛣️ Road: {name}',
         pinLookupFail: 'The road name could not be found automatically (that needs internet) — type the name yourself and save.',
@@ -1831,6 +1848,15 @@
         pinCancel: 'إلغاء',
         pinShow: 'عرض ←',
         pinDelete: 'حذف',
+        sharedTitle: '⭐ أماكن العملاء المشتركة — كل السائقين',
+        sharedHint: 'احفظ اسم العميل مرة واحدة ويراه كل سائق هنا وفي البحث. اضغط ➕ توصيل لاستخدامه.',
+        sharedEmpty: 'لا يوجد مكان عميل مشترك بعد. احفظ دبوسًا باسم العميل.',
+        sharedSaveAll: '⭐ حفظ لكل السائقين',
+        sharedSaved: '⭐ تم الحفظ لكل السائقين — {name}',
+        sharedBy: 'حفظه {name}',
+        sharedAddDel: '➕ توصيل',
+        sharedAddedDel: '✓ أُضيف إلى التوصيل — {name}',
+        sharedFail: 'تعذّر الحفظ لكل السائقين — تحقق من الإنترنت واحفظ مرة أخرى.',
         pinLookingUp: '🔍 جارٍ البحث عن اسم الطريق…',
         pinFoundRoad: '🛣️ الطريق: {name}',
         pinLookupFail: 'تعذّر العثور على اسم الطريق تلقائيًا (يحتاج ذلك إلى إنترنت) — اكتب الاسم بنفسك واحفظه.',
@@ -2548,6 +2574,7 @@
                  or no internet) or the user simply taps Save, fall back
                  to an automatic name — the pin is ALWAYS saved, so a
                  tap can never leave him with just the moving draft. */
+              var typedName = name;
               if(!name) name = fmt(T('pinAutoName'), { n: pinArr.length + 1 });
               if(!draftLatLng) return;
               var p = { id: Date.now(), name: name,
@@ -2557,6 +2584,9 @@
               savePins();
               hkMarkPinned();
               addSavedPinMarker(p);
+              /* v8.4: a typed customer/shop name is shared to ALL
+                 drivers at once (orange star + search everywhere). */
+              if(typedName && typeof hkPublishShared==='function') hkPublishShared(typedName, p.lat, p.lng);
               closePinDraft();
               if(leafletMap) leafletMap.closePopup();
               renderSavedPinsList();
@@ -2658,7 +2688,11 @@
             var delBtn = document.createElement('button');
             delBtn.type = 'button'; delBtn.className = 'link-btn'; delBtn.textContent = T('pinDelete');
             delBtn.addEventListener('click', function(){ deletePin(p.id); });
+            var shareBtn = document.createElement('button');
+            shareBtn.type = 'button'; shareBtn.className = 'link-btn'; shareBtn.textContent = T('sharedSaveAll');
+            shareBtn.addEventListener('click', function(){ if(typeof hkPublishShared==='function') hkPublishShared(p.name, p.lat, p.lng); });
             btns.appendChild(showBtn);
+            btns.appendChild(shareBtn);
             btns.appendChild(delBtn);
             row.appendChild(left);
             row.appendChild(btns);
@@ -2666,6 +2700,162 @@
           });
         }
         renderSavedPinsList();
+
+        /* v8.4 SHARED customer places: one driver saves a customer
+           name + pin, EVERY driver sees it (orange star marker,
+           list below, and name search) and can add it to delivery
+           in one tap. Stored under the existing public live node
+           (live/<id> read+write in current Firebase rules), so no
+           rules change is needed: live/hk-shared-places-v1/<id>.
+           Delivery uses a LOCAL copy, so finishing a delivery
+           (which deletes its pin) never deletes the shared place. */
+        var HK_SHARED_URL = HK_FIREBASE_BASE + '/live/hk-shared-places-v1';
+        var sharedArr = [];
+        try{ sharedArr = JSON.parse(localStorage.getItem('hk_shared_places_v1') || '[]'); if(!Array.isArray(sharedArr)) sharedArr = []; }catch(e){ sharedArr = []; }
+        var sharedMarkers = {}, sharedLayer = null;
+        function hkSharedNorm(x){ return String(x||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g,' ').replace(/\s+/g,' ').trim(); }
+        function hkSharedId(name, lat, lng){
+          var base = hkSharedNorm(name).replace(/ /g,'-').slice(0,40) || 'place';
+          return base + '-' + Math.round(lat*10000) + '-' + Math.round(lng*10000);
+        }
+        function hkSharedMsg(t){ var m=document.getElementById('sharedMsg'); if(m) m.textContent=t||''; }
+        function hkSharedCache(){ try{ localStorage.setItem('hk_shared_places_v1', JSON.stringify(sharedArr)); }catch(e){} }
+        function hkSharedValid(o){
+          return o && typeof o.name==='string' && o.name.trim() &&
+            isFinite(Number(o.lat)) && isFinite(Number(o.lng)) &&
+            Number(o.lat)>22.4 && Number(o.lat)<26.6 && Number(o.lng)>51 && Number(o.lng)<56.6;
+        }
+        function hkSharedSet(list){
+          sharedArr = (list||[]).filter(hkSharedValid).map(function(o){
+            return { id:String(o.id||hkSharedId(o.name,Number(o.lat),Number(o.lng))),
+              name:String(o.name).trim().slice(0,80),
+              lat:Math.round(Number(o.lat)*1e6)/1e6, lng:Math.round(Number(o.lng)*1e6)/1e6,
+              savedBy:String(o.savedBy||''), savedByName:String(o.savedByName||'').slice(0,40),
+              ts:Number(o.ts)||0 };
+          }).sort(function(a,b){ return a.name.localeCompare(b.name); });
+          hkSharedCache(); drawSharedMarkers(); renderSharedList();
+        }
+        function hkSharedLoad(){
+          if(typeof fetch!=='function') return;
+          fetch(HK_SHARED_URL + '.json').then(function(r){ if(!r.ok) throw new Error('http'); return r.json(); })
+            .then(function(j){
+              var list=[]; if(j && typeof j==='object') Object.keys(j).forEach(function(k){
+                var o=j[k]; if(o && typeof o==='object'){ o.id=k; list.push(o); } });
+              hkSharedSet(list);
+            }).catch(function(){ /* offline: cached shared places stay */ });
+        }
+        function hkPublishShared(name, lat, lng){
+          name=String(name||'').trim(); if(!name || !isFinite(lat) || !isFinite(lng)) return;
+          /* Auto names (Pin 3 / road only typed by lookup) still
+             publish only when the driver typed/confirmed a name in
+             the save card — callers pass the final saved name. */
+          var place={ id:hkSharedId(name,lat,lng), name:name.slice(0,80),
+            lat:Math.round(lat*1e6)/1e6, lng:Math.round(lng*1e6)/1e6,
+            savedBy:(typeof hkMyId==='function'?hkMyId():''),
+            savedByName:(typeof hkMyName==='function'?hkMyName():''),
+            ts:Date.now() };
+          var rest=sharedArr.filter(function(x){ return x.id!==place.id; });
+          hkSharedSet(rest.concat([place])); /* show at once, sync below */
+          if(typeof fetch!=='function'){ hkSharedMsg(T('sharedFail')); return; }
+          fetch(HK_SHARED_URL + '/' + encodeURIComponent(place.id) + '.json',
+            { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(place) })
+            .then(function(r){ if(!r.ok) throw new Error('http');
+              hkSharedMsg(fmt(T('sharedSaved'),{name:place.name})); hkSharedLoad(); })
+            .catch(function(){ hkSharedMsg(T('sharedFail')); });
+        }
+        function hkDeleteShared(place){
+          if(!place) return;
+          hkSharedSet(sharedArr.filter(function(x){ return x.id!==place.id; }));
+          if(typeof fetch==='function')
+            fetch(HK_SHARED_URL + '/' + encodeURIComponent(place.id) + '.json',{method:'DELETE'}).catch(function(){});
+        }
+        function drawSharedMarkers(){
+          if(!leafletMap || typeof L==='undefined') return;
+          if(!sharedLayer) sharedLayer=L.layerGroup().addTo(leafletMap);
+          Object.keys(sharedMarkers).forEach(function(id){
+            if(!sharedArr.some(function(x){return x.id===id;})){
+              try{ sharedLayer.removeLayer(sharedMarkers[id]); }catch(e){}
+              delete sharedMarkers[id];
+            }});
+          sharedArr.forEach(function(pl){
+            if(sharedMarkers[pl.id]) return;
+            var html='<div style="text-align:center;pointer-events:none;">'+
+              '<div style="font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));">⭐</div>'+
+              '<div style="display:inline-block;max-width:180px;background:#e65100;color:#fff;font-weight:800;font-size:.78rem;border-radius:999px;padding:3px 9px;box-shadow:0 2px 8px rgba(0,0,0,.35);">'+escHtml(pl.name)+'</div></div>';
+            var m=L.marker([pl.lat,pl.lng],{icon:L.divIcon({className:'hk-shared-place',html:html,iconSize:[190,58],iconAnchor:[95,30]})}).addTo(sharedLayer);
+            m.bindPopup('<strong>⭐ '+escHtml(pl.name)+'</strong>'+
+              (pl.savedByName?'<br />'+escHtml(fmt(T('sharedBy'),{name:pl.savedByName})):'')+
+              '<br /><button type="button" class="shared-del-btn" data-shared-id="'+escHtml(pl.id)+'" style="margin:6px 0;padding:10px 16px;border:none;border-radius:8px;background:#e65100;color:#fff;font-weight:800;">'+T('sharedAddDel')+'</button>'+
+              '<br /><button type="button" class="shared-nav-btn" data-shared-id="'+escHtml(pl.id)+'" style="margin:6px 0;padding:8px 12px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">'+T('pinNavigate')+'</button>');
+            sharedMarkers[pl.id]=m;
+          });
+        }
+        function hkSharedById(id){ for(var i=0;i<sharedArr.length;i++) if(sharedArr[i].id===id) return sharedArr[i]; return null; }
+        function hkSharedToDelivery(place){
+          if(!place) return;
+          var local=null;
+          for(var i=0;i<pinArr.length;i++){
+            if(pinArr[i].sharedId===place.id ||
+               (hkSharedNorm(pinArr[i].name)===hkSharedNorm(place.name) &&
+                typeof navDistM==='function' && navDistM(place,pinArr[i])<=25)){ local=pinArr[i]; break; }
+          }
+          if(!local){
+            local={ id:Date.now(), name:place.name, lat:place.lat, lng:place.lng, sharedId:place.id };
+            pinArr.push(local); savePins(); hkMarkPinned(); addSavedPinMarker(local); renderSavedPinsList();
+          }
+          if(typeof delStopIds!=='undefined' && delStopIds.indexOf(local.id)===-1){
+            delStopIds.push(local.id); if(typeof saveDelStops==='function') saveDelStops();
+          }
+          if(typeof renderDelivery==='function') renderDelivery();
+          hkSharedMsg(fmt(T('sharedAddedDel'),{name:place.name}));
+          if(leafletMap) leafletMap.closePopup();
+          var card=document.getElementById('deliveryCard');
+          if(card) try{ card.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
+        }
+        function renderSharedList(){
+          var list=document.getElementById('sharedList');
+          var empty=document.getElementById('sharedEmpty');
+          if(!list) return;
+          if(empty) empty.style.display=sharedArr.length?'none':'';
+          list.innerHTML='';
+          sharedArr.forEach(function(pl){
+            var row=document.createElement('div'); row.className='trip-item';
+            var left=document.createElement('span');
+            var tt=document.createElement('span'); tt.className='tt'; tt.textContent='⭐ '+pl.name;
+            var ts=document.createElement('span'); ts.className='ts';
+            ts.textContent=(pl.savedByName?fmt(T('sharedBy'),{name:pl.savedByName})+' · ':'')+pl.lat.toFixed(4)+', '+pl.lng.toFixed(4);
+            left.appendChild(tt); left.appendChild(document.createElement('br')); left.appendChild(ts);
+            var btns=document.createElement('span');
+            var showBtn=document.createElement('button'); showBtn.type='button'; showBtn.className='link-btn'; showBtn.textContent=T('pinShow');
+            showBtn.addEventListener('click',function(){
+              gotoPage('map');
+              setTimeout(function(){ if(leafletMap){ leafletMap.flyTo([pl.lat,pl.lng],16,{duration:0.6});
+                var mk=sharedMarkers[pl.id]; if(mk) mk.openPopup(); } },400);
+            });
+            var addBtn=document.createElement('button'); addBtn.type='button'; addBtn.className='link-btn';
+            addBtn.style.cssText='background:#e65100;color:#fff;font-weight:800;border-radius:8px;padding:8px 12px;';
+            addBtn.textContent=T('sharedAddDel');
+            addBtn.addEventListener('click',function(){ hkSharedToDelivery(pl); });
+            btns.appendChild(showBtn); btns.appendChild(addBtn);
+            if(pl.savedBy && typeof hkMyId==='function' && pl.savedBy===hkMyId()){
+              var delBtn=document.createElement('button'); delBtn.type='button'; delBtn.className='link-btn'; delBtn.textContent=T('pinDelete');
+              delBtn.addEventListener('click',function(){ hkDeleteShared(pl); });
+              btns.appendChild(delBtn);
+            }
+            row.appendChild(left); row.appendChild(btns); list.appendChild(row);
+          });
+        }
+        document.addEventListener('click',function(e){
+          var b=e.target && e.target.closest ? e.target.closest('.shared-del-btn,.shared-nav-btn') : null;
+          if(!b) return;
+          var pl=hkSharedById(b.getAttribute('data-shared-id')); if(!pl) return;
+          if(b.className.indexOf('shared-del-btn')>=0) hkSharedToDelivery(pl);
+          else if(typeof navigateTo==='function') navigateTo({lat:pl.lat,lng:pl.lng});
+        });
+        renderSharedList();
+        hkSharedLoad();
+        setInterval(hkSharedLoad, 60000);
+        document.addEventListener('visibilitychange',function(){ if(!document.hidden) hkSharedLoad(); });
         var routeLine = null, altRouteLine = null;
         var navDest = null, navSteps = [], navRouteLatLngs = [];
         var navLive = false, navWatchId = null, navMarker = null;
@@ -3215,7 +3405,7 @@
             if(res && res.length){
               setSearchMsg('');
               renderSearchResults(res.map(function(p){ return { lat:p.lat, lon:p.lng, name:p.name,
-                sub:p.sub, recent:p.recent,
+                sub:p.sub, recent:p.recent, shared:p.shared, sharedId:p.sharedId,
                 display_name:p.name + (p.sub ? ', ' + p.sub : '') +
                   (here ? ' · ' + Math.round(hkDistKm(here,p)) + ' km' : '') }; }));
               return;
@@ -3265,7 +3455,7 @@
       out.forEach(function(p){if(!isFinite(p.lat)||!isFinite(p.lng))return;
         if(p.lat<22.4||p.lat>26.6||p.lng<51||p.lng>56.6)return;
         var n=hkNorm(p.name);
-        p.score=(p.known?100:0)+(p.recent?60:0)
+        p.score=(p.shared?200:0)+(p.known?100:0)+(p.recent?60:0)
           +(phrase&&n.indexOf(phrase)===0?50:(phrase&&n.indexOf(phrase)>=0?30:0))
           +core.reduce(function(s,w){return s+(n.indexOf(w)===0?25:(n.indexOf(w)>=0?15:0));},0)
           -Math.min(40,hkDistKm(bias,p)/10);
@@ -3290,6 +3480,11 @@
       hkRecentPlaces().forEach(function(p){var n=hkNorm(p.name);
         if(core.every(function(w){return n.indexOf(w)>=0;}))
           out.push({name:p.name,sub:p.sub,lat:p.lat,lng:p.lng,recent:1});});
+      /* v8.4 shared customer places first in search, by name */
+      if(typeof sharedArr!=='undefined') sharedArr.forEach(function(p){var n=hkNorm(p.name);
+        if(core.every(function(w){return n.indexOf(w)>=0;}))
+          out.push({name:p.name,sub:'⭐ Shared customer'+(p.savedByName?' · saved by '+p.savedByName:''),
+            lat:p.lat,lng:p.lng,shared:1,sharedId:p.id});});
       if(out.length)emit(false);
       var jobs=[];
       /* Photon first: purpose-built autocomplete, usually <0.5s. */
@@ -3342,7 +3537,7 @@
             var sub = parts.slice(1).join(',').trim();
             var b = document.createElement('button');
             b.type = 'button'; b.className = 'search-result';
-            var t = document.createElement('span'); t.className = 'sr-t'; t.textContent = (it.recent ? '🕘 ' : '📍 ') + title;
+            var t = document.createElement('span'); t.className = 'sr-t'; t.textContent = (it.shared ? '⭐ ' : (it.recent ? '🕘 ' : '📍 ')) + title;
             var sn = document.createElement('span'); sn.className = 'sr-s'; sn.textContent = sub;
             b.appendChild(t); b.appendChild(sn);
             b.addEventListener('click', function(){ selectSearchResult(it); });
@@ -3389,7 +3584,9 @@
                  drops only when he taps the map himself. */
               try{ leafletMap.flyTo([lat, lng], 17, { duration: 0.7 }); }
               catch(e){ try{ leafletMap.setView([lat, lng], 17); }catch(e2){} }
-              showSearchPlace(lat, lng, label);
+              if(it.sharedId && typeof sharedMarkers!=='undefined' && sharedMarkers[it.sharedId]){
+                setTimeout(function(){ try{ sharedMarkers[it.sharedId].openPopup(); }catch(e){} }, 750);
+              } else showSearchPlace(lat, lng, label);
             } else if(tries > 40){ clearInterval(iv); }
           }, 150);
         }
@@ -3443,10 +3640,15 @@
           inp.addEventListener('focus', function(){
             if(inp.value.trim().length >= 2){ doPlaceSearch(inp.value.trim()); return; }
             if(typeof hkRecentPlaces !== 'function') return;
-            var rec = hkRecentPlaces(); if(!rec.length) return;
+            var rec = hkRecentPlaces();
+            var shr = (typeof sharedArr!=='undefined') ? sharedArr.slice(0,8) : [];
+            if(!rec.length && !shr.length) return;
             setSearchMsg('');
-            renderSearchResults(rec.map(function(p){ return { lat:p.lat, lon:p.lng, name:p.name,
-              sub:p.sub, recent:1, display_name:p.name + (p.sub ? ', ' + p.sub : '') }; }));
+            renderSearchResults(shr.map(function(p){ return { lat:p.lat, lon:p.lng, name:p.name,
+              sub:'⭐ Shared customer', shared:1, sharedId:p.id,
+              display_name:p.name + ', ⭐ Shared customer' }; }).concat(
+              rec.map(function(p){ return { lat:p.lat, lon:p.lng, name:p.name,
+              sub:p.sub, recent:1, display_name:p.name + (p.sub ? ', ' + p.sub : '') }; })));
           });
         })();
         var liveLocWatchId = null, liveLocMarker = null, liveLocCentered = false, liveLocPos = null;
@@ -5593,6 +5795,8 @@
                 pinArr.push(np); savePins(); hkMarkPinned();
                 addSavedPinMarker(np); renderSavedPinsList();
               }
+              if(String(e.data.name || '').trim() && typeof hkPublishShared==='function')
+                hkPublishShared(String(e.data.name).trim(), np.lat, np.lng);
               if(e.data.type === 'hk-traffic-pin-delivery' &&
                  delStopIds.indexOf(np.id) === -1){
                 delStopIds.push(np.id); saveDelStops();
@@ -5644,7 +5848,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=79&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=80&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5718,6 +5922,7 @@
           };
           map.hkOnRotate = function(){ if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); };
           drawSavedPinMarkers();
+          if(typeof drawSharedMarkers==='function') drawSharedMarkers();
           if(delRun && typeof drawDelRoute === 'function') drawDelRoute(true);
           map.on('click', function(e){ hkNavManualAt = Date.now(); /* v8.2: tap-to-pin pauses via pin card only, follow resumes after */
             /* v7.6: THIS tap drops the pin. If it lands near the
