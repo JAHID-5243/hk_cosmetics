@@ -1352,6 +1352,7 @@ class MainActivity : Activity() {
             .replace("\n", "\\n")
             .replace("\r", "")
         val js = "if (window.HKOnSharedLocation) { window.HKOnSharedLocation('" + escaped + "'); }"
+        sharedLocJson = "" // v8.5: consumed once, no re-hold on reload
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
                 webView.evaluateJavascript(js, null)
