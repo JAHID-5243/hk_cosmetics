@@ -443,12 +443,46 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         requestUpdates(lm)
     }
 
-    override fun onLocationChanged(location: Location) {
+    // v8.0 GPS jump filter (Vivo trial driver: parked van published
+    // 287 km/h and teleported). A fix implying >180 km/h is held
+    // until a second fix agrees with the new place; barely-moved
+    // fixes publish speed 0 at the anchored place.
+    private var suspectFix: Location? = null
+    private var anchorFix: Location? = null
+
+    override fun onLocationChanged(rawLocation: Location) {
         // v1.4: a stale fix (e.g. network provider) arriving after a
         // fresher GPS fix would drag the published position backwards
         // — the customer's truck then sits still and jumps. Ignore it.
         val prev = lastFix
-        if (prev != null && location.time < prev.time) return
+        if (prev != null && rawLocation.time < prev.time) return
+        var location = rawLocation
+        if (prev != null && rawLocation.time > prev.time) {
+            val dt = (rawLocation.time - prev.time) / 1000.0
+            val dist = prev.distanceTo(rawLocation)
+            val impliedKmh = if (dt > 0.2) dist / dt * 3.6 else 0.0
+            val acc = if (rawLocation.hasAccuracy()) rawLocation.accuracy else 30f
+            if (dt < 30 && impliedKmh > 180 && dist > maxOf(60f, acc * 2)) {
+                val s = suspectFix
+                if (s != null && s.distanceTo(rawLocation) < maxOf(80f, acc * 2)) {
+                    suspectFix = null // confirmed real move
+                } else {
+                    suspectFix = Location(rawLocation)
+                    return // hold the jump, publish nothing wild
+                }
+            } else suspectFix = null
+            val anchor = anchorFix ?: prev
+            if (dist < maxOf(12f, minOf(acc, 40f)) && dt >= 0.8 &&
+                (!prev.hasSpeed() || prev.speed * 3.6f < 8f)) {
+                // Parked in GPS noise: stay anchored, speed 0.
+                location = Location(rawLocation)
+                location.latitude = anchor.latitude
+                location.longitude = anchor.longitude
+                location.speed = 0f
+            } else {
+                anchorFix = Location(rawLocation)
+            }
+        }
         if ((location.hasSpeed() && location.speed >= 0.5f) ||
             (prev != null && prev.distanceTo(location) >= 10f)) {
             lastMovingMs = System.currentTimeMillis()
@@ -469,7 +503,10 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
     private fun speedKmhOf(location: Location): Int? {
         if (!location.hasSpeed()) return null
-        return Math.round(location.speed * 3.6f)
+        val kmh = location.speed * 3.6f
+        if (kmh < 3f) return 0
+        if (kmh > 160f) return 0 // v8.0: chip speed absurd, never publish it
+        return Math.round(kmh)
     }
 
     // v2.0: last known travel heading (degrees clockwise from
@@ -531,7 +568,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("lng", location.longitude)
         node.put("speedKmh", kmh ?: JSONObject.NULL)
         node.put("heading", headingOf(location) ?: JSONObject.NULL)
-        node.put("moving", location.hasSpeed() && location.speed >= MOVING_SPEED_MS)
+        node.put("moving", (speedKmhOf(location) ?: 0) >= 3)
         val battery = Identity.batteryPercent(this)
         node.put("battery", if (battery >= 0) battery else JSONObject.NULL)
         node.put("ts", now)
