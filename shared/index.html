@@ -726,6 +726,8 @@
             <button type="button" class="live-btn" id="liveBtnMore">🔴 Live ON</button>
             <p data-i18n="liveNote" style="margin-top:8px;">Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.</p>
             <p data-i18n="batteryNote" style="margin-top:8px;">If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.</p>
+            <p data-i18n="waLinkNote" style="margin-top:14px;">📍 WhatsApp location link opens Google Maps instead of HK? Tap the button, turn OFF "Open supported links" for Google Maps, come back, then tap the WhatsApp link and choose HK Cosmetics → Always. After that every WhatsApp location opens here with the pin.</p>
+            <button class="btn-cancel" type="button" id="waLinkBtn" data-i18n="waLinkBtn">📍 WhatsApp location → open in HK</button>
           </div>
 
           <div class="card">
@@ -1566,7 +1568,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 71;
+      var APP_VERSION_CODE = 72;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1708,6 +1710,8 @@
         liveNote: 'Duty time keep Live ON. After duty, turn Live OFF — nobody can see your location. Accident Alert still works when Live is OFF.',
         liveOffConfirm: 'Turn Live OFF? The company panel and customer links will stop seeing your location. Accident Alert will still work.',
         batteryNote: 'If tracking ever stops, allow this app to run in the background in the phone battery settings. The app asked about this once at setup.',
+        waLinkNote: '📍 WhatsApp location link opens Google Maps instead of HK? Tap the button, turn OFF "Open supported links" for Google Maps, come back, then tap the WhatsApp link and choose HK Cosmetics → Always. After that every WhatsApp location opens here with the pin.',
+        waLinkBtn: '📍 WhatsApp location → open in HK',
         updateBanner: '🔄 New update available — tap to update',
         updateTitle: '🔄 App update',
         updateCheckBtn: 'Check for update',
@@ -1933,6 +1937,8 @@
         liveNote: 'وقت الدوام أبقِ المباشر يعمل. بعد الدوام أوقفه — لا أحد يرى موقعك. تنبيه الحوادث يعمل حتى والمباشر متوقف.',
         liveOffConfirm: 'إيقاف المباشر؟ لوحة الشركة وروابط العملاء ستتوقف عن رؤية موقعك. تنبيه الحوادث سيبقى يعمل.',
         batteryNote: 'إذا توقّف التتبّع يومًا، اسمح لهذا التطبيق بالعمل في الخلفية من إعدادات بطارية الهاتف. سأل التطبيق عن ذلك مرة عند الإعداد.',
+        waLinkNote: '📍 رابط موقع واتساب يفتح خرائط Google بدل HK؟ اضغط الزر، أوقف "فتح الروابط المدعومة" لخرائط Google، ارجع، ثم اضغط رابط واتساب واختر HK Cosmetics ← دائمًا. بعدها كل موقع واتساب يفتح هنا مع الدبوس.',
+        waLinkBtn: '📍 موقع واتساب ← افتح في HK',
         updateBanner: '🔄 يتوفر تحديث جديد — اضغط للتحديث',
         updateTitle: '🔄 تحديث التطبيق',
         updateCheckBtn: 'التحقق من وجود تحديث',
@@ -3002,8 +3008,12 @@
         return null;
       }
       var hkPendingShared = null;
+      var hkSharedPinHoldUntil = 0; /* v8.3: camera stays on the shared pin, follow must not yank it back to the van */
       function processSharedLocation(p){
         if(!p) return;
+        hkSharedPinHoldUntil = Date.now() + 25000;
+        try{ var tf=document.getElementById('trafficFrame'), tb=document.getElementById('trafficBtn');
+             if(tf && tb && tf.classList.contains('hk-show')) tb.click(); }catch(e){}
         for(var i = 0; i < pinArr.length; i++){
           if(navDistM(p, pinArr[i]) <= 25){
             agentNote('agentPinDup', { name: pinArr[i].name });
@@ -5221,7 +5231,7 @@
       function hkNavSetMode(mode){
         hkNavMode = mode;
         if(mode === 'free') hkNavManualAt = Date.now();
-        if(mode === 'follow' || mode === 'north'){ hkNavManualAt = 0;
+        if(mode === 'follow' || mode === 'north'){ hkNavManualAt = 0; hkSharedPinHoldUntil = 0;
           if(hkNavResumeTimer){ clearTimeout(hkNavResumeTimer); hkNavResumeTimer = null; } }
         if(mode === 'follow' || mode === 'north'){
           hkNavUserZoom = null; /* explicit recenter tap resets zoom choice */
@@ -5369,7 +5379,8 @@
            disappear. Hand drag pauses only while the finger is
            down + 3.5s after release (pin card open = only real
            pause); then follow resumes by itself, edge or not. */
-        if(hkNavMode === 'free' && hkNavActive() &&
+        if(Date.now() < hkSharedPinHoldUntil){ /* v8.3: looking at the WhatsApp pin */ }
+        else if(hkNavMode === 'free' && hkNavActive() &&
            !document.getElementById('pinNameInput') &&
            leafletMap && !leafletMap.hkGestureActive &&
            (hkVanNearEdge(me) || !hkNavManualAt ||
@@ -5378,7 +5389,8 @@
              typeof clearSearchPlace === 'function') clearSearchPlace();
           hkNavSetMode('follow');
         }
-        if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavApplyCamera(false);
+        if(Date.now() >= hkSharedPinHoldUntil &&
+           (hkNavMode === 'follow' || hkNavMode === 'north')) hkNavApplyCamera(false);
       }
       /* v4.3: screen stays on ALWAYS while the driver app is open
          and Live is ON (any page, run or no run — Jahid reported
@@ -5632,7 +5644,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=78&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=79&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -6694,6 +6706,22 @@
       setLang(hkSavedLang);
       renderLoginMode();
       checkSharedLocationOnLoad();
+      /* v8.3: clipboard link check needs window focus (Android
+         blocks clipboard reads before focus) — ask native again
+         whenever the page becomes visible / focused. */
+      function hkAskClipboard(){
+        try{ if(window.HKNative && typeof window.HKNative.checkClipboardLink === 'function')
+               window.HKNative.checkClipboardLink(); }catch(e){}
+      }
+      document.addEventListener('visibilitychange', function(){ if(!document.hidden) hkAskClipboard(); });
+      window.addEventListener('focus', hkAskClipboard);
+      (function(){
+        var wb = document.getElementById('waLinkBtn');
+        if(wb) wb.addEventListener('click', function(){
+          try{ if(window.HKNative && typeof window.HKNative.openGoogleMapsLinkSettings === 'function')
+                 window.HKNative.openGoogleMapsLinkSettings(); }catch(e){}
+        });
+      })();
       hkCheckUpdate(); /* v2.7: silent on-open update check */
     })();
 
