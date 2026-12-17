@@ -995,7 +995,7 @@
               try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
             }
           });
-          try{ this.hkAddLayersControl(); }catch(e){}
+          try{ this.hkTileFallback(); this.hkAddLayersControl(); }catch(e){}
         }
         MapWrap.prototype.whenLoaded = function(fn){
           if(this.loaded) fn(); else this.pending.push(fn);
@@ -1087,7 +1087,7 @@
       var self=this; this.hkMapType=type;
       try{ localStorage.setItem('hkBaseMapType',type); }catch(e){}
       var TILES={
-        default:{tiles:['https://tile.openstreetmap.de/{z}/{x}/{y}.png','https://tile.openstreetmap.org/{z}/{x}/{y}.png'],attr:'© OpenStreetMap contributors',max:18},
+        default:{tiles:['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],attr:'© OpenStreetMap contributors © CARTO',max:19},
         satellite:{tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attr:'Esri World Imagery',max:18},
         terrain:{tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attr:'© OpenTopoMap (CC-BY-SA)',max:17}
       };
@@ -1135,6 +1135,47 @@
           self.gl.addLayer({id:'hk-osm-layer',type:'raster',source:'hk-osm'},before2||undefined);
         }catch(e){}
       });
+    };
+
+    /* v8.6 blank-map guard: if default tiles fail (provider blocks
+       the app / no route), swap the whole source to the next
+       provider instead of leaving a beige blank map forever. */
+    MapWrap.prototype.hkTileFallback = function(){
+      var self=this;
+      if(self._hkTileWatch) return; self._hkTileWatch=true;
+      self._hkTileProviders=[
+        ['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','© OpenStreetMap contributors © CARTO'],
+        ['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap contributors'],
+        ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}','Esri World Street Map'],
+        ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png','© OpenStreetMap contributors © CARTO']];
+      self._hkTileIdx=0; self._hkTileErrs=0; self._hkTileOk=false;
+      function swap(){
+        if(self.hkMapType && self.hkMapType!=='default') return;
+        if(self._hkTileIdx>=self._hkTileProviders.length-1) return;
+        self._hkTileIdx++; self._hkTileErrs=0; self._hkTileOk=false;
+        var cfg=self._hkTileProviders[self._hkTileIdx];
+        self.whenLoaded(function(){ try{
+          var before=null, ls=(self.gl.getStyle().layers||[]);
+          for(var j=0;j<ls.length;j++){ if(ls[j].id!=='hk-bg'&&ls[j].id!=='hk-osm-layer'){before=ls[j].id;break;} }
+          if(self.gl.getLayer('hk-osm-layer')) self.gl.removeLayer('hk-osm-layer');
+          if(self.gl.getSource('hk-osm')) self.gl.removeSource('hk-osm');
+          self.gl.addSource('hk-osm',{type:'raster',tiles:[cfg[0]],tileSize:256,maxzoom:19,attribution:cfg[1]});
+          self.gl.addLayer({id:'hk-osm-layer',type:'raster',source:'hk-osm'},before||undefined);
+          try{ self.gl.resize(); self.gl.triggerRepaint(); }catch(e){}
+        }catch(e){} });
+      }
+      try{
+        self.gl.on('error',function(e){
+          if(e&&e.sourceId==='hk-osm'&&!self._hkTileOk){
+            self._hkTileErrs++; if(self._hkTileErrs>=5) swap();
+          }});
+        self.gl.on('sourcedata',function(e){
+          if(e&&e.sourceId==='hk-osm'&&e.isSourceLoaded&&e.tile){ self._hkTileOk=true; self._hkTileErrs=0; }});
+      }catch(e){}
+      /* no tile at all within 8s of load = swap provider */
+      self.whenLoaded(function(){ setTimeout(function(){
+        try{ if(!self._hkTileOk && !(self.gl.isSourceLoaded&&self.gl.isSourceLoaded('hk-osm'))) swap(); }catch(e){}
+      },8000); });
     };
     MapWrap.prototype.hkAddLayersControl = function(){
       var self=this, host=null;
@@ -1576,7 +1617,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 74;
+      var APP_VERSION_CODE = 75;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3755,7 +3796,7 @@
           liveLocCentered = false;
           /* v8.5: fresh fix only (maximumAge 0) — a cached fix
              repeated forever looked like location stuck. */
-          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { timeout: 10000, maximumAge: 0 }); }catch(e){}
+          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }); }catch(e){}
           try{ liveLocWatchId = navigator.geolocation.watchPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); }
           catch(e){ liveLocWatchId = null; }
           if(!hkGpsWatchdog) hkGpsWatchdog = setInterval(function(){
@@ -4836,6 +4877,19 @@
           var rawKmh = (typeof pos.coords.speed === 'number' && isFinite(pos.coords.speed) && pos.coords.speed >= 0)
             ? pos.coords.speed * 3.6 : null;
           var outLat = lat, outLng = lng, kmh = rawKmh;
+          /* v8.6 wrong-place guard: an old cached fix arriving after
+             a fresh one, or a coarse network fix (accuracy >200 m)
+             while a good fix is recent, must never drag the van
+             back to a wrong/old place. Hold the last good place. */
+          if(hkGpsLast && (ts <= hkGpsLast.t ||
+             (acc > 200 && (hkGpsLast.acc || 30) < 100 && ts - hkGpsLast.t < 30000 &&
+              navDistM({ lat: lat, lng: lng }, hkGpsLast) > 100))){
+            var heldS = { coords: { latitude: hkGpsLast.lat, longitude: hkGpsLast.lng,
+              accuracy: hkGpsLast.acc || acc, speed: 0, heading: pos.coords.heading },
+              timestamp: hkGpsLast.t };
+            hkGpsSeenKey = key; hkGpsSeenOut = heldS;
+            return heldS;
+          }
           if(hkGpsLast && ts > hkGpsLast.t){
             var dt = (ts - hkGpsLast.t) / 1000;
             var d = navDistM({ lat: lat, lng: lng }, hkGpsLast);
@@ -4881,7 +4935,7 @@
                 /* v8.5: anchor breaks after 15 s of consistent
                    >25 m drift — never stuck one place. */
                 outLat = hkGpsLast.lat; outLng = hkGpsLast.lng; kmh = 0;
-                hkGpsLast = { lat: outLat, lng: outLng, t: ts, kmh: 0,
+                hkGpsLast = { lat: outLat, lng: outLng, t: ts, kmh: 0, acc: acc,
                   anchorT0: hkGpsLast.anchorT0 || ts };
                 var heldA = { coords: { latitude: outLat, longitude: outLng, accuracy: acc,
                   speed: 0, heading: pos.coords.heading }, timestamp: ts };
@@ -4894,7 +4948,7 @@
           } else if(kmh != null && kmh > 160) kmh = 0; /* first fix, absurd speed: parked until proven */
           if(kmh != null && kmh < 3) kmh = 0;
           if(kmh != null) kmh = Math.min(kmh, 160);
-          hkGpsLast = { lat: outLat, lng: outLng, t: ts, kmh: kmh || 0 };
+          hkGpsLast = { lat: outLat, lng: outLng, t: ts, kmh: kmh || 0, acc: acc };
           var out = { coords: { latitude: outLat, longitude: outLng, accuracy: acc,
             speed: (kmh == null ? null : kmh / 3.6), heading: pos.coords.heading }, timestamp: ts };
           hkGpsSeenKey = key; hkGpsSeenOut = out;
@@ -4987,7 +5041,7 @@
         }
         function ensureLiveWatch(){
           if(liveWatchId != null) return;
-          if(!liveMeOn && !liveHasRunTokens()) return pos;
+          if(!liveMeOn && !liveHasRunTokens()) return; /* v8.6: was return pos (ReferenceError) */
           if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function') return;
           try{ liveWatchId = navigator.geolocation.watchPosition(liveFeedFix, function(){}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); }
           catch(e){ liveWatchId = null; }
@@ -5896,7 +5950,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=81&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=82&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5942,7 +5996,7 @@
           if(!window.L){ showMapFallback(); return; }
           var map = L.map('osmMap', { scrollWheelZoom: true });
           var tileErrors = 0, tilesLoaded = 0;
-          var tiles = L.tileLayer(['https://tile.openstreetmap.de/{z}/{x}/{y}.png','https://tile.openstreetmap.org/{z}/{x}/{y}.png'], {
+          var tiles = L.tileLayer(['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'], {
             maxZoom: 18,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
           });
@@ -6638,7 +6692,7 @@
       function gotoPage(name){
         pages.forEach(function(p){ p.classList.toggle('active', p.id === 'page-' + name); });
         navBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-goto') === name); });
-        if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); }, 30); }
+        if(name === 'map'){ setTimeout(function(){ initMap(); startLiveLoc(); try{ if(leafletMap){ leafletMap.invalidateSize(); if(leafletMap.gl) leafletMap.gl.triggerRepaint(); } }catch(e){} }, 30); setTimeout(function(){ try{ if(leafletMap){ leafletMap.invalidateSize(); if(leafletMap.gl) leafletMap.gl.triggerRepaint(); } }catch(e){} }, 400); }
         else { stopLiveLoc(); }
         if(name === 'more'){ renderToday(); renderProfile(); hkRenderUpdate(); }
         if(typeof hkUpdateKeepScreenOn === 'function') hkUpdateKeepScreenOn();
