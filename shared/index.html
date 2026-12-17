@@ -1588,7 +1588,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 65;
+      var APP_VERSION_CODE = 66;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3111,7 +3111,106 @@
           var box = document.getElementById('searchResults');
           if(box) box.innerHTML = '';
         }
+
+        /* v7.7 Google Maps link -> pin INSIDE HK.
+           Tapping a maps.app.goo.gl link in WhatsApp opens Google
+           Maps (verified App Link — Android will not offer HK).
+           So every other door works here: paste the link into
+           this search, share it to HK, copy it then open HK
+           (native clipboard), or select it -> HK Cosmetics.
+           Short links resolve natively; plus-code / coordinate
+           links decode right here. The pin falls in HK. */
+        function hkPlusDecode(code){
+          var A='23456789CFGHJMPQRVWX', c=String(code).replace('+','').toUpperCase();
+          if(c.length<4) return null;
+          for(var k=0;k<c.length;k++) if(A.indexOf(c[k])<0) return null;
+          var lat=-90, lng=-180, place=20, i=0, last=place;
+          while(i+1<c.length && i<10){
+            lat+=A.indexOf(c[i])*place; lng+=A.indexOf(c[i+1])*place;
+            last=place; place/=20; i+=2;
+          }
+          var h=last, w=last;
+          while(i<c.length){ var v=A.indexOf(c[i]); h/=5; w/=4;
+            lat+=Math.floor(v/4)*h; lng+=(v%4)*w; i++; }
+          return { lat:lat+h/2, lng:lng+w/2 };
+        }
+        function hkPlusPrefix(lat,lng){
+          var A='23456789CFGHJMPQRVWX', la=lat+90, lo=lng+180, place=20, out='';
+          for(var i=0;i<2;i++){
+            var d=Math.min(19,Math.max(0,Math.floor(la/place))); out+=A[d]; la-=d*place;
+            d=Math.min(19,Math.max(0,Math.floor(lo/place))); out+=A[d]; lo-=d*place;
+            place/=20;
+          }
+          return out;
+        }
+        function hkPlusRecover(short,ref){
+          var best=null,bd=1e18;
+          [-1,0,1].forEach(function(dLa){ [-1,0,1].forEach(function(dLo){
+            var c=hkPlusDecode(hkPlusPrefix(ref.lat+dLa,ref.lng+dLo)+short);
+            if(!c) return;
+            var d=(c.lat-ref.lat)*(c.lat-ref.lat)+(c.lng-ref.lng)*(c.lng-ref.lng);
+            if(d<bd){ bd=d; best=c; }
+          }); });
+          return best;
+        }
+        function hkLinkCoords(url){
+          var m=String(url).match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ||
+                String(url).match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+                String(url).match(/[?&](?:ll|q|query|destination)=(-?\d+\.\d+),(-?\d+\.\d+)/) ||
+                String(url).match(/^geo:(-?\d+\.\d+),(-?\d+\.\d+)/);
+          if(!m) return null;
+          var lat=parseFloat(m[1]), lng=parseFloat(m[2]);
+          if(lat===0&&lng===0) return null;
+          return (isFinite(lat)&&isFinite(lng)) ? {lat:lat,lng:lng} : null;
+        }
+        function hkIsMapLink(q){
+          return /^(geo:|https?:\/\/)/i.test(q) &&
+            /(maps\.app\.goo\.gl|goo\.gl\/maps|share\.google|maps\.google\.|google\.[a-z.]+\/maps|waze\.com\/ul|^geo:)/i.test(q);
+        }
+        function hkOpenMapLink(q){
+          var um=String(q).match(/(geo:\S+|https?:\/\/\S+)/i);
+          var url=um?um[1]:String(q).trim();
+          clearSearchResults(); setSearchMsg('searching');
+          var done=function(p,label){
+            setSearchMsg('');
+            var inp=document.getElementById('placeSearchInput');
+            if(inp){ inp.value=''; try{inp.blur();}catch(e){} }
+            if(p) handleSharedLocation({lat:p.lat,lng:p.lng,label:label||''});
+            else setSearchMsg('searchNone');
+          };
+          var direct=hkLinkCoords(url);
+          if(direct){ done(direct,''); return true; }
+          var pm=String(q).toUpperCase().match(/([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})/);
+          if(pm && !/^https?:/i.test(q)){
+            if(pm[1].indexOf('+')>=8){ done(hkPlusDecode(pm[1]),''); return true; }
+            var rest=String(q).replace(pm[0],'').trim();
+            if(rest && typeof fetch==='function'){
+              fetch('https://photon.komoot.io/api/?limit=1&bbox=51,22.4,56.6,26.6&q='+
+                encodeURIComponent(rest))
+                .then(function(r){return r.json();})
+                .then(function(j){
+                  var f=j&&j.features&&j.features[0];
+                  if(!f){ done(null); return; }
+                  var c=f.geometry.coordinates;
+                  done(hkPlusRecover(pm[1],{lat:c[1],lng:c[0]}),rest);
+                }).catch(function(){ done(null); });
+              return true;
+            }
+          }
+          if(window.HKNative && typeof window.HKNative.resolveMapLink==='function'){
+            /* Native resolves the short link and pushes the pin
+               back through HKOnSharedLocation. */
+            window.HKNative.resolveMapLink(url);
+            setTimeout(function(){ setSearchMsg(''); }, 4000);
+            var inp2=document.getElementById('placeSearchInput');
+            if(inp2){ inp2.value=''; try{inp2.blur();}catch(e){} }
+            return true;
+          }
+          done(null);
+          return true;
+        }
         function doPlaceSearch(q){
+          if(hkIsMapLink(q) || /^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}(\s|$)/i.test(q.trim())){ hkOpenMapLink(q); return; }
           var seq = ++searchSeq;
           if(typeof navigator !== 'undefined' && navigator.onLine === false){
             setSearchMsg('searchOffline'); return;
@@ -5424,6 +5523,12 @@
             }
             if(typeof renderDelivery === 'function') renderDelivery();
           }
+          else if(e.data.type === 'hk-map-link'){
+            /* Link pasted in the Google traffic search: close the
+               traffic map, resolve in HK, pin falls on base map. */
+            if(trafficBtn && trafficFrame && trafficFrame.classList.contains('hk-show')) trafficBtn.click();
+            if(typeof hkOpenMapLink === 'function') hkOpenMapLink(String(e.data.url || ''));
+          }
           else if(e.data.type === 'hk-traffic-close'){
             if(trafficBtn && trafficFrame && trafficFrame.classList.contains('hk-show')) trafficBtn.click();
           } else if(e.data.type === 'hk-traffic-fullscreen'){
@@ -5447,7 +5552,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=72&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=73&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
