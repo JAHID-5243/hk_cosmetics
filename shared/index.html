@@ -836,12 +836,12 @@
           this.hkOnGesture = null;
           this.hkGestureActive = false; this.hkGestureUntil = 0; this.hkOnGestureEnd = null;
           this.hkGestureTypes = {}; this.hkUserZoom = null; /* pinch/button zoom the user chose: follow must never restore the old zoom */
-          this.hkFollowOff = false; this._hkManualNotified = false; /* hand drag/pinch: follow OFF until Live/recenter tap */
+          this.hkFollowOff = false; this._hkManualNotified = false; this._hkProgUntil = 0; this._hkGestureBearing = null; /* v9.2 */ /* hand drag/pinch: follow OFF until Live/recenter tap */
           this.hkManualGesture = function(evName){
             /* v8.1: pinch/button zoom keeps follow - van stays centred
                at the zoom the hand chose. Only drag/rotate/pitch pause. */
             if(evName === 'zoomstart'){
-              this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 600;
+              this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 1200; /* v9.2 pinch: follow ease must not fight hand */
               if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
               var selfZ = this;
               this._hkGestureWatchdog = setTimeout(function(){ selfZ.hkGestureTypes={}; selfZ.hkGestureActive=false; selfZ.hkGestureUntil=0; }, 3000);
@@ -915,6 +915,7 @@
               tap = { id: id, x: p.x, y: p.y, at: Date.now(), moved: false, multi: false };
             }
             function move(id, p){
+              if(tap && tap.multi) self.hkGestureUntil = Date.now() + 1200; /* v9.2 pinch/rotate in progress */
               if(tap && tap.id === id && !tap.moved &&
                  (Math.abs(p.x - tap.x) > 14 || Math.abs(p.y - tap.y) > 14)){
               tap.moved = true;
@@ -960,7 +961,8 @@
           })();
           ['dragstart','zoomstart','rotatestart','pitchstart'].forEach(function(evName){
             self.gl.on(evName, function(e){
-              if(e && e.originalEvent){
+              if(e && (e.originalEvent || Date.now() > (self._hkProgUntil || 0))){ /* v9.2 touch rotate/pinch may lack originalEvent; prog camera marked */
+                if(!self.hkGestureActive) self._hkGestureBearing = self.hkBearing();
                 /* Pinch/drag wins instantly and follow stays OFF
                    until the Live/recenter button is tapped. */
                 self.hkGestureTypes[evName.replace('start','')] = true;
@@ -991,6 +993,7 @@
             });
           });
           this.gl.on('rotate', function(){
+        if(self.hkGestureActive && !self.hkFollowOff && Date.now() > (self._hkProgUntil || 0) && self._hkGestureBearing != null && Math.abs(((self.hkBearing() - self._hkGestureBearing + 540) % 360) - 180) > 4){ self.hkFollowOff = true; if(!self._hkManualNotified){ self._hkManualNotified = true; if(typeof self.hkOnGesture === 'function'){ try{ self.hkOnGesture('rotatestart'); }catch(err){} } } } /* v9.2 hand rotate: follow must not snap back */
             if(typeof self.hkOnRotate === 'function'){
               try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
             }
@@ -1006,13 +1009,13 @@
         };
         MapWrap.prototype.setView = function(latlng, zoom){
             this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
-          try{ this.gl.jumpTo({ center: toLngLat(latlng), zoom: (zoom || 15) - 1,
+          this._hkProgUntil = Date.now() + 500; try{ this.gl.jumpTo({ center: toLngLat(latlng), zoom: (zoom || 15) - 1,
             bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } }); }catch(e){}
           return this;
         };
         MapWrap.prototype.flyTo = function(latlng, zoom, opts){
             this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
-          var dur = (opts && opts.duration) ? opts.duration * 1000 : 700;
+          var dur = (opts && opts.duration) ? opts.duration * 1000 : 700; this._hkProgUntil = Date.now() + dur + 400; /* v9.2 */
           try{
             if(this.loaded) this.gl.flyTo({ center: toLngLat(latlng), zoom: (zoom || 16) - 1,
               bearing: 0, pitch: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: dur, essential: true });
@@ -1027,7 +1030,7 @@
             this.hkUserZoom = null; this.hkFollowOff = false; this._hkManualNotified = false; /* explicit jump/fit/live replaces user view */
           if(!bounds) return this;
           try{
-            this.gl.fitBounds([[bounds.west, bounds.south], [bounds.east, bounds.north]],
+            this._hkProgUntil = Date.now() + 1100; this.gl.fitBounds([[bounds.west, bounds.south], [bounds.east, bounds.north]],
               { padding: 34, duration: 600, bearing: 0, pitch: 0, essential: true });
           }catch(e){}
           return this;
@@ -1053,6 +1056,7 @@
         MapWrap.prototype.hkEaseCamera = function(cam){
           if(cam.force){ this.hkFollowOff = false; this._hkManualNotified = false; this.hkGestureUntil = 0; } /* Live/recenter tap resumes follow */
           else if(this.hkFollowOff || this.hkGestureActive || Date.now() < this.hkGestureUntil) return; /* hand moved map: GPS must not recenter */
+      this._hkProgUntil = Date.now() + (cam.duration || 900) + 400; /* v9.2 */
           try{
             this.gl.easeTo({
               center: [cam.lng, cam.lat],
@@ -1065,7 +1069,7 @@
             });
           }catch(e){}
         };
-        MapWrap.prototype.hkZoomBy = function(delta){
+        MapWrap.prototype.hkZoomBy = function(delta){ this._hkProgUntil = Date.now() + 800; this.hkGestureUntil = Date.now() + 900; /* v9.2 +/- not fought by follow */
           try{ var z = (this.hkUserZoom != null ? this.hkUserZoom : this.gl.getZoom()) + delta; try{ z = Math.max(this.gl.getMinZoom(), Math.min(this.gl.getMaxZoom(), z)); }catch(e2){} this.hkUserZoom = z; this.gl.easeTo({ zoom: z, duration: 300, essential: true }); }catch(e){}
         };
                 MapWrap.prototype.hkClearUserZoom = function(){ this.hkUserZoom = null; };
@@ -1616,7 +1620,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 80;
+      var APP_VERSION_CODE = 81;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5960,7 +5964,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=87&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=88&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
