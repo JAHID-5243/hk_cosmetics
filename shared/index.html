@@ -1087,7 +1087,7 @@
       var self=this; this.hkMapType=type;
       try{ localStorage.setItem('hkBaseMapType',type); }catch(e){}
       var TILES={
-        default:{tiles:['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],attr:'© OpenStreetMap contributors © CARTO',max:19},
+        default:{tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],attr:'Esri World Street Map',max:18},
         satellite:{tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],attr:'Esri World Imagery',max:18},
         terrain:{tiles:['https://tile.opentopomap.org/{z}/{x}/{y}.png'],attr:'© OpenTopoMap (CC-BY-SA)',max:17}
       };
@@ -1144,10 +1144,9 @@
       var self=this;
       if(self._hkTileWatch) return; self._hkTileWatch=true;
       self._hkTileProviders=[
-        ['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','© OpenStreetMap contributors © CARTO'],
-        ['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap contributors'],
         ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}','Esri World Street Map'],
-        ['https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png','© OpenStreetMap contributors © CARTO']];
+        ['https://tile.openstreetmap.org/{z}/{x}/{y}.png','© OpenStreetMap contributors'],
+        ['https://tile.openstreetmap.de/{z}/{x}/{y}.png','© OpenStreetMap contributors']];
       self._hkTileIdx=0; self._hkTileErrs=0; self._hkTileOk=false;
       function swap(){
         if(self.hkMapType && self.hkMapType!=='default') return;
@@ -1617,7 +1616,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 76;
+      var APP_VERSION_CODE = 77;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5961,7 +5960,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=83&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=84&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -6007,7 +6006,7 @@
           if(!window.L){ showMapFallback(); return; }
           var map = L.map('osmMap', { scrollWheelZoom: true });
           var tileErrors = 0, tilesLoaded = 0;
-          var tiles = L.tileLayer(['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'], {
+          var tiles = L.tileLayer(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'], {
             maxZoom: 18,
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
           });
