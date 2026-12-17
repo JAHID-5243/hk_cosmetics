@@ -587,6 +587,15 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         val identity = Identity.identity(this) ?: return
         lastFleetWriteMs = now
         lastFleetWriteLoc = Location(location)
+        // v9.9: remember last place so Live OFF still shows a
+        // grey van there on the GM panel jam/base maps.
+        try {
+            getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE).edit()
+                .putString("hk_last_lat", location.latitude.toString())
+                .putString("hk_last_lng", location.longitude.toString())
+                .putInt("hk_last_heading", headingOf(location) ?: -1)
+                .apply()
+        } catch (e: Exception) {}
 
         val state = Identity.fleetState(this)
         val kmh = speedKmhOf(location)
@@ -724,10 +733,12 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
 
         /**
-         * v3.1: driver turned Live OFF. One final fleet write so
-         * the panel shows "Live OFF" at once (position keys nulled
-         * — off duty means not on the map), and customer nodes are
-         * marked stopped. Feedback/alert children survive (PATCH).
+         * v3.1/v9.9: driver turned Live OFF. One final fleet
+         * write so the panel shows "Live OFF" at once, keeping
+         * the last place (grey van on GM jam/base maps, Jahid
+         * 2026-12-17); customer nodes are marked stopped, so
+         * customers never see the off-duty place. Feedback/
+         * alert children survive (PATCH).
          */
         fun publishLiveOff(context: Context) {
             val identity = Identity.identity(context) ?: return
@@ -737,10 +748,18 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             node.put("name", identity.optString("name"))
             node.put("phone", identity.optString("phone"))
             node.put("role", identity.optString("role", "driver"))
-            node.put("lat", JSONObject.NULL)
-            node.put("lng", JSONObject.NULL)
-            node.put("speedKmh", JSONObject.NULL)
-            node.put("heading", JSONObject.NULL)
+            // v9.9: keep last place for the grey panel van.
+            // Unknown place: omit lat/lng so PATCH preserves
+            // whatever the node already had — never null them.
+            try {
+                val prefs = context.getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE)
+                val la = prefs.getString("hk_last_lat", null)?.toDoubleOrNull()
+                val ln = prefs.getString("hk_last_lng", null)?.toDoubleOrNull()
+                if (la != null && ln != null) { node.put("lat", la); node.put("lng", ln) }
+                val hd = prefs.getInt("hk_last_heading", -1)
+                if (hd >= 0) node.put("heading", hd)
+            } catch (e: Exception) {}
+            node.put("speedKmh", 0)
             node.put("moving", false)
             node.put("ts", now)
             node.put("online", false)
