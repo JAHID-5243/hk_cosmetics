@@ -366,7 +366,7 @@
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.2rem;}
       #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:40;display:none;background:#e8e4e6;touch-action:none;overscroll-behavior:none;}
       .map-wrap.traffic-on .map-search,.map-wrap.traffic-on #mapZoomCtl,.map-wrap.traffic-on #followToggleBtn,.map-wrap.traffic-on #recenterBtn,.map-wrap.traffic-on #speedPill,.map-wrap.traffic-on #osmMap .hk-marker,.map-wrap.traffic-on #osmMap .maplibregl-marker,.map-wrap.traffic-on #osmMap .maplibregl-popup,.map-wrap.traffic-on #osmMap .maplibregl-ctrl{display:none!important;}
-      .map-wrap.traffic-on #mapNavCtl{z-index:50;}
+      .map-wrap.traffic-on #mapNavCtl{display:none!important;} /* fs/X live in traffic iframe serial stack: no duplicate, no overlap */
       #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;transition:none;background:none;border:none;cursor:pointer;}
       .maplibregl-marker{transition:none !important;}
@@ -1574,7 +1574,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 58;
+      var APP_VERSION_CODE = 59;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5253,6 +5253,11 @@
             }
             if(typeof renderDelivery === 'function') renderDelivery();
           }
+          else if(e.data.type === 'hk-traffic-close'){
+            if(trafficBtn && trafficFrame && trafficFrame.classList.contains('hk-show')) trafficBtn.click();
+          } else if(e.data.type === 'hk-traffic-fullscreen'){
+            var mf=document.getElementById('mapFullBtn'); if(mf) mf.click();
+          }
           /* hk-traffic-live: nothing to do — no camera sync exists */
         });
         var mapFullBtn=document.getElementById('mapFullBtn');
@@ -5271,7 +5276,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=65&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=66&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
