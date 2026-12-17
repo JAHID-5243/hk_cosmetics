@@ -90,6 +90,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // HONOR does not dong-dong on every refresh/watchdog start.
     private var notificationLiveOn: Boolean? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wakeLockUntilMs = 0L // v9.8 heat
     private var cachedNotification: Notification? = null
 
     private val heartbeatHandler = Handler(Looper.getMainLooper())
@@ -98,6 +99,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // Re-write the last known fix so "connected now" on the
             // panel stays true even when the person has not moved.
             applyLocationMode()
+            // v9.8 heat: renew wake lock only while moving or customer links live; parked/idle lets it expire
+            if (Identity.liveOn(this@TrackingService) && (System.currentTimeMillis() - lastMovingMs < 90_000 || LiveShare.hasTargets(this@TrackingService))) acquireWakeLock()
             // v3.1: Live OFF publishes nothing (accident monitors
             // are independent and keep running).
             val fix = if (Identity.liveOn(this@TrackingService)) lastFix else null
@@ -251,10 +254,11 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     private fun acquireWakeLock() {
         try {
             if (!Identity.liveOn(this)) { releaseWakeLock(); return }
-            if (wakeLock?.isHeld == true) return
+            if (wakeLock?.isHeld == true && System.currentTimeMillis() < wakeLockUntilMs - 120_000) return
+            try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (e: Exception) { }
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HKCosmetics:Tracking").apply {
-                setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L)
+                setReferenceCounted(false); acquire(15 * 60 * 1000L); wakeLockUntilMs = System.currentTimeMillis() + 15 * 60 * 1000L // v9.8 heat: no 12h partial wake lock
             }
         } catch (e: Exception) { }
     }
@@ -408,10 +412,10 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         // Moving modes use GPS only; stopped modes sample slowly.
         val (minTime, minDist, useNetwork) = when (locMode) {
             "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
-            "wait" -> Triple(5_000L, 5f, true) // v4.1: slow traffic must not starve customer link
-            "cruise" -> Triple(3_000L, 5f, true)
+            "wait" -> Triple(8_000L, 8f, true) // v4.1: slow traffic must not starve customer link
+            "cruise" -> Triple(5_000L, 8f, false)
             "off" -> Triple(120_000L, 100f, true)
-            else -> Triple(10_000L, 10f, true) // idle v8.6: was 30s/25m, van lagged wrong place
+            else -> Triple(20_000L, 15f, true) // idle v9.8 heat: stopped+no links, sample slowly
         }
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
@@ -691,15 +695,15 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
         private const val MIN_TIME_MS = 5_000L           // idle: ask for a fix every ~5 s
         private const val MIN_DISTANCE_M = 10f           // or 10 m moved
-        private const val FAST_MIN_TIME_MS = 1_000L      // live links active: fix every ~2 s
-        private const val FAST_MIN_DISTANCE_M = 3f       // or 5 m moved
+        private const val FAST_MIN_TIME_MS = 2_000L      // live links active: fix every ~2 s
+        private const val FAST_MIN_DISTANCE_M = 5f       // or 5 m moved
         private const val MOVING_SPEED_MS = 1.0f         // ~3.6 km/h counts as moving
         private const val FLEET_WRITE_MIN_INTERVAL_MS = 12_000L
         private const val FLEET_WRITE_MIN_MOVE_M = 25f
         private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 2_000L
         private const val FLEET_FAST_WRITE_MIN_MOVE_M = 10f
         private const val HEARTBEAT_MS = 60_000L
-        private const val LIVE_WRITE_MIN_INTERVAL_MS = 1_500L
+        private const val LIVE_WRITE_MIN_INTERVAL_MS = 2_500L
         private const val LIVE_WRITE_MIN_MOVE_M = 3f
 
         const val ACTION_REFRESH = "com.hongkongcosmetics.delivery.REFRESH_LIVE_STATE"
