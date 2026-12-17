@@ -358,10 +358,10 @@
       .map-search #searchMsg{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.3);padding:10px 14px;margin:8px 0 0;color:#333;}
       .map-search #searchResults{max-height:46vh;overflow-y:auto;}
       .map-search .search-result{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25);border:none;padding:14px;}
-      .map-ctl{position:absolute;right:10px;z-index:30;display:flex;flex-direction:column;gap:8px;align-items:center;}
+      .map-ctl{position:absolute;right:10px;z-index:30;display:flex;flex-direction:column;gap:12px;align-items:center;}
       .map-ctl button{width:44px;height:44px;border-radius:50%;border:none;background:#fff;color:#1c2b26;font-size:1.3rem;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer;font-family:inherit;line-height:1;}
       .map-ctl button.ctl-on{background:#1a73e8;color:#fff;}
-      #mapZoomCtl{top:96px;}
+      #mapZoomCtl{top:118px;left:10px;right:auto;} /* below search+petrol row, opposite nav stack: no overlap */
       #mapNavCtl{bottom:16px;}
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.2rem;}
       #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:40;display:none;background:#e8e4e6;touch-action:none;overscroll-behavior:none;}
@@ -467,7 +467,7 @@
 
     
   .hk-layers-btn{position:absolute;left:12px;bottom:64px;z-index:6;width:44px;height:44px;border:none;border-radius:50%;background:#fff;color:#173a35;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.35);cursor:pointer}
-  .hk-layers-panel{position:absolute;left:12px;bottom:116px;z-index:7;display:none;background:#fff;border-radius:14px;padding:10px;box-shadow:0 2px 14px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif;color:#173a35;min-width:190px}
+  .hk-layers-panel{position:absolute;left:12px;bottom:120px;z-index:7;display:none;background:#fff;border-radius:14px;padding:10px;box-shadow:0 2px 14px rgba(0,0,0,.4);font:700 14px system-ui,sans-serif;color:#173a35;min-width:190px}
   .hk-layers-panel.hk-show{display:block}
   .hk-layers-panel button{display:block;width:100%;text-align:left;border:none;background:none;padding:10px 8px;border-radius:9px;font:inherit;cursor:pointer;color:#173a35}
   .hk-layers-panel button.hk-on{background:#e3f0ff;color:#0b5fa5}
@@ -1574,7 +1574,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 56;
+      var APP_VERSION_CODE = 57;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -5271,7 +5271,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=63&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=64&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
