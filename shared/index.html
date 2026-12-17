@@ -1576,7 +1576,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 73;
+      var APP_VERSION_CODE = 74;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3707,7 +3707,7 @@
           if(!pos || !pos.coords) return;
           if(typeof liveFeedFix === 'function') pos = liveFeedFix(pos) || pos;
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          liveLocPos = me;
+          liveLocPos = me; hkLastFixAt = Date.now();
           hideLiveLocNote();
           if(navLive) return; /* live navigation's own follow wins */
           if(!leafletMap || typeof L === 'undefined') return;
@@ -3727,17 +3727,41 @@
             try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15, 15)); }catch(e){}
           }
         }
+        var hkGpsWatchdog = null, hkLastFixAt = 0, hkGpsRestartAt = 0;
+        function hkRestartGpsWatch(){
+          var now = Date.now();
+          if(now - hkGpsRestartAt < 10000) return;
+          hkGpsRestartAt = now;
+          try{
+            if(liveLocWatchId != null && navigator.geolocation)
+              navigator.geolocation.clearWatch(liveLocWatchId);
+          }catch(e){}
+          liveLocWatchId = null;
+          if(!navLive) startLiveLoc();
+          if(liveWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(liveWatchId); }catch(e){}
+            liveWatchId = null;
+            if(typeof ensureLiveWatch === 'function') ensureLiveWatch();
+          }
+        }
         function onLiveLocErr(){
           if(!liveLocPos) showLiveLocNote();
+          hkRestartGpsWatch(); /* v8.5: error = revive, never sit stuck */
         }
         function startLiveLoc(){
           if(navLive) return;
           if(liveLocWatchId != null) return;
           if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function'){ showLiveLocNote(); return; }
           liveLocCentered = false;
-          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { timeout: 10000, maximumAge: 60000 }); }catch(e){}
-          try{ liveLocWatchId = navigator.geolocation.watchPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }); }
+          /* v8.5: fresh fix only (maximumAge 0) — a cached fix
+             repeated forever looked like location stuck. */
+          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { timeout: 10000, maximumAge: 0 }); }catch(e){}
+          try{ liveLocWatchId = navigator.geolocation.watchPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); }
           catch(e){ liveLocWatchId = null; }
+          if(!hkGpsWatchdog) hkGpsWatchdog = setInterval(function(){
+            if(liveLocWatchId == null && !hkLiveOn) return;
+            if(hkLastFixAt && Date.now() - hkLastFixAt > 15000) hkRestartGpsWatch();
+          }, 5000);
         }
         function stopLiveLoc(){
           if(liveLocWatchId != null && navigator.geolocation){
@@ -4819,10 +4843,25 @@
             if(dt < 30 && implied > 180 && d > Math.max(60, acc * 2)){
               /* Teleport: believe it only if the next fix agrees
                  with the new place (two consistent fixes). */
-              if(hkGpsSuspect && navDistM({ lat: lat, lng: lng }, hkGpsSuspect) < Math.max(80, acc * 2)){
+              /* v8.5: a moving van's next fix can be >80 m from the
+                 suspect (5 s at 100 km/h = 139 m) — distance-only
+                 confirmation held it FOREVER, van stuck one place.
+                 Accept when movement FROM the suspect is plausible
+                 (<180 km/h), or the hold has lasted 15 s (GPS
+                 reacquired somewhere real). */
+              var hkSusOk = false;
+              if(hkGpsSuspect){
+                var dS = navDistM({ lat: lat, lng: lng }, hkGpsSuspect);
+                var dtS = (ts - hkGpsSuspect.t) / 1000;
+                hkSusOk = dS < Math.max(80, acc * 2) ||
+                  (dtS > 0.2 && dtS < 30 && (dS / dtS) * 3.6 < 180) ||
+                  (ts - (hkGpsSuspect.t0 || hkGpsSuspect.t) > 15000);
+              }
+              if(hkSusOk){
                 hkGpsSuspect = null; /* confirmed real move */
               } else {
-                hkGpsSuspect = { lat: lat, lng: lng, t: ts };
+                hkGpsSuspect = { lat: lat, lng: lng, t: ts,
+                  t0: (hkGpsSuspect && hkGpsSuspect.t0) || ts };
                 outLat = hkGpsLast.lat; outLng = hkGpsLast.lng;
                 kmh = 0;
                 var held = { coords: { latitude: outLat, longitude: outLng, accuracy: acc,
@@ -4837,8 +4876,17 @@
                  chip speed (287 parked) never shows. Sustained
                  real drift still accumulates against the anchor
                  and breaks free once it passes the radius. */
-              if((hkGpsLast.kmh || 0) < 8){
+              if((hkGpsLast.kmh || 0) < 8 &&
+                 !(d > 25 && ts - (hkGpsLast.anchorT0 || ts) > 15000)){
+                /* v8.5: anchor breaks after 15 s of consistent
+                   >25 m drift — never stuck one place. */
                 outLat = hkGpsLast.lat; outLng = hkGpsLast.lng; kmh = 0;
+                hkGpsLast = { lat: outLat, lng: outLng, t: ts, kmh: 0,
+                  anchorT0: hkGpsLast.anchorT0 || ts };
+                var heldA = { coords: { latitude: outLat, longitude: outLng, accuracy: acc,
+                  speed: 0, heading: pos.coords.heading }, timestamp: ts };
+                hkGpsSeenKey = key; hkGpsSeenOut = heldA;
+                return heldA;
               } else kmh = Math.min(implied, 160);
             } else if(kmh == null || kmh > 160){
               kmh = Math.min(implied, 160); /* chip speed absurd: trust movement, capped */
@@ -4885,7 +4933,7 @@
             liveHeading = hkSmoothHeading(liveHeading, rawHeading, 0.4);
           liveLastFix = { lat: me.lat, lng: me.lng, t: Date.now() };
           if(!hkLiveOn) return pos; /* Live OFF: page fallback must not publish either */
-          if(!liveMeOn && !liveHasRunTokens()) return pos;
+          if(!liveMeOn && !liveHasRunTokens()) return;
           if(liveNativeActive) return pos; /* v4.6: the native service publishes from its own GPS now */
           var now = Date.now();
           /* v1.4: match the native live cadence (≥4 s or ≥10 m) so
@@ -5848,7 +5896,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=80&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=81&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
