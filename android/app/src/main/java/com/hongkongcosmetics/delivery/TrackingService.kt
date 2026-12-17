@@ -105,7 +105,10 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // (idle 4 min instead of every 60 s); panel connected
             // window widened to match.
             val hbDue = System.currentTimeMillis() - lastFleetWriteMs >= heartbeatIntervalMs()
-            if (fix != null && System.currentTimeMillis() - fix.time > 90_000) kickLocation()
+            // v8.5: kick even with NO fix yet — a service that never
+            // got its first fix must revive itself, not sit stuck.
+            if (Identity.liveOn(this@TrackingService) &&
+                (fix == null || System.currentTimeMillis() - fix.time > 45_000)) kickLocation()
             if (fix != null && hbDue) {
                 writeFleet(fix, force = true)
                 // v1.5: customer live nodes get the heartbeat too —
@@ -448,6 +451,8 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // until a second fix agrees with the new place; barely-moved
     // fixes publish speed 0 at the anchored place.
     private var suspectFix: Location? = null
+    private var suspectSinceMs: Long = 0L
+    private var anchorSinceMs: Long = 0L
     private var anchorFix: Location? = null
 
     override fun onLocationChanged(rawLocation: Location) {
@@ -464,23 +469,41 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             val acc = if (rawLocation.hasAccuracy()) rawLocation.accuracy else 30f
             if (dt < 30 && impliedKmh > 180 && dist > maxOf(60f, acc * 2)) {
                 val s = suspectFix
-                if (s != null && s.distanceTo(rawLocation) < maxOf(80f, acc * 2)) {
+                // v8.5: moving van's next fix can be >80 m from the
+                // suspect (5 s at 100 km/h = 139 m); distance-only
+                // confirmation held it FOREVER. Accept plausible
+                // movement from the suspect, or after a 15 s hold.
+                var confirmed = false
+                if (s != null) {
+                    val dS = s.distanceTo(rawLocation)
+                    val dtS = (rawLocation.time - s.time) / 1000.0
+                    confirmed = dS < maxOf(80f, acc * 2) ||
+                        (dtS > 0.2 && dtS < 30 && dS / dtS * 3.6 < 180) ||
+                        (rawLocation.time - suspectSinceMs > 15_000)
+                }
+                if (confirmed) {
                     suspectFix = null // confirmed real move
                 } else {
+                    if (suspectFix == null) suspectSinceMs = rawLocation.time
                     suspectFix = Location(rawLocation)
                     return // hold the jump, publish nothing wild
                 }
             } else suspectFix = null
             val anchor = anchorFix ?: prev
             if (dist < maxOf(12f, minOf(acc, 40f)) && dt >= 0.8 &&
-                (!prev.hasSpeed() || prev.speed * 3.6f < 8f)) {
+                (!prev.hasSpeed() || prev.speed * 3.6f < 8f) &&
+                !(dist > 25f && anchorSinceMs > 0 &&
+                  rawLocation.time - anchorSinceMs > 15_000)) {
+                // v8.5: anchor breaks after 15 s consistent drift
                 // Parked in GPS noise: stay anchored, speed 0.
                 location = Location(rawLocation)
                 location.latitude = anchor.latitude
                 location.longitude = anchor.longitude
                 location.speed = 0f
+                if (anchorSinceMs == 0L) anchorSinceMs = rawLocation.time
             } else {
                 anchorFix = Location(rawLocation)
+                anchorSinceMs = 0L
             }
         }
         if ((location.hasSpeed() && location.speed >= 0.5f) ||
