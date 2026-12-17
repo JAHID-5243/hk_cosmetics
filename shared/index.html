@@ -128,6 +128,11 @@
         background:var(--teal);color:#fff;border:none;border-radius:16px;
       }
       .btn-big:active{background:var(--teal-dark);}
+      /* v7.4: Enter stays visible above the keyboard (sticky in the
+         scrolling login card) and the PIN message sits above it —
+         before, both hid under the keyboard and login looked dead. */
+      #loginBtn{position:sticky;bottom:12px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.28);}
+      #pinError{font-size:1.08rem;line-height:1.4;}
       .login-feats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;}
       .login-feats div{
         background:var(--surface);border:1px solid var(--line);border-radius:16px;
@@ -506,10 +511,10 @@
             </select>
           </div>
           <label for="loginPin" data-i18n="pinLabel">PIN number</label>
-          <input id="loginPin" type="password" inputmode="numeric" placeholder="••••" autocomplete="current-password" />
+          <input id="loginPin" type="password" inputmode="numeric" enterkeyhint="go" maxlength="6" placeholder="••••" autocomplete="current-password" />
           <p id="loginModeNote" style="margin-top:10px;color:var(--ink-soft);line-height:1.45;"></p>
-          <button class="btn-big" type="submit" id="loginBtn" data-i18n="enterBtn">Enter →</button>
           <p id="pinError" style="display:none;margin-top:10px;font-weight:700;color:#b03a2e;"></p>
+          <button class="btn-big" type="submit" id="loginBtn" data-i18n="enterBtn">Enter →</button>
           <button class="link-btn" type="button" id="pinResetLink" data-i18n="pinForgot">Forgot PIN? Set a new one</button>
         </form>
 
@@ -1582,7 +1587,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 62;
+      var APP_VERSION_CODE = 63;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2102,6 +2107,24 @@
       var hkIdentity = null;
       try{ hkIdentity = JSON.parse(localStorage.getItem(HK_IDENTITY_KEY) || 'null'); if(!hkIdentity || typeof hkIdentity !== 'object') hkIdentity = null; }catch(e){ hkIdentity = null; }
       function saveIdentity(){ try{ localStorage.setItem(HK_IDENTITY_KEY, JSON.stringify(hkIdentity)); }catch(e){} }
+      /* v7.4: if the page storage was cleared (reinstall / clear
+         data) the native side still holds the same identity —
+         restore it so the driver keeps the SAME account/personId
+         and only types the PIN, instead of a fresh setup that
+         creates a duplicate driver. */
+      (function hkRestoreIdentityFromNative(){
+        try{
+          if(hkIdentity && hkIdentity.personId) return;
+          if(!window.HKNative || typeof window.HKNative.getIdentity !== 'function') return;
+          var raw = window.HKNative.getIdentity();
+          if(!raw) return;
+          var o = JSON.parse(raw);
+          if(o && typeof o === 'object' && o.personId){
+            hkIdentity = o;
+            saveIdentity();
+          }
+        }catch(e){}
+      })();
       function hkMyName(){ return (hkIdentity && hkIdentity.name) ? hkIdentity.name : 'Driver'; }
       function hkMyPhone(){ return (hkIdentity && hkIdentity.phone) ? hkIdentity.phone : ''; }
       function hkMyPhoto(){ return (hkIdentity && hkIdentity.photo) ? hkIdentity.photo : ''; }
@@ -2490,6 +2513,615 @@
             applyFallback();
             return;
           }
+          var lang = (typeof curLang === 'string' && curLang) ? curLang : 'en';
+          var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' +
+            encodeURIComponent(latlng.lat) + '&lon=' + encodeURIComponent(latlng.lng) +
+            '&zoom=17&addressdetails=1&accept-language=' + encodeURIComponent(lang);
+          fetch(url, { headers: { 'Accept': 'application/json' } })
+            .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function(j){
+              if(seq !== pinLookupSeq) return; /* a newer tap superseded this lookup */
+              var msgEl = document.getElementById('pinLookupMsg');
+              var input = document.getElementById('pinNameInput');
+              var addr = (j && j.address) || {};
+              var road = addr.road || addr.pedestrian || addr.footway || addr.path || '';
+              if(!road && j && j.display_name){ road = String(j.display_name).split(',')[0].trim(); }
+              if(road){
+                if(input && !input.value.trim()) input.value = road;
+                if(msgEl){
+                  var stats = roadStatsFor(road);
+                  msgEl.textContent = fmt(T('pinFoundRoad'), { name: road }) + (stats ? ' · ' + stats : '');
+                  msgEl.style.color = '#0b5fa5';
+                }
+              } else {
+                if(msgEl) msgEl.textContent = T('pinLookupFail');
+                applyFallback();
+              }
+            })
+            .catch(function(){
+              if(seq !== pinLookupSeq) return;
+              var msgEl = document.getElementById('pinLookupMsg');
+              if(msgEl) msgEl.textContent = T('pinLookupFail');
+              applyFallback();
+            });
+        }
+        function closePinDraft(){
+          if(draftMarker && leafletMap){ leafletMap.removeLayer(draftMarker); }
+          draftMarker = null; draftLatLng = null;
+        }
+        function wirePinPopup(){
+          var saveBtn = document.getElementById('pinSaveBtn');
+          if(saveBtn){
+            saveBtn.addEventListener('click', function(){
+              var input = document.getElementById('pinNameInput');
+              var msg = document.getElementById('pinFormMsg');
+              var name = input ? input.value.trim() : '';
+              /* v4.2: an empty name must never silently eat the pin.
+                 If the road lookup has not pre-filled the box yet (slow
+                 or no internet) or the user simply taps Save, fall back
+                 to an automatic name — the pin is ALWAYS saved, so a
+                 tap can never leave him with just the moving draft. */
+              if(!name) name = fmt(T('pinAutoName'), { n: pinArr.length + 1 });
+              if(!draftLatLng) return;
+              var p = { id: Date.now(), name: name,
+                        lat: Math.round(draftLatLng.lat * 1e6) / 1e6,
+                        lng: Math.round(draftLatLng.lng * 1e6) / 1e6 };
+              pinArr.push(p);
+              savePins();
+              hkMarkPinned();
+              addSavedPinMarker(p);
+              closePinDraft();
+              if(leafletMap) leafletMap.closePopup();
+              renderSavedPinsList();
+            });
+          }
+          var cancelBtn = document.getElementById('pinCancelBtn');
+          if(cancelBtn){
+            cancelBtn.addEventListener('click', function(){
+              closePinDraft();
+              if(leafletMap) leafletMap.closePopup();
+            });
+          }
+          document.querySelectorAll('.pin-del-btn').forEach(function(btn){
+            btn.addEventListener('click', function(){ deletePin(btn.getAttribute('data-pin-id')); });
+          });
+          var draftNavBtn = document.getElementById('pinNavBtn');
+          if(draftNavBtn){
+            draftNavBtn.addEventListener('click', function(){
+              if(draftLatLng) navigateTo({ lat: draftLatLng.lat, lng: draftLatLng.lng });
+            });
+          }
+          document.querySelectorAll('.pin-nav-btn').forEach(function(btn){
+            btn.addEventListener('click', function(){
+              var id = Number(btn.getAttribute('data-pin-id'));
+              for(var i = 0; i < pinArr.length; i++){
+                if(pinArr[i].id === id){ navigateTo({ lat: pinArr[i].lat, lng: pinArr[i].lng }); break; }
+              }
+            });
+          });
+        }
+        function deletePin(id){
+          var numId = Number(id);
+          pinArr = pinArr.filter(function(p){ return p.id !== numId; });
+          savePins();
+          var m = savedPinMarkers[numId];
+          if(m){
+            if(savedPinsLayer){ savedPinsLayer.removeLayer(m); }
+            else if(leafletMap){ leafletMap.removeLayer(m); }
+          }
+          delete savedPinMarkers[numId];
+          if(leafletMap) leafletMap.closePopup();
+          renderSavedPinsList();
+          /* v1.6: a hand-deleted pin that still owns a customer
+             link ends that link honestly (no-op inside an active
+             run — the prune path handles it — and after a normal
+             completion, whose token is already gone). */
+          if(typeof liveTerminalForPin === 'function') liveTerminalForPin(numId);
+          if(typeof renderDelivery === 'function') renderDelivery();
+        }
+        /* v4.8: marker clutter — while a delivery run is active, a
+           stop that is IN the run shows ONLY its purple number; its
+           blue saved-pin is hidden (the marker object is kept, just
+           taken out of the pins layer) and comes back when the run
+           ends or the stop leaves the run. A completed stop's pin is
+           deleted outright by the run itself, as before. */
+        function refreshPinMarkerVisibility(){
+          if(!savedPinsLayer) return;
+          var inRun = {};
+          if(typeof delRun !== 'undefined' && delRun && delRun.orderIds){
+            delRun.orderIds.forEach(function(id){ inRun[id] = true; });
+          }
+          pinArr.forEach(function(p){
+            var m = savedPinMarkers[p.id];
+            if(!m) return;
+            var has = false;
+            try{ has = savedPinsLayer.hasLayer(m); }catch(e){ has = false; }
+            if(inRun[p.id]){ if(has){ try{ savedPinsLayer.removeLayer(m); }catch(e){} } }
+            else if(!has){ try{ savedPinsLayer.addLayer(m); }catch(e){} }
+          });
+        }
+        function renderSavedPinsList(){
+          var list = document.getElementById('pinsList');
+          var emptyEl = document.getElementById('pinsEmpty');
+          if(!list) return;
+          if(emptyEl) emptyEl.style.display = pinArr.length ? 'none' : '';
+          list.innerHTML = '';
+          pinArr.forEach(function(p){
+            var row = document.createElement('div');
+            row.className = 'trip-item';
+            var left = document.createElement('span');
+            var tt = document.createElement('span'); tt.className = 'tt'; tt.textContent = '📌 ' + p.name;
+            var ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = p.lat.toFixed(4) + ', ' + p.lng.toFixed(4);
+            left.appendChild(tt);
+            left.appendChild(document.createElement('br'));
+            left.appendChild(ts);
+            var btns = document.createElement('span');
+            var showBtn = document.createElement('button');
+            showBtn.type = 'button'; showBtn.className = 'link-btn'; showBtn.textContent = T('pinShow');
+            showBtn.addEventListener('click', function(){
+              gotoPage('map');
+              setTimeout(function(){
+                if(leafletMap){
+                  leafletMap.flyTo([p.lat, p.lng], 15, { duration: 0.6 });
+                  var mk = savedPinMarkers[p.id];
+                  if(mk) mk.openPopup();
+                }
+              }, 400);
+            });
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button'; delBtn.className = 'link-btn'; delBtn.textContent = T('pinDelete');
+            delBtn.addEventListener('click', function(){ deletePin(p.id); });
+            btns.appendChild(showBtn);
+            btns.appendChild(delBtn);
+            row.appendChild(left);
+            row.appendChild(btns);
+            list.appendChild(row);
+          });
+        }
+        renderSavedPinsList();
+        var routeLine = null, altRouteLine = null;
+        var navDest = null, navSteps = [], navRouteLatLngs = [];
+        var navLive = false, navWatchId = null, navMarker = null;
+        var navStepIdx = 0, navSpokenFor = -1, navOffRouteCount = 0, navLastFix = null;
+
+        function navDistM(a, b){
+          var R = 6371000, rad = Math.PI / 180;
+          var dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+          var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(a.lat * rad) * Math.cos(b.lat * rad) *
+                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
+          return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+        }
+        function fmtDist(m){
+          if(m == null || isNaN(m)) return '';
+          if(m < 1000) return Math.round(m) + ' m';
+          return (Math.round(m / 100) / 10) + ' km';
+        }
+        function fmtDur(mins){ mins=Math.max(0,Math.round(mins||0)); if(mins>=60) return Math.floor(mins/60)+"h "+(mins%60)+"min"; return mins+" min"; }
+        function navDirText(stp){
+          var man = (stp && stp.maneuver) || {};
+          var type = man.type || '', mod = man.modifier || '';
+          if(type === 'arrive') return T('navDirArrive');
+          if(type === 'depart') return T('navDirDepart');
+          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout') return T('navDirRoundabout');
+          switch(mod){
+            case 'uturn': return T('navDirUturn');
+            case 'sharp left': return T('navDirSharpLeft');
+            case 'left': return T('navDirLeft');
+            case 'slight left': return T('navDirSlightLeft');
+            case 'straight': return T('navDirStraight');
+            case 'slight right': return T('navDirSlightRight');
+            case 'right': return T('navDirRight');
+            case 'sharp right': return T('navDirSharpRight');
+          }
+          if(type === 'continue' || type === 'new name') return T('navDirStraight');
+          return T('navDirTurn');
+        }
+        function navStepLabel(stp){
+          var name = ((stp && stp.name) || '').trim();
+          return navDirText(stp) + (name ? ' · ' + name : '');
+        }
+        function showNavCard(){
+          var p = document.getElementById('routePanel'); if(p) p.style.display = '';
+          var c = document.getElementById('navCard'); if(c) c.style.display = '';
+          revealRoutePanel();
+        }
+        /* v4.2: the route panel sits directly under the map; when a
+           route is requested/drawn, pull it into view so the Start
+           button is impossible to miss (in v4.1 the card appeared far
+           down the page and the user never saw it). */
+        function revealRoutePanel(){
+          var p = document.getElementById('routePanel');
+          if(!p) return;
+          try{ p.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+          catch(e){ try{ p.scrollIntoView(); }catch(e2){} }
+        }
+        function setNavMsg(t){ var m = document.getElementById('navMsg'); if(m) m.textContent = t || ''; }
+        function setNavBanner(t){
+          var b = document.getElementById('navBanner'), bt = document.getElementById('navBannerText');
+          if(bt) bt.textContent = t || '';
+          if(b) b.style.display = t ? '' : 'none';
+        }
+        function clearRouteLines(){
+          if(routeLine && leafletMap){ leafletMap.removeLayer(routeLine); }
+          if(altRouteLine && leafletMap){ leafletMap.removeLayer(altRouteLine); }
+          routeLine = null; altRouteLine = null;
+        }
+        function navigateTo(dest){
+          stopLiveNav();
+          clearRouteLines();
+          navDest = dest; navSteps = []; navRouteLatLngs = [];
+          if(leafletMap) leafletMap.closePopup();
+          showNavCard();
+          setNavMsg(T('navLoading'));
+          var sum = document.getElementById('navSummary'); if(sum) sum.textContent = '';
+          var alt = document.getElementById('navAlt'); if(alt) alt.textContent = '';
+          var st = document.getElementById('navSteps'); if(st) st.innerHTML = '';
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          if(!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function'){
+            setNavMsg(T('navGeoError'));
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(function(pos){
+            fetchRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, dest, false);
+          }, function(){ setNavMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
+        }
+        function fetchRoute(from, to, isRecalc){
+          var url = 'https://router.project-osrm.org/route/v1/driving/' +
+            from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
+            '?overview=full&geometries=geojson&steps=true&alternatives=1';
+          fetch(url)
+            .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
+            .then(function(j){
+              if(!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error('no route');
+              renderRoute(j.routes);
+              if(isRecalc) setNavBanner(T('navRecalc'));
+            })
+            .catch(function(){ if(!isRecalc) setNavMsg(T('navError')); });
+        }
+        function renderRoute(routes){
+          var route = routes[0], altRoute = routes[1] || null;
+          clearRouteLines();
+          if(leafletMap){
+            if(altRoute && altRoute.geometry){
+              var altLatLngs = (altRoute.geometry.coordinates || []).map(function(c){ return [c[1], c[0]]; });
+              if(altLatLngs.length) altRouteLine = L.polyline(altLatLngs, { color: '#8a8a8a', weight: 5, opacity: 0.7 }).addTo(leafletMap);
+            }
+            var coords = (route.geometry && route.geometry.coordinates) || [];
+            navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
+            var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
+            if(latlngs.length){
+              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 6, opacity: 0.9 }).addTo(leafletMap);
+              if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
+            }
+          }
+          var mins = Math.max(1, Math.round(route.duration / 60));
+          var sum = document.getElementById('navSummary');
+          if(sum) sum.textContent = fmt(T('navSummary'), { d: fmtDist(route.distance), m: fmtDur(mins) });
+          var altEl = document.getElementById('navAlt');
+          if(altEl) altEl.textContent = altRoute ? fmt(T('navAltRoute'), { m: fmtDur(Math.max(1, Math.round(altRoute.duration / 60))) }) : '';
+          setNavMsg('');
+          navSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
+          navStepIdx = navSteps.length > 1 ? 1 : 0;
+          navSpokenFor = -1; navOffRouteCount = 0;
+          var box = document.getElementById('navSteps');
+          if(box){
+            box.innerHTML = '';
+            var h = document.createElement('div');
+            h.style.fontWeight = '700'; h.style.margin = '8px 0 4px';
+            h.textContent = T('navStepsTitle');
+            box.appendChild(h);
+            navSteps.forEach(function(stp){
+              var row = document.createElement('div');
+              row.className = 'trip-item';
+              var left = document.createElement('span'); left.textContent = navStepLabel(stp);
+              var right = document.createElement('span'); right.className = 'tt'; right.textContent = fmtDist(stp.distance);
+              row.appendChild(left); row.appendChild(right);
+              box.appendChild(row);
+            });
+          }
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.style.display = navLive ? 'none' : '';
+          /* v4.2: a successfully drawn route always surfaces the panel
+             under the map; while already driving (off-route recalc) it
+             just stays put — no scrolling mid-drive. */
+          var rp = document.getElementById('routePanel'); if(rp) rp.style.display = '';
+          var nc = document.getElementById('navCard'); if(nc) nc.style.display = '';
+          if(!navLive) revealRoutePanel();
+        }
+        function speakNav(){
+          if(!navSteps.length) return;
+          var parts = [];
+          var sum = document.getElementById('navSummary');
+          if(sum && sum.textContent) parts.push(sum.textContent);
+          navSteps.slice(0, 4).forEach(function(stp){
+            parts.push(navStepLabel(stp) + ' · ' + fmtDist(stp.distance));
+          });
+          speakOutText(parts.join('. '));
+        }
+        function closeRoute(){
+          stopLiveNav();
+          clearRouteLines();
+          navDest = null; navSteps = []; navRouteLatLngs = [];
+          var rp = document.getElementById('routePanel'); if(rp) rp.style.display = 'none';
+          var c = document.getElementById('navCard'); if(c) c.style.display = 'none';
+          var s = document.getElementById('navSteps'); if(s) s.innerHTML = '';
+          var sum = document.getElementById('navSummary'); if(sum) sum.textContent = '';
+          var alt = document.getElementById('navAlt'); if(alt) alt.textContent = '';
+          setNavMsg('');
+        }
+
+        /* ----- live navigation: follow the driver ----- */
+        function distToRouteM(p){
+          if(!navRouteLatLngs.length) return Infinity;
+          var best = Infinity;
+          for(var i = 0; i < navRouteLatLngs.length; i++){
+            var d = navDistM(p, navRouteLatLngs[i]);
+            if(d < best) best = d;
+          }
+          return best;
+        }
+        function updateNavSpeed(pos){
+          var now = Date.now();
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var kmh = null;
+          if(pos.coords && typeof pos.coords.speed === 'number' && !isNaN(pos.coords.speed)){
+            kmh = Math.max(0, Math.round(pos.coords.speed * 3.6));
+          } else if(navLastFix){
+            var dt = (now - navLastFix.t) / 1000;
+            if(dt > 0.5){
+              var d = navDistM(me, navLastFix);
+              kmh = d < 2 ? 0 : Math.round((d / dt) * 3.6);
+            }
+          }
+          navLastFix = { lat: me.lat, lng: me.lng, t: now };
+          if(kmh == null) kmh = 0;
+          var el = document.getElementById('navSpeedLine');
+          if(el) el.textContent = T('navSpeed') + ': ' + kmh + ' km/h';
+        }
+        function updateNavBanner(me){
+          if(navStepIdx >= navSteps.length) return;
+          var stp = navSteps[navStepIdx];
+          var loc = (stp.maneuver && stp.maneuver.location)
+            ? { lng: stp.maneuver.location[0], lat: stp.maneuver.location[1] } : navDest;
+          if(!loc) return;
+          var d = navDistM(me, loc);
+          setNavBanner(navStepLabel(stp) + ' — ' + fmtDist(d));
+          var sl = document.getElementById('navSpeedLine');
+          if(sl && !sl.textContent) sl.textContent = T('navSpeed') + ': 0 km/h';
+          if(d <= 300 && navSpokenFor !== navStepIdx){
+            navSpokenFor = navStepIdx;
+            speakOutText(navStepLabel(stp));
+          }
+          if(d <= 40 && navStepIdx < navSteps.length - 1) navStepIdx++;
+        }
+        var navIconCar = false;
+        function onNavPosition(pos){
+          if(!navLive) return;
+          if(typeof liveFeedFix === 'function') liveFeedFix(pos);
+          var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          if(leafletMap){
+            if(!navMarker){
+              navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
+              navIconCar = (typeof delRun !== 'undefined' && !!delRun);
+            } else {
+              navMarker.setLatLngSmooth([me.lat, me.lng], 1500);
+              var wantCar = (typeof delRun !== 'undefined' && !!delRun);
+              if(wantCar !== navIconCar){
+                navIconCar = wantCar;
+                try{ navMarker.setIcon(posMarkerIcon()); }catch(e){}
+              }
+            }
+            if(typeof hkNavMode === 'undefined' || hkNavMode === 'off'){
+              /* User pinch/button zoom wins: never snap back to
+                 the old place/zoom on the next GPS fix. */
+              if(leafletMap.hkUserZoom == null && !leafletMap.hkFollowOff){
+                var z = 15;
+                try{ z = Math.max(leafletMap.getZoom() || 15, 15); }catch(e){}
+                leafletMap.setView([me.lat, me.lng], z);
+              }
+            } /* follow/north: hkNavOnFix eases the camera; free: the driver's hands win */
+          }
+          updateNavSpeed(pos);
+          if(navDest && navDistM(me, navDest) <= 40){
+            finishArrival();
+            return;
+          }
+          if(distToRouteM(me) > 60){
+            navOffRouteCount++;
+            if(navOffRouteCount >= 3 && navDest){
+              navOffRouteCount = 0;
+              fetchRoute(me, navDest, true);
+            }
+          } else {
+            navOffRouteCount = 0;
+          }
+          updateNavBanner(me);
+        }
+        function finishArrival(){
+          if(navWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
+          }
+          navWatchId = null; navLive = false;
+          if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
+          setNavBanner(T('navArrived'));
+          speakOutText(T('navArrived'));
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = 'none';
+          if(typeof onDelNavArrival === 'function') onDelNavArrival();
+        }
+        function startLiveNav(){
+          if(!navDest || !navSteps.length) return;
+          stopLiveLoc(); /* the nav follow-me watch takes over the dot */
+          if(!navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function'){
+            setNavMsg(T('navGeoError'));
+            return;
+          }
+          navLive = true;
+          if(typeof hkNavActivate === 'function') hkNavActivate();
+          navStepIdx = navSteps.length > 1 ? 1 : 0;
+          navSpokenFor = -1; navOffRouteCount = 0; navLastFix = null;
+          setNavBanner(T('navFollowing'));
+          var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = '';
+          var first = navSteps[navStepIdx];
+          if(first){
+            var parts = [];
+            var sum = document.getElementById('navSummary');
+            if(sum && sum.textContent) parts.push(sum.textContent);
+            parts.push(navStepLabel(first));
+            speakOutText(parts.join('. '));
+            navSpokenFor = navStepIdx;
+          }
+          navWatchId = navigator.geolocation.watchPosition(onNavPosition,
+            function(){ setNavMsg(T('navGeoError')); },
+            { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+        }
+        function stopLiveNav(){
+          if(navWatchId != null && navigator.geolocation){
+            try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
+          }
+          navWatchId = null; navLive = false;
+          if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
+          if(navMarker && leafletMap){ leafletMap.removeLayer(navMarker); }
+          navMarker = null;
+          setNavBanner('');
+          var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = 'none';
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.style.display = navSteps.length ? '' : 'none';
+        }
+        (function(){
+          var sb = document.getElementById('navStartBtn');
+          if(sb) sb.addEventListener('click', startLiveNav);
+          var pb = document.getElementById('navStopBtn');
+          if(pb) pb.addEventListener('click', function(){ stopLiveNav(); closeRoute(); });
+          var sp = document.getElementById('navSpeakBtn');
+          if(sp) sp.addEventListener('click', speakNav);
+          var cb = document.getElementById('navCloseBtn');
+          if(cb) cb.addEventListener('click', closeRoute);
+        })();
+      /* ---------- shared locations: the agent auto-saves ----------
+         A location opened in / shared to this app (geo: link, Google
+         Maps link, Waze link — the native side resolves short links
+         and hands over {lat, lng, label?}) is saved as a delivery
+         pin BY ITSELF: no typing, no extra tap. The pin joins
+         Today's Delivery at once, a run in progress re-plans around
+         it, and the agent line says what happened. The name comes
+         from the shared label when there is one, else the
+         reverse-geocoded road/area (filled in when the lookup
+         returns), else the automatic "Delivery N" name. */
+      function parseSharedLoc(json){
+        try{
+          var o = (typeof json === 'string') ? JSON.parse(json) : json;
+          if(o && isFinite(o.lat) && isFinite(o.lng) &&
+             o.lat >= -90 && o.lat <= 90 && o.lng >= -180 && o.lng <= 180){
+            return { lat: Number(o.lat), lng: Number(o.lng), label: (typeof o.label === 'string') ? o.label : '' };
+          }
+        }catch(e){}
+        return null;
+      }
+      var hkPendingShared = null;
+      function processSharedLocation(p){
+        if(!p) return;
+        for(var i = 0; i < pinArr.length; i++){
+          if(navDistM(p, pinArr[i]) <= 25){
+            agentNote('agentPinDup', { name: pinArr[i].name });
+            gotoPage('map');
+            if(leafletMap){ try{ leafletMap.flyTo([pinArr[i].lat, pinArr[i].lng], 16, { duration: 0.6 }); }catch(e){} }
+            return;
+          }
+        }
+        var autoNamed = !(p.label && p.label.trim());
+        var pin = { id: Date.now(),
+                    name: autoNamed ? fmt(T('pinAutoName'), { n: pinArr.length + 1 }) : p.label.trim(),
+                    lat: Math.round(p.lat * 1e6) / 1e6,
+                    lng: Math.round(p.lng * 1e6) / 1e6 };
+        pinArr.push(pin);
+        savePins();
+        hkMarkPinned();
+        addSavedPinMarker(pin);
+        renderSavedPinsList();
+        if(delStopIds.indexOf(pin.id) === -1){ delStopIds.push(pin.id); saveDelStops(); }
+        renderDelivery();
+        agentNote('agentPinSaved', { name: pin.name });
+        gotoPage('map');
+        var tries = 0;
+        var iv = setInterval(function(){
+          tries++;
+          if(leafletMap){ clearInterval(iv); try{ leafletMap.flyTo([pin.lat, pin.lng], 16, { duration: 0.6 }); }catch(e){} }
+          else if(tries > 40) clearInterval(iv);
+        }, 150);
+        if(delRun){ var pos = delCurrentPos(); if(pos) delReplan(pos); }
+        if(autoNamed && typeof fetch === 'function'){
+          var lang = curLang || 'en';
+          fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + pin.lat +
+            '&lon=' + pin.lng + '&zoom=17&addressdetails=1&accept-language=' + encodeURIComponent(lang),
+            { headers: { 'Accept': 'application/json' } })
+            .then(function(r){ return r.json(); })
+            .then(function(j){
+              var addr = (j && j.address) || {};
+              var road = addr.road || addr.pedestrian || addr.footway || addr.path || '';
+              if(!road && j && j.display_name) road = String(j.display_name).split(',')[0].trim();
+              if(!road) return;
+              pin.name = road;
+              savePins();
+              renderSavedPinsList();
+              renderDelivery();
+              var mk = savedPinMarkers[pin.id];
+              if(mk){
+                if(savedPinsLayer){ try{ savedPinsLayer.removeLayer(mk); }catch(e){} }
+                delete savedPinMarkers[pin.id];
+                addSavedPinMarker(pin);
+                refreshPinMarkerVisibility();
+              }
+              agentNote('agentPinSaved', { name: pin.name });
+            })
+            .catch(function(){});
+        }
+      }
+      function handleSharedLocation(p){
+        if(!p) return;
+        if(!inApp){ hkPendingShared = p; return; }
+        processSharedLocation(p);
+      }
+      window.HKOnSharedLocation = function(json){
+        var p = parseSharedLoc(json);
+        if(p) handleSharedLocation(p);
+      };
+      function checkSharedLocationOnLoad(){
+        try{
+          if(window.HKNative && typeof window.HKNative.getSharedLocation === 'function'){
+            var s = window.HKNative.getSharedLocation();
+            if(s){ var p = parseSharedLoc(s); if(p) handleSharedLocation(p); }
+          }
+        }catch(e){}
+      }
+
+        var searchTimer = null, searchSeq = 0;
+        function setSearchMsg(key){
+          var m = document.getElementById('searchMsg');
+          if(!m) return;
+          if(key){ m.textContent = T(key); m.style.display = ''; }
+          else { m.textContent = ''; m.style.display = 'none'; }
+        }
+        function clearSearchResults(){
+          var box = document.getElementById('searchResults');
+          if(box) box.innerHTML = '';
+        }
+        function doPlaceSearch(q){
+          var seq = ++searchSeq;
+          clearSearchResults();
+          /* v1.8: honest offline message — search needs data, but
+             tap-to-pin still works without it. */
+          if(typeof navigator !== 'undefined' && navigator.onLine === false){
+            setSearchMsg('searchOffline'); return;
+          }
+          setSearchMsg('searching');
+          if(typeof fetch !== 'function'){ setSearchMsg('searchOffline'); return; }
+          var lang = (typeof curLang === 'string' && curLang) ? curLang : 'en';
+          /* Nominatim (free): user-triggered only, debounced, max 5
+             results, UAE only, biased to the area he is driving in
+             so the nearest matching place comes first. */
           var here = (typeof navLastFix !== 'undefined' && navLastFix) ? navLastFix
                    : ((typeof liveLocPos !== 'undefined' && liveLocPos) ? liveLocPos : null);
           hkSearchPlaces(q, here).then(function(res){
@@ -2501,6 +3133,63 @@
             })
             .catch(function(){ if(seq === searchSeq) setSearchMsg('searchOffline'); });
         }
+        /* v7.4: same multi-source place search as the Google
+           traffic map (was missing from the base page, so base
+           search died). Known HK customer places seed the list. */
+      var HK_KNOWN_PLACES=[
+        {name:'Al Manhal Cosmetics Salon Equipments Trading',sub:'Building 70, Al Ghumamah St, ME11, Mohamed Bin Zayed City, Abu Dhabi',lat:24.32766,lng:54.531111},
+        {name:'Al Manhal Cosmetics Equipment Trading',sub:'C55, Al Nafaq St, ME11, Mohamed Bin Zayed City, Abu Dhabi',lat:24.327096,lng:54.534447}
+      ];
+      function hkNorm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g,' ').replace(/\s+/g,' ').trim();}
+      function hkCore(q){var stop={cosmetics:1,cosmetic:1,trading:1,salon:1,equipment:1,equipments:1,company:1,llc:1,shop:1,store:1,general:1,the:1,and:1,uae:1,dubai:1,sharjah:1,abu:1,dhabi:1};
+        var w=hkNorm(q).split(' ').filter(function(x){return x&&!stop[x];});
+        return w.length?w:hkNorm(q).split(' ');}
+      function hkDistKm(a,b){if(!a||!b)return 9999;var R=6371,dLa=(b.lat-a.lat)*Math.PI/180,dLo=(b.lng-a.lng)*Math.PI/180;
+        var h=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLo/2)*Math.sin(dLo/2);
+        return 2*R*Math.asin(Math.sqrt(h));}
+      function hkFetchJson(url,opts){opts=opts||{};
+        if(typeof AbortController!=='undefined'){var c=new AbortController();opts.signal=c.signal;
+          setTimeout(function(){try{c.abort();}catch(e){}},9000);}
+        return fetch(url,opts).then(function(r){if(!r.ok)throw new Error('http');return r.json();});}
+      function hkSearchPlaces(q,bias){
+        var core=hkCore(q), out=[];
+        HK_KNOWN_PLACES.forEach(function(p){var n=hkNorm(p.name);
+          if(core.every(function(w){return n.indexOf(w)>=0;}))out.push({name:p.name,sub:p.sub,lat:p.lat,lng:p.lng,known:1});});
+        var jobs=[];
+        var vb=bias?('&viewbox='+(bias.lng-0.6)+','+(bias.lat+0.45)+','+(bias.lng+0.6)+','+(bias.lat-0.45)+'&bounded=0'):'';
+        jobs.push(hkFetchJson('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=ae&limit=6&addressdetails=1&q='+encodeURIComponent(q)+vb)
+          .then(function(a){(a||[]).forEach(function(it){var parts=String(it.display_name||'').split(',');
+            out.push({name:String(it.name||parts[0]||q).trim(),sub:parts.slice(1).join(',').trim(),lat:Number(it.lat),lng:Number(it.lon)});});})
+          .catch(function(){}));
+        jobs.push(hkFetchJson('https://photon.komoot.io/api/?limit=8&lang=en&q='+encodeURIComponent(q+' UAE')+
+            (bias?('&lat='+bias.lat+'&lon='+bias.lng):''))
+          .then(function(j){((j&&j.features)||[]).forEach(function(f){var p=f.properties||{},c=(f.geometry||{}).coordinates||[];
+            if(p.countrycode&&p.countrycode!=='AE')return;
+            var sub=[p.street,p.district,p.city,p.state].filter(Boolean).join(', ');
+            out.push({name:p.name||q,sub:sub,lat:Number(c[1]),lng:Number(c[0])});});})
+          .catch(function(){}));
+        var rx=core.map(function(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('.*');
+        var oq='[out:json][timeout:12];(node["name"~"'+rx+'",i](22.4,51.0,26.6,56.6);'+
+          'way["name"~"'+rx+'",i](22.4,51.0,26.6,56.6);relation["name"~"'+rx+'",i](22.4,51.0,26.6,56.6););out center 12;';
+        jobs.push(hkFetchJson('https://overpass-api.de/api/interpreter',{method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(oq)})
+          .then(function(j){((j&&j.elements)||[]).forEach(function(e){var t=e.tags||{};
+            var la=e.lat!=null?e.lat:(e.center&&e.center.lat),lo=e.lon!=null?e.lon:(e.center&&e.center.lon);
+            var sub=[t['addr:street'],t['addr:suburb'],t['addr:city']].filter(Boolean).join(', ');
+            out.push({name:t.name||t['name:en']||q,sub:sub,lat:Number(la),lng:Number(lo)});});})
+          .catch(function(){}));
+        return Promise.all(jobs).then(function(){
+          var seen=[],res=[];
+          out.forEach(function(p){if(!isFinite(p.lat)||!isFinite(p.lng))return;
+            if(p.lat<22.4||p.lat>26.6||p.lng<51||p.lng>56.6)return;
+            var n=hkNorm(p.name);
+            p.score=(p.known?100:0)+core.reduce(function(s,w){return s+(n.indexOf(w)>=0?20:0);},0)
+              -Math.min(40,hkDistKm(bias,p)/10);
+            if(seen.some(function(s){return hkDistKm(s,p)<0.15&&hkNorm(s.name)===n;}))return;
+            seen.push(p);res.push(p);});
+          res.sort(function(a,b){return b.score-a.score;});
+          return res.slice(0,6);});
+      }
         function renderSearchResults(arr){
           var box = document.getElementById('searchResults');
           if(!box) return;
@@ -4666,7 +5355,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=69&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=70&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -5459,6 +6148,7 @@
         el.textContent = T(key);
         el.style.color = ok ? 'var(--teal)' : '#b03a2e';
         el.style.display = 'block';
+        try{ el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){}
       }
       function hidePinMsg(){
         var el = document.getElementById('pinError');
@@ -5480,11 +6170,14 @@
       function enterApp(){
         hidePinMsg();
         if(hkIdentity && hkIdentity.name) currentName = hkIdentity.name;
-        renderGreeting();
+        /* v7.4: switch the view FIRST — a failure in any later
+           start-up step must never leave the driver stuck on the
+           login screen after a correct PIN. */
         loginView.style.display = 'none';
         appView.style.display = 'block';
         document.body.classList.add('in-app');
         inApp = true;
+        try{ renderGreeting(); }catch(e){}
         hkNativeSetIdentity();
         /* v3.1: native Live choice is authoritative (survives
            page data clears); fall back to localStorage. */
@@ -5515,9 +6208,22 @@
           processSharedLocation(p);
         }
       }
-      document.getElementById('loginForm').addEventListener('submit', function(e){
-        e.preventDefault();
-        var pin = document.getElementById('loginPin').value.trim();
+      /* v7.4: PIN digits typed on a Bengali/Arabic keyboard still
+         count (০-৯ / ٠-٩ / ۰-۹ -> 0-9); anything else is dropped. */
+      function hkNormPin(v){
+        return String(v == null ? '' : v).replace(/[\u09E6-\u09EF\u0660-\u0669\u06F0-\u06F9]/g, function(c){
+          var n = c.charCodeAt(0);
+          if(n >= 0x09E6 && n <= 0x09EF) return String(n - 0x09E6);
+          if(n >= 0x0660 && n <= 0x0669) return String(n - 0x0660);
+          return String(n - 0x06F0);
+        }).replace(/\D/g, '').slice(0, 6);
+      }
+      var hkEntering = false;
+      function hkDoLogin(){
+        if(hkEntering) return;
+        var pinEl = document.getElementById('loginPin');
+        var pin = hkNormPin(pinEl.value);
+        pinEl.value = pin;
         var mode = loginMode();
         if(mode === 'setup'){
           var name = document.getElementById('loginName').value.trim();
@@ -5540,8 +6246,41 @@
             return;
           }
         }
-        enterApp();
+        hkEntering = true;
+        try{ enterApp(); }catch(e){ hkEntering = false; throw e; }
+      }
+      document.getElementById('loginForm').addEventListener('submit', function(e){
+        e.preventDefault();
+        hkDoLogin();
       });
+      /* v7.4: the button and the keyboard's ✓/Enter both work even
+         if the form submit event never fires in the WebView. */
+      document.getElementById('loginBtn').addEventListener('click', function(e){
+        e.preventDefault();
+        hkDoLogin();
+      });
+      (function(){
+        var pinEl = document.getElementById('loginPin');
+        pinEl.addEventListener('keydown', function(e){
+          if(e.key === 'Enter'){ e.preventDefault(); hkDoLogin(); }
+        });
+        pinEl.addEventListener('focus', function(){
+          setTimeout(function(){
+            try{ pinEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(err){}
+          }, 350);
+        });
+        /* Correct PIN typed = account opens by itself, no button
+           hunt under the keyboard. Only in login mode (setup is
+           choosing a new PIN, so the button confirms it). */
+        pinEl.addEventListener('input', function(){
+          var pin = hkNormPin(pinEl.value);
+          if(pinEl.value !== pin) pinEl.value = pin;
+          hidePinMsg();
+          if(loginMode() === 'login' && pin.length >= 4 && pinHash(pin) === hkIdentity.pinHash){
+            hkDoLogin();
+          }
+        });
+      })();
       document.getElementById('pinResetLink').addEventListener('click', function(){
         if(!hkIdentity) return;
         if(!window.confirm(T('pinResetConfirm'))) return;
