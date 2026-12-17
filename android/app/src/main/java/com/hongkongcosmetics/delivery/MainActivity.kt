@@ -137,7 +137,7 @@ class MainActivity : Activity() {
             AudioManager.STREAM_NOTIFICATION,
             AudioManager.STREAM_ALARM,
             AudioManager.STREAM_DTMF,
-            7 // STREAM_SYSTEM_ENFORCED
+            7 // STREAM_SYSTEM_ENFORCED (hidden constant, literal id)
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             streams.add(AudioManager.STREAM_ACCESSIBILITY)
@@ -363,6 +363,15 @@ class MainActivity : Activity() {
         fun setIdentity(json: String) {
             Identity.setIdentity(this@MainActivity, json)
         }
+
+        /**
+         * v7.4: hand the stored identity back to the page so a
+         * cleared page storage restores the SAME account (same
+         * personId) instead of forcing a fresh setup/duplicate.
+         */
+        @JavascriptInterface
+        fun getIdentity(): String =
+            Identity.identity(this@MainActivity)?.toString() ?: ""
 
         /** The page's delivery picture, merged into every fleet node. */
         @JavascriptInterface
