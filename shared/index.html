@@ -1621,7 +1621,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 99;
+      var APP_VERSION_CODE = 100;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2229,6 +2229,39 @@
         try{ localStorage.setItem('hk_pinned_v1', JSON.stringify(hkPinned)); }catch(e){}
         hkSyncFleetState();
       }
+      /* v10.11 DATE HISTORY: each day's pins/delivered/left saved
+         per driver at live/hk-history-v1/<date>/<personId> (existing
+         public live node, like shared places — no rules change, and
+         NOT inside fleet/ so the panel's 4 s fleet poll never
+         downloads history). Written only when the numbers change
+         (tiny, MB-safe). Counts only — no name/phone/location. */
+      var hkHistSig = '', hkHistRecovered = false;
+      function hkWriteHistory(date, pinned, delivered, left){
+        var id = hkMyId();
+        if(!id || !date || typeof fetch !== 'function') return;
+        var sig = date + '|' + id + '|' + pinned + '|' + delivered + '|' + left;
+        if(sig === hkHistSig) return;
+        hkHistSig = sig;
+        var body = { pinned: pinned || 0, delivered: delivered || 0, ts: Date.now() };
+        if(typeof left === 'number') body.left = left;
+        fetch(HK_FIREBASE_BASE + '/live/hk-history-v1/' + date + '/' + encodeURIComponent(id) + '.json',
+          { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .catch(function(){ hkHistSig = ''; });
+      }
+      function hkRecoverHistory(){
+        /* Yesterday's counters still sit in localStorage until the
+           first pin/delivery today overwrites them — save that day
+           once, so installing v10.11 can still rescue yesterday. */
+        var dates = {};
+        [hkDelivered, hkPinned].forEach(function(o){
+          if(o && o.date && o.date !== hkTodayStr()) dates[o.date] = 1;
+        });
+        Object.keys(dates).forEach(function(d){
+          hkWriteHistory(d,
+            (hkPinned.date === d ? (hkPinned.count || 0) : 0),
+            (hkDelivered.date === d ? (hkDelivered.count || 0) : 0), null);
+        });
+      }
       function renderToday(){
         var dl = document.getElementById('todayDoneLine');
         if(dl) dl.textContent = fmt(T('todayDone'), { n: hkDeliveredToday() });
@@ -2370,6 +2403,8 @@
         try{
           if(window.HKNative && typeof window.HKNative.setFleetState === 'function') window.HKNative.setFleetState(JSON.stringify(st));
         }catch(e){}
+        if(!hkHistRecovered){ hkHistRecovered = true; hkRecoverHistory(); }
+        hkWriteHistory(hkTodayStr(), st.pinnedToday, st.deliveredToday, st.remaining);
         if(typeof hkSosOnFleetState === 'function') hkSosOnFleetState(st);
       }
       function renderProfile(){
