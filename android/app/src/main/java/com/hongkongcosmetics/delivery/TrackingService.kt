@@ -76,6 +76,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
 
     private var lastFleetWriteMs = 0L
     private var lastFleetWriteLoc: Location? = null
+    private var lastPhotoSig: String? = null // v10.4 data: photo sent once, PATCH omit keeps it
     private var lastLiveWriteMs = 0L
     private var lastLiveWriteLoc: Location? = null
     private var fastMode = false
@@ -604,7 +605,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("name", identity.optString("name"))
         node.put("phone", identity.optString("phone"))
         node.put("role", identity.optString("role", "driver"))
-        node.put("photo", if (identity.optString("photo").isEmpty()) JSONObject.NULL else identity.optString("photo"))
+        val photoVal = identity.optString("photo")
+        val photoSig = if (photoVal.isEmpty()) "" else photoVal.length.toString() + ":" + photoVal.takeLast(24)
+        if (photoSig != lastPhotoSig) { lastPhotoSig = photoSig; node.put("photo", if (photoVal.isEmpty()) JSONObject.NULL else photoVal) } // v10.4 data
         node.put("carNumber", if (identity.optString("carNumber").isEmpty()) JSONObject.NULL else identity.optString("carNumber"))
         node.put("lat", location.latitude)
         node.put("lng", location.longitude)
@@ -649,7 +652,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         val liveMove = if (locMode == "wait") 5f else LIVE_WRITE_MIN_MOVE_M
         val due = lastLoc == null ||
             (now - lastLiveWriteMs >= liveInterval && lastLoc.distanceTo(location) >= liveMove) ||
-            (lastLoc.distanceTo(location) >= liveMove)
+            (lastLoc.distanceTo(location) >= 60f) // v10.4 data: not every 3m
         if (!due) return
         lastLiveWriteMs = now
         lastLiveWriteLoc = Location(location)
@@ -707,13 +710,13 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         private const val FAST_MIN_TIME_MS = 2_000L      // live links active: fix every ~2 s
         private const val FAST_MIN_DISTANCE_M = 5f       // or 5 m moved
         private const val MOVING_SPEED_MS = 1.0f         // ~3.6 km/h counts as moving
-        private const val FLEET_WRITE_MIN_INTERVAL_MS = 12_000L
-        private const val FLEET_WRITE_MIN_MOVE_M = 25f
-        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 2_000L
-        private const val FLEET_FAST_WRITE_MIN_MOVE_M = 10f
+        private const val FLEET_WRITE_MIN_INTERVAL_MS = 20_000L // v10.4 data
+        private const val FLEET_WRITE_MIN_MOVE_M = 40f
+        private const val FLEET_FAST_WRITE_MIN_INTERVAL_MS = 6_000L // v10.4 data
+        private const val FLEET_FAST_WRITE_MIN_MOVE_M = 25f
         private const val HEARTBEAT_MS = 60_000L
-        private const val LIVE_WRITE_MIN_INTERVAL_MS = 2_500L
-        private const val LIVE_WRITE_MIN_MOVE_M = 3f
+        private const val LIVE_WRITE_MIN_INTERVAL_MS = 5_000L // v10.4 data
+        private const val LIVE_WRITE_MIN_MOVE_M = 12f
 
         const val ACTION_REFRESH = "com.hongkongcosmetics.delivery.REFRESH_LIVE_STATE"
 
