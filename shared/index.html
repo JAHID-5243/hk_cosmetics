@@ -1621,7 +1621,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 97;
+      var APP_VERSION_CODE = 98;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3522,7 +3522,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=104&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=105&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4656,7 +4656,7 @@
         var liveWatchId = null;
         var liveLastFix = null;   /* {lat,lng,t} — last fix seen */
         var liveHeading = null;   /* v2.0: smoothed travel heading, published so viewer/panel trucks face the road */
-        var liveLastWrite = null; var hkPhotoSent = {}; /* v10.4 data: photo once per token, PATCH omit keeps it */ /* {lat,lng,t} — last fix published */
+        var liveLastWrite = null; var hkPhotoSent = {}; var hkPhotoSentAt = {}; /* v10.4 data: photo once per token, PATCH omit keeps it */ /* {lat,lng,t} — last fix published */
         var liveMeFail = false;
         var liveDelFailShown = false;
         var delLiveTokens = {};   /* pinId -> viewer token, active run only */
@@ -5053,7 +5053,7 @@
           livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now, liveHeading);
           return pos;
         }
-        function hkPhotoOnce(tok){ var ph = hkMyPhoto() || null; var sig = ph ? (ph.length + ':' + ph.slice(-24)) : ''; if(hkPhotoSent[tok] === sig) return undefined; hkPhotoSent[tok] = sig; return ph; }
+        function hkPhotoOnce(tok, force){ var ph = hkMyPhoto() || null; var sig = ph ? (ph.length + ':' + ph.slice(-24)) : ''; var nowP = Date.now(); if(!force && hkPhotoSent[tok] === sig && nowP - (hkPhotoSentAt[tok]||0) < 600000) return undefined; hkPhotoSent[tok] = sig; hkPhotoSentAt[tok] = nowP; return ph; } /* v10.9: PUT replaces node so photo always; PATCH re-sends every 10min so a lost photo heals */
         function livePublish(me, kmh, fixTs, heading){
           if(!hkLiveOn) return;
           var ts = Date.now();
@@ -5138,7 +5138,7 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkPhotoOnce(tok), carNumber: hkMyCar() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkPhotoOnce(tok, true), carNumber: hkMyCar() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
@@ -6065,7 +6065,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=104&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=105&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
