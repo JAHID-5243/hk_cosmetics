@@ -871,7 +871,7 @@
             maxZoom: 19, minZoom: 3, maxPitch: 60,
             attributionControl: false,
             dragRotate: true, touchPitch: true,
-            fadeDuration: 80, collectResourceTiming: false, maxTileCacheSize: 256 /* v3.5: reuse tiles, less re-download */
+            fadeDuration: 80, collectResourceTiming: false, pixelRatio: 1, maxTileCacheSize: 512 /* v10.4 data: 1x tiles, bigger RAM cache */ /* v3.5: reuse tiles, less re-download */
           });
           try{ this.gl.dragPan.enable(); this.gl.scrollZoom.enable();
           this.gl.doubleClickZoom.enable(); this.gl.touchZoomRotate.enable();
@@ -1054,6 +1054,7 @@
            the lower part of the frame so the road ahead fills the
            screen, like Google Maps navigation. */
         MapWrap.prototype.hkEaseCamera = function(cam){
+          if(document.querySelector('.hk-traffic-overlay.hk-show,#trafficFrame.hk-show')) return; /* v10.4 data: covered base map loads no tiles; next fix/poll after close resumes */
           if(cam.force){ this.hkFollowOff = false; this._hkManualNotified = false; this.hkGestureUntil = 0; } /* Live/recenter tap resumes follow */
           else if(this.hkFollowOff || this.hkGestureActive || Date.now() < this.hkGestureUntil) return; /* hand moved map: GPS must not recenter */
       this._hkProgUntil = Date.now() + (cam.duration || 900) + 400; /* v9.2 */
@@ -1135,7 +1136,7 @@
           for(var j=0;j<ls.length;j++){ if(ls[j].id!=='hk-bg'&&ls[j].id!=='hk-osm-layer'){before2=ls[j].id;break;} }
           if(self.gl.getLayer('hk-osm-layer')) self.gl.removeLayer('hk-osm-layer');
           if(self.gl.getSource('hk-osm')) self.gl.removeSource('hk-osm');
-          self.gl.addSource('hk-osm',{type:'raster',tiles:cfg.tiles,tileSize:256,maxzoom:cfg.max,attribution:cfg.attr});
+          self.gl.addSource('hk-osm',{type:'raster',tiles:cfg.tiles,tileSize:512, /* v10.4 data: one zoom lower tiles */maxzoom:cfg.max,attribution:cfg.attr});
           self.gl.addLayer({id:'hk-osm-layer',type:'raster',source:'hk-osm'},before2||undefined);
         }catch(e){}
       });
@@ -1162,7 +1163,7 @@
           for(var j=0;j<ls.length;j++){ if(ls[j].id!=='hk-bg'&&ls[j].id!=='hk-osm-layer'){before=ls[j].id;break;} }
           if(self.gl.getLayer('hk-osm-layer')) self.gl.removeLayer('hk-osm-layer');
           if(self.gl.getSource('hk-osm')) self.gl.removeSource('hk-osm');
-          self.gl.addSource('hk-osm',{type:'raster',tiles:[cfg[0]],tileSize:256,maxzoom:19,attribution:cfg[1]});
+          self.gl.addSource('hk-osm',{type:'raster',tiles:[cfg[0]],tileSize:512, /* v10.4 data: one zoom lower tiles */maxzoom:19,attribution:cfg[1]});
           self.gl.addLayer({id:'hk-osm-layer',type:'raster',source:'hk-osm'},before||undefined);
           try{ self.gl.resize(); self.gl.triggerRepaint(); }catch(e){}
         }catch(e){} });
@@ -1239,7 +1240,7 @@
           map.whenLoaded(function(){
             if(!map.gl.getSource('hk-osm')){
               map.gl.addSource('hk-osm', {
-                type: 'raster', tiles: Array.isArray(self.url) ? self.url : [self.url], tileSize: 256,
+                type: 'raster', tiles: Array.isArray(self.url) ? self.url : [self.url], tileSize: 512,
                 maxzoom: self.opts.maxZoom || 18,
                 attribution: '© OpenStreetMap contributors'
               });
@@ -1620,7 +1621,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 92;
+      var APP_VERSION_CODE = 93;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2415,9 +2416,9 @@
         var img = new Image();
         img.onload = function(){
           var side = Math.min(img.width, img.height);
-          var cv = document.createElement('canvas'); cv.width = 160; cv.height = 160;
-          cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 160, 160);
-          hkPendingPhoto = cv.toDataURL('image/jpeg', 0.82);
+          var cv = document.createElement('canvas'); cv.width = 96; cv.height = 96; /* v10.4 data: smaller photo in every write */
+          cv.getContext('2d').drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, 96, 96);
+          hkPendingPhoto = cv.toDataURL('image/jpeg', 0.7);
           var pv2 = document.getElementById('editPhotoPreview');
           if(pv2){ pv2.src = hkPendingPhoto; pv2.style.display = ''; }
         };
@@ -2898,7 +2899,7 @@
         });
         renderSharedList();
         hkSharedLoad();
-        setInterval(hkSharedLoad, 60000);
+        setInterval(hkSharedLoad, 300000); /* v10.4 data */
         document.addEventListener('visibilitychange',function(){ if(!document.hidden) hkSharedLoad(); });
         var routeLine = null, altRouteLine = null;
         var navDest = null, navSteps = [], navRouteLatLngs = [];
@@ -2990,7 +2991,7 @@
         function fetchRoute(from, to, isRecalc){
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
-            '?overview=full&geometries=geojson&steps=true&alternatives=1';
+            '?overview=simplified&geometries=geojson&steps=true&alternatives=1' /* v10.4 data */;
           fetch(url)
             .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function(j){
@@ -3521,7 +3522,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=99&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=100&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -3707,7 +3708,7 @@
             var q = inp.value.trim();
             if(searchTimer){ clearTimeout(searchTimer); searchTimer = null; }
             if(q.length < 2){ searchSeq++; clearSearchResults(); setSearchMsg(''); return; }
-            searchTimer = setTimeout(function(){ doPlaceSearch(q); }, 180);
+            searchTimer = setTimeout(function(){ doPlaceSearch(q); }, 450); /* v10.4 data: fewer search calls */
           });
           inp.addEventListener('keydown', function(e){
             if(e.key === 'Enter'){ e.preventDefault();
@@ -4194,7 +4195,7 @@
             }
             var coords = [start].concat(stops).map(function(p){ return p.lng + ',' + p.lat; }).join(';');
             var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
-              '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=false';
+              '?source=first&roundtrip=false&geometries=geojson&overview=simplified&steps=false' /* v10.4 data */;
             fetch(url)
               .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
               .then(function(j){
@@ -4394,7 +4395,7 @@
               delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
           if(!navLive && delRun.planAnchor && !delPendingActive()){
-            if(navDistM(me, delRun.planAnchor) > 300 && (Date.now() - (delRun.lastReplanTs || 0)) >= 45000){
+            if(navDistM(me, delRun.planAnchor) > 700 && (Date.now() - (delRun.lastReplanTs || 0)) >= 120000 /* v10.4 data: replan less */){
               delReplan(me);
             }
           }
@@ -4636,7 +4637,7 @@
         var liveWatchId = null;
         var liveLastFix = null;   /* {lat,lng,t} — last fix seen */
         var liveHeading = null;   /* v2.0: smoothed travel heading, published so viewer/panel trucks face the road */
-        var liveLastWrite = null; /* {lat,lng,t} — last fix published */
+        var liveLastWrite = null; var hkPhotoSent = {}; /* v10.4 data: photo once per token, PATCH omit keeps it */ /* {lat,lng,t} — last fix published */
         var liveMeFail = false;
         var liveDelFailShown = false;
         var delLiveTokens = {};   /* pinId -> viewer token, active run only */
@@ -5028,11 +5029,12 @@
           var now = Date.now();
           /* v1.4: match the native live cadence (≥4 s or ≥10 m) so
              the page-published fallback tracks as closely. */
-          if(liveLastWrite && (now - liveLastWrite.t) < 4000 && navDistM(me, liveLastWrite) <= 10) return pos;
+          if(liveLastWrite && (now - liveLastWrite.t) < 8000 && navDistM(me, liveLastWrite) <= 25) return pos; /* v10.4 data */
           liveLastWrite = { lat: me.lat, lng: me.lng, t: now };
           livePublish(me, kmh, (typeof pos.timestamp === 'number' && pos.timestamp > 0) ? pos.timestamp : now, liveHeading);
           return pos;
         }
+        function hkPhotoOnce(tok){ var ph = hkMyPhoto() || null; var sig = ph ? (ph.length + ':' + ph.slice(-24)) : ''; if(hkPhotoSent[tok] === sig) return undefined; hkPhotoSent[tok] = sig; return ph; }
         function livePublish(me, kmh, fixTs, heading){
           if(!hkLiveOn) return;
           var ts = Date.now();
@@ -5042,7 +5044,7 @@
                fields go as null when no run is active (the server
                deletes them), and the node's chat child survives. */
             var mePayload = {
-              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
+              kind: 'me', name: hkMyName(), phone: hkMyPhone() || null, photo: hkPhotoOnce(liveMeToken), carNumber: hkMyCar() || null,
               lat: me.lat, lng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
               heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
               nextName: null, nextLat: null, nextLng: null, remaining: null, etaMin: null
@@ -5065,7 +5067,7 @@
               var tok = delLiveTokens[id]; if(!tok) return;
               var p = pinById(id); if(!p) return;
               fbPatch(tok, {
-                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
+                kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkPhotoOnce(tok), carNumber: hkMyCar() || null,
                 driverLat: me.lat, driverLng: me.lng, speedKmh: kmh, ts: ts, fixTs: fixTs,
                 heading: (typeof heading === 'number' && isFinite(heading)) ? Math.round(heading) : null,
                 stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: ahead2++,
@@ -5117,7 +5119,7 @@
             delLiveTokens[id] = tok;
             var now3 = Date.now();
             jobs.push(fbPut(tok, {
-              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkMyPhoto() || null, carNumber: hkMyCar() || null,
+              kind: 'delivery', driverName: hkMyName(), driverId: hkMyId() || null, phone: hkMyPhone() || null, photo: hkPhotoOnce(tok), carNumber: hkMyCar() || null,
               driverLat: startPos.lat, driverLng: startPos.lng, speedKmh: null, ts: now3, fixTs: now3,
               heading: (typeof liveHeading === 'number' && isFinite(liveHeading)) ? Math.round(liveHeading) : null,
               stopName: p.name, stopLat: p.lat, stopLng: p.lng, ahead: i,
@@ -5521,12 +5523,12 @@
          near, whatever the speed. */
       function hkZoomForSpeed(kmh, distToNextM){
         var z;
-        if(kmh < 15) z = 16.8;
-        else if(kmh < 40) z = 16.0;
-        else if(kmh < 70) z = 15.2;
-        else z = 14.4;
+        if(kmh < 15) z = 15.8; /* v10.4 data: 1 zoom out = ~4x less tile area, van still lower-third */
+        else if(kmh < 40) z = 15.2;
+        else if(kmh < 70) z = 14.6;
+        else z = 13.9;
         if(typeof distToNextM === 'number' && isFinite(distToNextM) && distToNextM < 250)
-          z = Math.max(z, 16.6);
+          z = Math.max(z, 15.8);
         return z;
       }
       function hkNavActive(){
@@ -5613,7 +5615,7 @@
             lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
             zoom: (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext)),
             bearing: (hkNavHeading == null ? 0 : hkNavHeading),
-            pitch: 52,
+            pitch: 40, /* v10.4 data: less horizon tiles, still tilted nose-up */
             paddingTop: Math.round(h * 0.44), /* v9.1 Google nav: van lower-third (~72% height), nose up, road ahead fills top */
             duration: instant ? 600 : 500, linear: true /* linear follow: no ease-in/out stop-start */
           });
@@ -5637,8 +5639,8 @@
       var hkSpeedLimit = null, hkSpeedWarnAt = 0, hkLimitAt = 0, hkLimitKey = '';
       function hkCheckSpeedLimit(me, kmh){
         if(!me || kmh < 25 || typeof fetch !== 'function') return;
-        var key = me.lat.toFixed(3) + ',' + me.lng.toFixed(3);
-        if(key === hkLimitKey || Date.now() - hkLimitAt < 20000) return;
+        var key = me.lat.toFixed(2) + ',' + me.lng.toFixed(2); /* v10.4 data */
+        if(key === hkLimitKey || Date.now() - hkLimitAt < 60000) return;
         hkLimitKey = key; hkLimitAt = Date.now();
         var q = '[out:json][timeout:10];way(around:60,' + me.lat + ',' + me.lng +
           ')["highway"]["maxspeed"];out tags 5;';
@@ -6010,7 +6012,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=99&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=100&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -6019,11 +6021,12 @@
           var wrap = document.getElementById('mapWrap');
           if(wrap) wrap.classList.toggle('traffic-on', show);
           if(show){
-            trafficVanSig = ''; sendTrafficRecenter(); /* explicit open = back to live dot */
+            trafficVanSig = ''; try{ trafficFrame.contentWindow.postMessage({type:'hk-traffic-resume'}, '*'); }catch(e){} sendTrafficRecenter(); /* explicit open = back to live dot */
             trafficGpsStart();
-          } else if(trafficGpsTimer){
-            clearInterval(trafficGpsTimer);
-            trafficGpsTimer = null;
+          } else {
+            if(trafficGpsTimer){ clearInterval(trafficGpsTimer); trafficGpsTimer = null; }
+            try{ trafficFrame.contentWindow.postMessage({type:'hk-traffic-pause'}, '*'); }catch(e){} /* v10.4 data */
+            if(typeof hkNavApplyCamera === 'function') hkNavApplyCamera(true); /* base map back to van at once */
           }
           trafficBtn.classList.toggle('ctl-on', show);
           trafficBtn.textContent = show ? '✕' : '🚦';
