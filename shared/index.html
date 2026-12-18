@@ -1621,7 +1621,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 96;
+      var APP_VERSION_CODE = 97;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3522,7 +3522,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=103&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=104&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -3783,8 +3783,13 @@
         var liveLocIconCar = false;
         function onLiveLocFix(pos){
           if(!pos || !pos.coords) return;
+          /* v10.8: a stale cached fix (old Dubai place on a phone now
+             in Bangladesh) must never centre/publish as live. Fresh
+             network/GPS fixes carry a fresh timestamp. */
+          if(pos.timestamp && Date.now() - pos.timestamp > 600000) return;
           if(typeof liveFeedFix === 'function') pos = liveFeedFix(pos) || pos;
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var _prevLoc = liveLocPos;
           liveLocPos = me; hkLastFixAt = Date.now();
           hideLiveLocNote();
           if(navLive) return; /* live navigation's own follow wins */
@@ -3800,9 +3805,12 @@
               try{ liveLocMarker.setIcon(posMarkerIcon()); }catch(e){}
             }
           }
-          if(!liveLocCentered && !navDest){
+          /* v10.8: first fix OR a country-size jump (Dubai placeholder/
+             cache -> real Bangladesh GPS) recentres street zoom here. */
+          var _bigJump = _prevLoc && Math.hypot((me.lat-_prevLoc.lat)*111320,(me.lng-_prevLoc.lng)*111320*Math.cos(_prevLoc.lat*Math.PI/180)) > 50000;
+          if((!liveLocCentered || _bigJump) && !navDest){
             liveLocCentered = true;
-            try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15.8, 15.8)); /* v10.6 first fix = street zoom, any country */ }catch(e){}
+            try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15.8, 15.8)); }catch(e){}
           }
         }
         var hkGpsWatchdog = null, hkLastFixAt = 0, hkGpsRestartAt = 0;
@@ -6057,7 +6065,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=103&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=104&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
