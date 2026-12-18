@@ -115,6 +115,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // got its first fix must revive itself, not sit stuck.
             if (Identity.liveOn(this@TrackingService) &&
                 (fix == null || System.currentTimeMillis() - fix.time > 45_000)) kickLocation()
+            if (Identity.liveOn(this@TrackingService) && fix == null) writeOnlineNoFix() // v10.10 panel ONLINE before first fix
             if (fix != null && hbDue) {
                 writeFleet(fix, force = true)
                 // v1.5: customer live nodes get the heartbeat too —
@@ -147,14 +148,60 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
     }
 
+    // v10.10: approximate (COARSE) permission is enough to show the
+    // driver's own country/area and keep him ONLINE on the panel.
+    // Before, choosing "Approximate" killed tracking silently:
+    // Bangladesh phone showed Dubai default, panel offline only.
+    private fun hasLocPerm(): Boolean =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    // v10.10: every enabled provider (gps/network/fused/passive...).
+    // Passive delivers fixes other apps already got - indoors in
+    // Bangladesh that is often the only fast place.
+    private fun allProviders(lm: LocationManager): List<String> {
+        val out = mutableListOf<String>()
+        try { for (p in lm.getProviders(true)) if (!out.contains(p)) out.add(p) } catch (e: Exception) { }
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER))
+            if (!out.contains(p)) out.add(p)
+        if (Build.VERSION.SDK_INT >= 31 && !out.contains(LocationManager.FUSED_PROVIDER)) out.add(LocationManager.FUSED_PROVIDER)
+        return out
+    }
+
+    // v10.10: ONLINE on the panel even before the first GPS fix.
+    // No lat/lng keys: PATCH preserves any known place, never
+    // invents Dubai. Server timestamp: a wrong phone clock can
+    // no longer make an online driver look offline.
+    private var lastOnlineNoFixMs = 0L
+    private fun writeOnlineNoFix() {
+        if (!Identity.liveOn(this)) return
+        val now = System.currentTimeMillis()
+        if (now - lastOnlineNoFixMs < 45_000) return
+        val identity = Identity.identity(this) ?: return
+        lastOnlineNoFixMs = now
+        val node = JSONObject()
+        node.put("id", identity.optString("personId"))
+        node.put("name", identity.optString("name"))
+        node.put("phone", identity.optString("phone"))
+        node.put("role", identity.optString("role", "driver"))
+        node.put("carNumber", if (identity.optString("carNumber").isEmpty()) JSONObject.NULL else identity.optString("carNumber"))
+        node.put("speedKmh", 0)
+        node.put("moving", false)
+        val battery = Identity.batteryPercent(this)
+        node.put("battery", if (battery >= 0) battery else JSONObject.NULL)
+        node.put("ts", JSONObject().put(".sv", "timestamp"))
+        node.put("online", true)
+        node.put("liveOn", true)
+        node.put("day", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now)))
+        FbClient.patch("fleet/" + identity.optString("personId"), node)
+    }
+
     // v10.8: freshest last-known across providers — a stale GPS-provider
     // place (old Dubai) must never beat a fresh network place
     // (Bangladesh), and vice versa.
     private fun freshestLastKnown(lm: LocationManager): Location? {
         var best: Location? = null
-        val providers = mutableListOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        if (Build.VERSION.SDK_INT >= 31) providers.add(LocationManager.FUSED_PROVIDER)
-        for (provider in providers) {
+        for (provider in allProviders(lm)) { // v10.10 all providers
             try {
                 val loc = lm.getLastKnownLocation(provider) ?: continue
                 if (best == null || loc.time > best!!.time) best = loc
@@ -170,9 +217,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // onLocationChanged jump filter + fleet write.
     private fun requestCurrentFix(lm: LocationManager) {
         if (Build.VERSION.SDK_INT < 30) return
-        val providers = mutableListOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        if (Build.VERSION.SDK_INT >= 31) providers.add(LocationManager.FUSED_PROVIDER)
-        for (provider in providers) {
+        for (provider in allProviders(lm)) { // v10.10
             try {
                 lm.getCurrentLocation(provider, null, Executors.newSingleThreadExecutor()) { loc ->
                     if (loc != null) Handler(Looper.getMainLooper()).post { onLocationChanged(loc) }
@@ -184,9 +229,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     /** Re-register location updates + adopt any fresher last-known fix. */
     private fun kickLocation() {
         val lm = locationManager ?: return
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!hasLocPerm()) return // v10.10 approximate location also works
         try {
             lm.removeUpdates(this)
         } catch (e: Exception) {
@@ -196,7 +239,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         requestCurrentFix(lm) // v10.8 real place now, any country
         try {
             val last = freshestLastKnown(lm)
-            if (last != null && System.currentTimeMillis() - last.time < 120_000 &&
+            if (last != null && System.currentTimeMillis() - last.time < 21_600_000 && // v10.10 seed own place up to 6h
                 (lastFix == null || last.time > lastFix!!.time)) { // v8.6: stale last-known never published as live
                 lastFix = last
                 writeFleet(last, force = true)
@@ -234,7 +277,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             try { startForegroundWithNotification() } catch (e: Exception) { }
             if (Identity.liveOn(this)) {
                 val fix = lastFix
-                if (fix != null) { writeFleet(fix, force = true); maybeWriteLive(fix) }
+                if (fix != null) { writeFleet(fix, force = true); maybeWriteLive(fix) } else writeOnlineNoFix() // v10.10
             }
         }
         return START_STICKY
@@ -402,10 +445,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     // ------------------------------------------------------------------
 
     private fun startListening() {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            // Permission was revoked while tracking was meant to run.
+        if (!hasLocPerm()) { // v10.10: FINE or COARSE (approximate)
             stopSelf()
             return
         }
@@ -414,12 +454,13 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         locMode = desiredMode()
         fastMode = locMode == "active"
         requestUpdates(lm)
+        writeOnlineNoFix() // v10.10 panel ONLINE at once, place follows
         // Seed with the last known fix so the panel sees the phone at
         // once instead of waiting for the first fresh fix.
         requestCurrentFix(lm) // v10.8
         try {
             val last = freshestLastKnown(lm)
-            if (last != null && System.currentTimeMillis() - last.time < 120_000) { // v8.6 fresh seed only
+            if (last != null && System.currentTimeMillis() - last.time < 21_600_000) { // v10.10 seed own-country place up to 6h; fresh fix replaces it
                 lastFix = last
                 writeFleet(last, force = true)
                 // v1.5: seed the customer nodes too — after an update
@@ -460,6 +501,10 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             locMode == "off" -> Triple(120_000L, 100f, true)
             else -> Triple(20_000L, 15f, true) // idle v9.8 heat: stopped+no links, sample slowly
         }
+        if (needFix) { // v10.10: hunt on every provider until real fix
+            for (p in allProviders(lm)) try { lm.requestLocationUpdates(p, minTime, minDist, this) } catch (e: Exception) { }
+            return
+        }
         try {
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, minTime, minDist, this)
         } catch (e: Exception) { }
@@ -480,11 +525,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         fastMode = want == "active"
         if (want == locMode) return
         val lm = locationManager ?: return
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!hasLocPerm()) return // v10.10
         locMode = want
         try {
             lm.removeUpdates(this)
@@ -637,6 +678,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
                 .putString("hk_last_lat", location.latitude.toString())
                 .putString("hk_last_lng", location.longitude.toString())
                 .putInt("hk_last_heading", headingOf(location) ?: -1)
+                .putLong("hk_last_ts", location.time) // v10.10 page bridge
                 .apply()
         } catch (e: Exception) {}
 
@@ -658,7 +700,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("moving", (speedKmhOf(location) ?: 0) >= 3)
         val battery = Identity.batteryPercent(this)
         node.put("battery", if (battery >= 0) battery else JSONObject.NULL)
-        node.put("ts", now)
+        node.put("ts", JSONObject().put(".sv", "timestamp")) // v10.10 server time, wrong phone clock cannot fake offline
         node.put("online", true)
         node.put("liveOn", true)
         node.put("delivering", state.optBoolean("delivering", false))
@@ -806,7 +848,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             } catch (e: Exception) {}
             node.put("speedKmh", 0)
             node.put("moving", false)
-            node.put("ts", now)
+            node.put("ts", JSONObject().put(".sv", "timestamp")) // v10.10
             node.put("online", false)
             node.put("liveOn", false)
             node.put("delivering", false)

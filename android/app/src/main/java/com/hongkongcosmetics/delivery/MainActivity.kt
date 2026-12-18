@@ -304,14 +304,12 @@ class MainActivity : Activity() {
                 origin: String?,
                 callback: GeolocationPermissions.Callback?
             ) {
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                    PackageManager.PERMISSION_GRANTED
-                ) {
-                    callback?.invoke(origin, true, false)
+                if (hasLocPerm()) { // v10.10 approximate counts too
+                    callback?.invoke(origin, true, true)
                 } else {
                     pendingGeoOrigin = origin
                     pendingGeoCallback = callback
-                    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 1001)
+                    requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), 1001)
                 }
             }
         }
@@ -324,11 +322,7 @@ class MainActivity : Activity() {
         // a tracked phone (boot + watchdog cover the other paths).
         if (Identity.exists(this)) {
             TrackingWatchdog.schedule(this)
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
-                PackageManager.PERMISSION_GRANTED
-            ) {
-                startTrackingService()
-            }
+            if (hasLocPerm()) startTrackingService() // v10.10
         }
 
         // v3.2: listen for real SMS sent results.
@@ -422,6 +416,22 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun isTracking(): Boolean = TrackingService.isRunning()
+
+        /** v10.10: native last fix for the page map. WebView
+         *  geolocation can fail on some phones (Bangladesh Redmi
+         *  showed Dubai default) while native network/passive
+         *  already has the real place - page centres on this. */
+        @JavascriptInterface
+        fun getLastFix(): String {
+            return try {
+                val prefs = getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE)
+                val la = prefs.getString("hk_last_lat", null)?.toDoubleOrNull()
+                val ln = prefs.getString("hk_last_lng", null)?.toDoubleOrNull()
+                if (la == null || ln == null) "" else JSONObject()
+                    .put("lat", la).put("lng", ln)
+                    .put("ts", prefs.getLong("hk_last_ts", 0L)).toString()
+            } catch (e: Exception) { "" }
+        }
 
         /** v3.1 Live ON/OFF state: "on" (default, duty) or "off". */
         @JavascriptInterface
@@ -969,11 +979,15 @@ class MainActivity : Activity() {
     // Tracking start: the one-time permission chain
     // ------------------------------------------------------------------
 
+    // v10.10: FINE or COARSE (approximate) - either keeps the
+    // driver on his own country's map and ONLINE on the panel.
+    private fun hasLocPerm(): Boolean =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     private fun requestTrackingStart() {
         if (!Identity.exists(this)) return
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
+        if (!hasLocPerm()) { // v10.10 approximate is enough, do not dead-end
             requestPermissions(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -1533,8 +1547,7 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        val granted = grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED } // v10.10 approximate counts
         when (requestCode) {
             1001 -> {
                 pendingGeoCallback?.invoke(pendingGeoOrigin, granted, false)
