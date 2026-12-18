@@ -27,6 +27,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * The always-on fleet tracking service — the heart of this app.
@@ -145,6 +146,40 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         }
     }
 
+    // v10.8: freshest last-known across providers — a stale GPS-provider
+    // place (old Dubai) must never beat a fresh network place
+    // (Bangladesh), and vice versa.
+    private fun freshestLastKnown(lm: LocationManager): Location? {
+        var best: Location? = null
+        val providers = mutableListOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        if (Build.VERSION.SDK_INT >= 31) providers.add(LocationManager.FUSED_PROVIDER)
+        for (provider in providers) {
+            try {
+                val loc = lm.getLastKnownLocation(provider) ?: continue
+                if (best == null || loc.time > best!!.time) best = loc
+            } catch (e: Exception) { }
+        }
+        return best
+    }
+
+    // v10.8: actively ask every provider for a CURRENT fix (any
+    // country). Indoors/low-end phones may never deliver a passive
+    // GPS fix; network/fused current location lands fast, then the
+    // normal watch refines it. Result goes through the same
+    // onLocationChanged jump filter + fleet write.
+    private fun requestCurrentFix(lm: LocationManager) {
+        if (Build.VERSION.SDK_INT < 30) return
+        val providers = mutableListOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        if (Build.VERSION.SDK_INT >= 31) providers.add(LocationManager.FUSED_PROVIDER)
+        for (provider in providers) {
+            try {
+                lm.getCurrentLocation(provider, null, Executors.newSingleThreadExecutor()) { loc ->
+                    if (loc != null) Handler(Looper.getMainLooper()).post { onLocationChanged(loc) }
+                }
+            } catch (e: Exception) { }
+        }
+    }
+
     /** Re-register location updates + adopt any fresher last-known fix. */
     private fun kickLocation() {
         val lm = locationManager ?: return
@@ -157,9 +192,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
             // ignore
         }
         requestUpdates(lm)
+        requestCurrentFix(lm) // v10.8 real place now, any country
         try {
-            val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            val last = freshestLastKnown(lm)
             if (last != null && System.currentTimeMillis() - last.time < 120_000 &&
                 (lastFix == null || last.time > lastFix!!.time)) { // v8.6: stale last-known never published as live
                 lastFix = last
@@ -380,9 +415,9 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         requestUpdates(lm)
         // Seed with the last known fix so the panel sees the phone at
         // once instead of waiting for the first fresh fix.
+        requestCurrentFix(lm) // v10.8
         try {
-            val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            val last = freshestLastKnown(lm)
             if (last != null && System.currentTimeMillis() - last.time < 120_000) { // v8.6 fresh seed only
                 lastFix = last
                 writeFleet(last, force = true)
@@ -411,11 +446,17 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     private fun requestUpdates(lm: LocationManager) {
         // v3.5: GPS+network both at 5 s all day was the main drain.
         // Moving modes use GPS only; stopped modes sample slowly.
-        val (minTime, minDist, useNetwork) = when (locMode) {
-            "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, false)
-            "wait" -> Triple(8_000L, 8f, true) // v4.1: slow traffic must not starve customer link
-            "cruise" -> Triple(5_000L, 8f, false)
-            "off" -> Triple(120_000L, 100f, true)
+        // v10.8: no fix yet / stale fix (new country, indoors) =
+        // both providers, fast, no distance gate, until a real fix
+        // lands; then the normal data/heat cadence below resumes.
+        val needFix = Identity.liveOn(this) &&
+            (lastFix == null || System.currentTimeMillis() - lastFix!!.time > 45_000)
+        val (minTime, minDist, useNetwork) = when {
+            needFix -> Triple(1_000L, 0f, true)
+            locMode == "active" -> Triple(FAST_MIN_TIME_MS, FAST_MIN_DISTANCE_M, true)
+            locMode == "wait" -> Triple(8_000L, 8f, true) // v4.1: slow traffic must not starve customer link
+            locMode == "cruise" -> Triple(5_000L, 8f, true)
+            locMode == "off" -> Triple(120_000L, 100f, true)
             else -> Triple(20_000L, 15f, true) // idle v9.8 heat: stopped+no links, sample slowly
         }
         try {
