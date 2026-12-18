@@ -1057,8 +1057,9 @@
           if(document.querySelector('.hk-traffic-overlay.hk-show,#trafficFrame.hk-show')) return; /* v10.4 data: covered base map loads no tiles; next fix/poll after close resumes */
           if(cam.force){ this.hkFollowOff = false; this._hkManualNotified = false; this.hkGestureUntil = 0; } /* Live/recenter tap resumes follow */
           else if(this.hkFollowOff || this.hkGestureActive || Date.now() < this.hkGestureUntil) return; /* hand moved map: GPS must not recenter */
-      this._hkProgUntil = Date.now() + (cam.duration || 900) + 400; /* v9.2 */
+      this._hkProgUntil = Date.now() + (cam.smoothFrame ? 120 : (cam.duration || 900) + 400); /* v10.5 hand rotate still detected */
           try{
+            if(cam.smoothFrame && this.gl.jumpTo){ this.gl.jumpTo({ center:[cam.lng,cam.lat], zoom:(!cam.forceZoom && this.hkUserZoom != null) ? this.hkUserZoom : ((typeof cam.zoom==='number')?cam.zoom:this.gl.getZoom()), bearing:(typeof cam.bearing==='number')?cam.bearing:this.hkBearing(), pitch:(typeof cam.pitch==='number')?cam.pitch:this.hkPitch(), padding:{top:cam.paddingTop||0,bottom:0,left:0,right:0} }); return; } /* v10.5 caller already smoothed: no ease restart shake */
             this.gl.easeTo({
               center: [cam.lng, cam.lat],
               zoom: (!cam.forceZoom && this.hkUserZoom != null) ? this.hkUserZoom : ((typeof cam.zoom === 'number') ? cam.zoom : this.gl.getZoom()), /* follow centres the marker only; user's pinch/button zoom stays */
@@ -1621,7 +1622,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 93;
+      var APP_VERSION_CODE = 94;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2991,7 +2992,7 @@
         function fetchRoute(from, to, isRecalc){
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
-            '?overview=simplified&geometries=geojson&steps=true&alternatives=1' /* v10.4 data */;
+            '?overview=full&geometries=geojson&steps=true&alternatives=1' /* v10.4 data */;
           fetch(url)
             .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function(j){
@@ -3127,7 +3128,7 @@
               navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
               navIconCar = true;
             } else {
-              navMarker.setLatLngSmooth([me.lat, me.lng], 700) /* v10.3 van+camera together */;
+              navMarker.setLatLngSmooth([me.lat, me.lng], 700, function(gp){ if(typeof hkNavCamStep === 'function') hkNavCamStep(gp); }); /* v10.5 van+camera one smoothed pos */
               var wantCar = true; /* v10.3 */
               if(wantCar !== navIconCar){
                 navIconCar = wantCar;
@@ -3522,7 +3523,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=100&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=101&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -3793,7 +3794,7 @@
             liveLocMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
             liveLocIconCar = true;
           } else {
-            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 700) /* v10.3 van+camera together */;
+            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 700, function(gp){ if(typeof hkNavCamStep === 'function') hkNavCamStep(gp); }); /* v10.5 van+camera one smoothed pos */
             var wantCar = true; /* v10.3 */
             if(wantCar !== liveLocIconCar){
               liveLocIconCar = wantCar;
@@ -4195,7 +4196,7 @@
             }
             var coords = [start].concat(stops).map(function(p){ return p.lng + ',' + p.lat; }).join(';');
             var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
-              '?source=first&roundtrip=false&geometries=geojson&overview=simplified&steps=false' /* v10.4 data */;
+              '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=false' /* v10.4 data */;
             fetch(url)
               .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
               .then(function(j){
@@ -4332,7 +4333,7 @@
             delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
             delRun.fallback = plan.fallback;
             delRun.startPos = { lat: pos.lat, lng: pos.lng };
-            delRun.geometry = plan.geometry;
+            delRun.geometry = plan.geometry; delRun._lineIdx = 0; /* v10.5 */
             delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
             delRun.lastReplanTs = Date.now();
             saveDelRun();
@@ -4381,12 +4382,19 @@
             delLineAnchorPos = { lat: me.lat, lng: me.lng };
             var linePts = null;
             if(delRun.geometry && delRun.geometry.length > 1){
-              var g = delRun.geometry, bestI = 0, bestD = Infinity;
-              for(var gi = 0; gi < g.length; gi++){
+              var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity;
+              var _lo = Math.max(0, bestI - 3), _hi = Math.min(g.length, bestI + 160);
+              for(var gi = _lo; gi < _hi; gi++){ /* v10.5 monotonic window: parallel road cannot steal the line */
                 var gd = navDistM(me, g[gi]);
                 if(gd < bestD){ bestD = gd; bestI = gi; }
               }
-              linePts = (bestD <= 150) ? [me].concat(g.slice(bestI)) : [me].concat(g);
+              if(bestD > 150){ /* off route: global rejoin only if truly back on it */
+                var _gI = -1, _gD = Infinity;
+                for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
+                if(_gD <= 60){ bestI = _gI; bestD = _gD; }
+              }
+              delRun._lineIdx = bestI;
+              linePts = (bestD <= 150) ? [me].concat(g.slice(bestI)) : [me].concat(g.slice(bestI));
             } else {
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
@@ -5599,6 +5607,24 @@
         if(hkNavLastPos) hkNavApplyCamera(true);
         hkUpdateKeepScreenOn();
       }
+      var hkNavCamTarget = null, hkNavZoomSm = null, hkNavBearingSm = null, hkNavCamStepT = 0;
+      function hkNavCamStep(pos){
+        if(!leafletMap || !pos || !hkNavCamTarget) return;
+        if(hkNavMode !== 'follow' && hkNavMode !== 'north') return;
+        if(Date.now() < hkSharedPinHoldUntil || document.getElementById('pinNameInput')) return;
+        if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo) return;
+        var nowMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        var dt = hkNavCamStepT ? Math.min(100, Math.max(1, nowMs - hkNavCamStepT)) : 16.7;
+        hkNavCamStepT = nowMs;
+        if(hkNavZoomSm == null) hkNavZoomSm = hkNavCamTarget.zoom;
+        hkNavZoomSm += (hkNavCamTarget.zoom - hkNavZoomSm) * (1 - Math.exp(-dt / 900)); /* v10.5 zoom no pulse */
+        if(hkNavBearingSm == null) hkNavBearingSm = hkNavCamTarget.bearing;
+        var _bd = ((hkNavCamTarget.bearing - hkNavBearingSm + 540) % 360) - 180;
+        hkNavBearingSm = (hkNavBearingSm + _bd * (1 - Math.exp(-dt / 500)) + 360) % 360;
+        leafletMap.hkEaseCamera({ lat: pos.lat, lng: pos.lng, smoothFrame: true,
+          zoom: hkNavZoomSm, bearing: hkNavBearingSm,
+          pitch: hkNavCamTarget.pitch, paddingTop: hkNavCamTarget.paddingTop });
+      }
       function hkNavApplyCamera(instant){
         if(!leafletMap || !hkNavLastPos) return;
         if(hkNavMode !== 'follow' && hkNavMode !== 'north') return;
@@ -5610,6 +5636,13 @@
           distNext = navDistM(hkNavLastPos, navDest);
         }
         var h = leafletMap.hkHeight ? leafletMap.hkHeight() : 380;
+        hkNavCamTarget = (hkNavMode === 'follow')
+          ? { zoom: (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext)),
+              bearing: (hkNavHeading == null ? 0 : hkNavHeading), pitch: 40, paddingTop: Math.round(h * 0.44) }
+          : { zoom: (hkNavUserZoom != null ? hkNavUserZoom : Math.min(hkZoomForSpeed(hkNavSpeedKmh, distNext), 15.2)),
+              bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44) };
+        if(!instant) return; /* v10.5 glide frames drive camera; no per-fix ease restart */
+        hkNavZoomSm = hkNavCamTarget.zoom; hkNavBearingSm = hkNavCamTarget.bearing;
         if(hkNavMode === 'follow'){
           leafletMap.hkEaseCamera({
             lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
@@ -5700,10 +5733,11 @@
             kmh = (moved / ((ts - hkNavLastTs) / 1000)) * 3.6;
           var gpsHeading = (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading) &&
                             pos.coords.heading >= 0 && (kmh || 0) > 5) ? pos.coords.heading : null;
+          var _hf = 1 - Math.exp(-Math.max(50, ts - hkNavLastTs) / 600); /* v10.5 heading no shake */
           if(gpsHeading != null){
-            hkNavHeading = hkSmoothHeading(hkNavHeading, gpsHeading, 0.4);
+            hkNavHeading = hkSmoothHeading(hkNavHeading, gpsHeading, _hf);
           } else if(moved >= 8 && (kmh || 0) > 3){
-            hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), 0.4);
+            hkNavHeading = hkSmoothHeading(hkNavHeading, hkBearingDeg(hkNavLastPos, me), _hf);
           }
         }
         if(kmh != null){ hkNavSpeedKmh = kmh; hkSmoothSpeed(kmh);
@@ -5744,7 +5778,7 @@
           if(hkNavMode === 'off'){ hkNavActivate(); return; }
           if(hkNavMode === 'free' && hkVanNearEdge(hkNavLastPos) &&
              Date.now() - hkNavManualAt > 1000){ hkNavSetMode('follow'); return; }
-          if(hkNavMode === 'follow' && hkVanNearEdge(hkNavLastPos)) hkNavApplyCamera(false);
+          if(hkNavMode === 'follow' && hkVanNearEdge(hkNavLastPos)) hkNavApplyCamera(true); /* v10.5 parked edge rescue */
         }catch(e){}
       }, 700);
       /* v4.3: screen stays on ALWAYS while the driver app is open
@@ -5852,12 +5886,19 @@
             var pts = null;
             if(typeof delRun !== 'undefined' && delRun &&
                delRun.geometry && delRun.geometry.length > 1){
-              var g = delRun.geometry, bestI = 0, bestD = Infinity;
-              for(var gi = 0; gi < g.length; gi++){
+              var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity;
+              var _lo = Math.max(0, bestI - 3), _hi = Math.min(g.length, bestI + 160);
+              for(var gi = _lo; gi < _hi; gi++){ /* v10.5 monotonic window */
                 var gd = navDistM(me, g[gi]);
                 if(gd < bestD){ bestD = gd; bestI = gi; }
               }
-              pts = (bestD <= 150) ? [me].concat(g.slice(bestI)) : [me].concat(g);
+              if(bestD > 150){
+                var _gI = -1, _gD = Infinity;
+                for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
+                if(_gD <= 60){ bestI = _gI; bestD = _gD; }
+              }
+              delRun._lineIdx = bestI;
+              pts = [me].concat(g.slice(bestI));
               out.fallback = !!delRun.fallback;
             } else {
               pts = [me].concat(ids.slice(idx).map(function(id){
@@ -5927,7 +5968,7 @@
         }
         function trafficGpsStart(){
           if(trafficGpsTimer) clearInterval(trafficGpsTimer);
-          trafficGpsTimer = setInterval(sendTrafficGps, 1500); /* v9.8 heat */
+          trafficGpsTimer = setInterval(sendTrafficGps, 700); /* v10.5 smooth jam glide; local message, no data cost */
         }
         window.addEventListener('message', function(e){
           if(e.origin !== 'https://jahid-5243.github.io') return;
@@ -6012,7 +6053,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=100&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=101&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
