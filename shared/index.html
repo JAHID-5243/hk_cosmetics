@@ -1622,7 +1622,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 94;
+      var APP_VERSION_CODE = 95;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3523,7 +3523,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=101&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=102&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -3803,7 +3803,7 @@
           }
           if(!liveLocCentered && !navDest){
             liveLocCentered = true;
-            try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15, 15)); }catch(e){}
+            try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15.8, 15.8)); /* v10.6 first fix = street zoom, any country */ }catch(e){}
           }
         }
         var hkGpsWatchdog = null, hkLastFixAt = 0, hkGpsRestartAt = 0;
@@ -3835,6 +3835,10 @@
           /* v8.5: fresh fix only (maximumAge 0) — a cached fix
              repeated forever looked like location stuck. */
           try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }); }catch(e){}
+          /* v10.6 any country: network/cached fix lands fast even
+             indoors (Bangladesh login showed Dubai/world because
+             high-accuracy GPS alone never fixed); watch refines. */
+          try{ navigator.geolocation.getCurrentPosition(onLiveLocFix, function(){}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }); }catch(e){}
           try{ liveLocWatchId = navigator.geolocation.watchPosition(onLiveLocFix, onLiveLocErr, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 }); }
           catch(e){ liveLocWatchId = null; }
           if(!hkGpsWatchdog) hkGpsWatchdog = setInterval(function(){
@@ -5844,13 +5848,14 @@
            explicit recenter message on open / recenter tap.
            The Google map owns drag/pinch/zoom forever. */
         function trafficGps(){
-          var gps = { lat: 25.27, lng: 55.35, zoom: 16, heading: 0 };
+          var gps = { lat: 25.27, lng: 55.35, zoom: 16, heading: 0, real: false };
           try{
+            /* v10.6: Dubai default / map centre is NOT the phone.
+               Only a real GPS fix is sent as position, anywhere. */
             if(typeof hkNavLastPos !== 'undefined' && hkNavLastPos){
-              gps.lat = hkNavLastPos.lat; gps.lng = hkNavLastPos.lng;
-            } else if(leafletMap && leafletMap.gl){
-              var c = leafletMap.gl.getCenter();
-              if(c){ gps.lat = c.lat; gps.lng = c.lng; }
+              gps.lat = hkNavLastPos.lat; gps.lng = hkNavLastPos.lng; gps.real = true;
+            } else if(typeof liveLocPos !== 'undefined' && liveLocPos){
+              gps.lat = liveLocPos.lat; gps.lng = liveLocPos.lng; gps.real = true;
             }
             gps.zoom = 16; /* traffic always opens at street zoom */
             gps.heading = (typeof hkNavHeading !== 'undefined' && hkNavHeading != null)
@@ -5948,9 +5953,9 @@
               function(){}, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }); }catch(e){}
           }
           var gps = trafficGps();
-          var tr = trafficRoute(gps);
+          var tr = gps.real ? trafficRoute(gps) : { route: [], stops: [], fallback: false };
           trafficFrame.contentWindow.postMessage(
-            { type: 'hk-traffic-gps', lat: gps.lat, lng: gps.lng,
+            { type: 'hk-traffic-gps', real: gps.real, lat: gps.lat, lng: gps.lng,
               heading: gps.heading, route: tr.route, stops: tr.stops,
               fallback: tr.fallback, van: trafficVan(),
               speedKmh: trafficSpeed() }, '*');
@@ -5959,9 +5964,9 @@
           if(!trafficFrame || !trafficFrame.contentWindow ||
              !trafficFrame.classList.contains('hk-show')) return;
           var gps = trafficGps();
-          var tr2 = trafficRoute(gps);
+          var tr2 = gps.real ? trafficRoute(gps) : { route: [], stops: [], fallback: false };
           trafficFrame.contentWindow.postMessage(
-            { type: 'hk-traffic-recenter', lat: gps.lat, lng: gps.lng,
+            { type: 'hk-traffic-recenter', real: gps.real, lat: gps.lat, lng: gps.lng,
               heading: gps.heading, route: tr2.route, stops: tr2.stops,
               fallback: tr2.fallback, van: trafficVan(),
               speedKmh: trafficSpeed() }, '*');
@@ -6053,7 +6058,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=101&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=102&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
@@ -6063,6 +6068,11 @@
           if(wrap) wrap.classList.toggle('traffic-on', show);
           if(show){
             trafficVanSig = ''; try{ trafficFrame.contentWindow.postMessage({type:'hk-traffic-resume'}, '*'); }catch(e){} sendTrafficRecenter(); /* explicit open = back to live dot */
+            if(!gps.real && navigator.geolocation){ /* v10.6 jam opened before first fix: get phone position now, then jump street zoom there */
+              var _tf=function(p){ try{ onLiveLocFix(p); }catch(e){} sendTrafficRecenter(); };
+              try{ navigator.geolocation.getCurrentPosition(_tf, function(){}, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 }); }catch(e){}
+              try{ navigator.geolocation.getCurrentPosition(_tf, function(){}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }); }catch(e){}
+            }
             trafficGpsStart();
           } else {
             if(trafficGpsTimer){ clearInterval(trafficGpsTimer); trafficGpsTimer = null; }
@@ -6139,7 +6149,13 @@
             clearSearchPlace();
             openPinDraft(e.latlng, fb ? { fallbackLabel: fb } : null); });
           map.on('popupopen', function(){ wirePinPopup(); });
-          map.setView([25.27, 55.35], 10);
+          /* v10.6: known phone position opens street zoom in any
+             country; Dubai is only the pre-fix placeholder and the
+             first real fix recentres street zoom (onLiveLocFix). */
+          var _known = (typeof hkNavLastPos !== 'undefined' && hkNavLastPos) ? hkNavLastPos
+            : ((typeof liveLocPos !== 'undefined' && liveLocPos) ? liveLocPos : null);
+          if(_known) map.setView([_known.lat, _known.lng], 15.8);
+          else map.setView([25.27, 55.35], 10);
           setTimeout(function(){ map.invalidateSize(); }, 60);
           window.addEventListener('online',function(){try{map.invalidateSize();}catch(e){}});
           document.addEventListener('visibilitychange',function(){if(!document.hidden){try{map.invalidateSize();}catch(e){}}});
