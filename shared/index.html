@@ -1620,7 +1620,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 91;
+      var APP_VERSION_CODE = 92;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3124,10 +3124,10 @@
           if(leafletMap){
             if(!navMarker){
               navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
-              navIconCar = (typeof delRun !== 'undefined' && !!delRun);
+              navIconCar = true;
             } else {
-              navMarker.setLatLngSmooth([me.lat, me.lng], 1500);
-              var wantCar = (typeof delRun !== 'undefined' && !!delRun);
+              navMarker.setLatLngSmooth([me.lat, me.lng], 700) /* v10.3 van+camera together */;
+              var wantCar = true; /* v10.3 */
               if(wantCar !== navIconCar){
                 navIconCar = wantCar;
                 try{ navMarker.setIcon(posMarkerIcon()); }catch(e){}
@@ -3521,7 +3521,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=98&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=99&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -3777,7 +3777,7 @@
             navMarker.setRotation(rot);
         }
         function posMarkerIcon(){
-          return (typeof delRun !== 'undefined' && delRun) ? carIcon() : blueDotIcon();
+          return carIcon(); /* v10.3 van always, both maps */
         }
         var liveLocIconCar = false;
         function onLiveLocFix(pos){
@@ -3790,10 +3790,10 @@
           if(!leafletMap || typeof L === 'undefined') return;
           if(!liveLocMarker){
             liveLocMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
-            liveLocIconCar = !!delRun;
+            liveLocIconCar = true;
           } else {
-            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 1500);
-            var wantCar = !!delRun;
+            liveLocMarker.setLatLngSmooth([me.lat, me.lng], 700) /* v10.3 van+camera together */;
+            var wantCar = true; /* v10.3 */
             if(wantCar !== liveLocIconCar){
               liveLocIconCar = wantCar;
               try{ liveLocMarker.setIcon(posMarkerIcon()); }catch(e){}
@@ -5590,14 +5590,11 @@
         if(hkNavLastPos) hkNavApplyCamera(true);
       }
       function hkNavDeactivate(){
-        if(!hkNavActive()){
-          hkNavMode = 'off';
-          hkNavRenderControls();
-          if(leafletMap && hkNavLastPos){
-            leafletMap.hkEaseCamera({ lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
-              zoom: 15, bearing: 0, pitch: 0, paddingTop: 0, duration: 600, forceZoom: true });
-          }
-        }
+        /* v10.3: Live/run off must NOT strand the van on a still
+           map. Keep following lower-third nose-up. */
+        if(hkNavMode === 'off' || hkNavMode === 'free') hkNavMode = 'follow';
+        hkNavRenderControls();
+        if(hkNavLastPos) hkNavApplyCamera(true);
         hkUpdateKeepScreenOn();
       }
       function hkNavApplyCamera(instant){
@@ -5624,7 +5621,7 @@
           leafletMap.hkEaseCamera({
             lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
             zoom: (hkNavUserZoom != null ? hkNavUserZoom : Math.min(hkZoomForSpeed(hkNavSpeedKmh, distNext), 15.2)), /* north follow also keeps pinch zoom */
-            bearing: 0, pitch: 0, paddingTop: 0,
+            bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44), /* v10.3 lower-third even north */
             duration: instant ? 600 : 900, linear: true
           });
         }
@@ -5711,7 +5708,7 @@
         hkCheckSpeedLimit(me, kmh || 0); }
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
-        if(hkNavActive() && hkNavMode === 'off') hkNavActivate();
+        if(hkNavMode === 'off') hkNavActivate(); /* v10.3 van never disappears: follow on any GPS fix, Live/run or not */
         /* v8.1: hand drag pauses only briefly. While driving, if the
            van nears the edge (or 10s pass) and he is not pinning/
            searching, follow resumes by itself - van never disappears. */
@@ -5720,11 +5717,12 @@
            down + 3.5s after release (pin card open = only real
            pause); then follow resumes by itself, edge or not. */
         if(Date.now() < hkSharedPinHoldUntil){ /* v8.3: looking at the WhatsApp pin */ }
-        else if(hkNavMode === 'free' && hkNavActive() &&
+        else if(hkNavMode === 'free' &&
            !document.getElementById('pinNameInput') &&
-           leafletMap && !leafletMap.hkGestureActive &&
-           (hkVanNearEdge(me) || !hkNavManualAt ||
-            Date.now() - hkNavManualAt > 3500)){
+           leafletMap &&
+           ((hkVanNearEdge(me) && Date.now() - hkNavManualAt > 1000) ||
+            (!leafletMap.hkGestureActive && (!hkNavManualAt ||
+             Date.now() - hkNavManualAt > 3500)))){ /* v10.3 edge resume beats stuck gesture */
           if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo &&
              typeof clearSearchPlace === 'function') clearSearchPlace();
           hkNavSetMode('follow');
@@ -5732,6 +5730,21 @@
         if(Date.now() >= hkSharedPinHoldUntil &&
            (hkNavMode === 'follow' || hkNavMode === 'north')) hkNavApplyCamera(false);
       }
+      /* v10.3 independent guard: even if GPS fixes stall, a van
+         near the edge recentres; follow camera re-applies. Pin /
+         search / shared-pin inspection is the only pause. */
+      setInterval(function(){
+        try{
+          if(!hkNavLastPos || !leafletMap) return;
+          if(Date.now() < hkSharedPinHoldUntil) return;
+          if(document.getElementById('pinNameInput')) return;
+          if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo) return;
+          if(hkNavMode === 'off'){ hkNavActivate(); return; }
+          if(hkNavMode === 'free' && hkVanNearEdge(hkNavLastPos) &&
+             Date.now() - hkNavManualAt > 1000){ hkNavSetMode('follow'); return; }
+          if(hkNavMode === 'follow' && hkVanNearEdge(hkNavLastPos)) hkNavApplyCamera(false);
+        }catch(e){}
+      }, 700);
       /* v4.3: screen stays on ALWAYS while the driver app is open
          and Live is ON (any page, run or no run — Jahid reported
          the display auto-offing every few minutes on duty and
@@ -5997,7 +6010,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=98&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=99&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
