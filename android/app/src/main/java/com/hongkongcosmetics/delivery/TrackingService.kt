@@ -78,6 +78,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
     private var lastFleetWriteMs = 0L
     private var lastFleetWriteLoc: Location? = null
     private var lastPhotoSig: String? = null // v10.4 data: photo sent once, PATCH omit keeps it
+    private var lastPhotoAt: Long = 0 // v10.9: re-send every 10min so panel photo heals if node was recreated
     private var lastLiveWriteMs = 0L
     private var lastLiveWriteLoc: Location? = null
     private var fastMode = false
@@ -648,7 +649,7 @@ class TrackingService : Service(), LocationListener, SensorEventListener {
         node.put("role", identity.optString("role", "driver"))
         val photoVal = identity.optString("photo")
         val photoSig = if (photoVal.isEmpty()) "" else photoVal.length.toString() + ":" + photoVal.takeLast(24)
-        if (photoSig != lastPhotoSig) { lastPhotoSig = photoSig; node.put("photo", if (photoVal.isEmpty()) JSONObject.NULL else photoVal) } // v10.4 data
+        if (photoSig != lastPhotoSig || now - lastPhotoAt > 600_000) { lastPhotoSig = photoSig; lastPhotoAt = now; node.put("photo", if (photoVal.isEmpty()) JSONObject.NULL else photoVal) } // v10.9 photo heal
         node.put("carNumber", if (identity.optString("carNumber").isEmpty()) JSONObject.NULL else identity.optString("carNumber"))
         node.put("lat", location.latitude)
         node.put("lng", location.longitude)
