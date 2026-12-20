@@ -1622,7 +1622,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 102;
+      var APP_VERSION_CODE = 103;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1753,6 +1753,7 @@
         delPlanTitle: "Today's order:",
         delCustLink: "🔗 Send customer link",
         delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nYour delivery is coming — see live where the driver is: {link}",
+        delCustNumPrompt: "Customer WhatsApp number (with country code, e.g. +9715XXXXXXXX). Feedback will show this number automatically — the customer types nothing. Leave empty to pick the contact in WhatsApp.",
         liveNoServer: "⚠️ The customer links could not be created on the server — that needs internet. The delivery itself runs fine; only the live links will not go.",
         chatTitle: "💬 Customer messages",
         chatMeLink: "My live link",
@@ -1997,6 +1998,7 @@
         delPlanTitle: "ترتيب اليوم:",
         delCustLink: "🔗 إرسال رابط العميل",
         delCustText: "Hong Kong Cosmetics Trading — Smart Delivery Services\nطلبك في الطريق — شاهد مباشرة أين السائق: {link}",
+        delCustNumPrompt: "رقم واتساب العميل (مع رمز الدولة، مثال +9715XXXXXXXX). سيظهر هذا الرقم تلقائيًا في التقييم — العميل لا يكتب شيئًا. اتركه فارغًا لاختيار جهة الاتصال في واتساب.",
         liveNoServer: "⚠️ تعذّر إنشاء روابط العملاء على الخادم — يحتاج ذلك إلى إنترنت. التسليم نفسه يعمل بشكل طبيعي؛ فقط الروابط المباشرة لن تصل.",
         chatTitle: "💬 رسائل العملاء",
         chatMeLink: "رابطي المباشر",
@@ -4238,7 +4240,30 @@
               cb.target = '_blank'; cb.rel = 'noopener';
               cb.textContent = T('delCustLink');
               cb.href = 'https://wa.me/?text=' + encodeURIComponent(fmt(T('delCustText'), { link: VIEWER_BASE + delLiveTokens[id] }));
-              cb.addEventListener('click', function(e){ e.stopPropagation(); });
+              /* v10.14 customer feedback number: driver enters the
+                 customer WhatsApp number once (remembered per pin);
+                 it rides hidden in the link as &c= so feedback shows
+                 it automatically — customer types no number. Empty /
+                 cancel = old flow (pick contact in WhatsApp, feedback
+                 then has no number). Forwarded link still shows the
+                 ORIGINAL number it was sent to. */
+              cb.addEventListener('click', function(e){
+                e.stopPropagation();
+                var saved = '';
+                try{ saved = localStorage.getItem('hk_custnum_' + id) || ''; }catch(err){}
+                var num = null;
+                try{ num = window.prompt(T('delCustNumPrompt'), saved); }catch(err){}
+                if(num == null) return; /* cancel: old link as-is */
+                var digits = String(num).replace(/[^0-9]/g, '');
+                if(digits.length >= 7 && digits.length <= 15){
+                  try{ localStorage.setItem('hk_custnum_' + id, '+' + digits); }catch(err){}
+                  var link = VIEWER_BASE + delLiveTokens[id] + '&c=' + encodeURIComponent('+' + digits);
+                  cb.href = 'https://wa.me/' + digits + '?text=' +
+                    encodeURIComponent(fmt(T('delCustText'), { link: link }));
+                } else {
+                  cb.href = 'https://wa.me/?text=' + encodeURIComponent(fmt(T('delCustText'), { link: VIEWER_BASE + delLiveTokens[id] }));
+                }
+              });
               row.appendChild(cb);
             }
             list.appendChild(row);
