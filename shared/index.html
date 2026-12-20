@@ -602,6 +602,7 @@
                   <button type="button" class="btn-amber" id="navStartBtn" data-i18n="navStart" style="display:none;">▶ Start navigation</button>
                   <button type="button" class="btn-amber" id="navStopBtn" data-i18n="navStop" style="display:none;">⏹ Stop</button>
                   <button type="button" class="btn-amber" id="navSpeakBtn" data-i18n="speakBtn">🔊 Hear it</button>
+                  <button type="button" class="btn-amber" id="navVoiceBtn" aria-pressed="false">🔊 Voice: ON</button>
                   <button type="button" class="link-btn" id="navCloseBtn" data-i18n="navClose">✖ Close route</button>
                 </div>
               </div>
@@ -1621,7 +1622,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 101;
+      var APP_VERSION_CODE = 102;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1700,6 +1701,14 @@
         navRecalc: 'You went off route — a new route has been calculated',
         navSpeed: 'Speed',
         navFollowing: 'You are driving — the map follows you',
+        navVoiceOn: '🔊 Voice: ON',
+        navVoiceOff: '🔇 Voice: OFF',
+        navInMeters: 'In {d} meters, {dir}',
+        navInKm: 'In {d} kilometers, {dir}',
+        navArriveInMeters: 'Destination in {d} meters',
+        navArriveInKm: 'Destination in {d} kilometers',
+        navNow: '{dir} now',
+        navRerouting: 'Rerouting',
         searchPh: "Search a place…",
         searching: "🔍 Searching…",
         searchNone: "No place found — check the name and try again.",
@@ -1936,6 +1945,14 @@
         navRecalc: 'خرجت عن الطريق — تم حساب طريق جديد',
         navSpeed: 'السرعة',
         navFollowing: 'أنت تقود — الخريطة تتبعك',
+        navVoiceOn: '🔊 الصوت: يعمل',
+        navVoiceOff: '🔇 الصوت: صامت',
+        navInMeters: 'بعد {d} متر، {dir}',
+        navInKm: 'بعد {d} كيلومتر، {dir}',
+        navArriveInMeters: 'الوجهة بعد {d} متر',
+        navArriveInKm: 'الوجهة بعد {d} كيلومتر',
+        navNow: '{dir} الآن',
+        navRerouting: 'جارٍ إعادة حساب الطريق',
         searchPh: "ابحث عن مكان…",
         searching: "🔍 جارٍ البحث…",
         searchNone: "لم يتم العثور على مكان — تحقق من الاسم وحاول مرة أخرى.",
@@ -2139,6 +2156,7 @@
         if(typeof refreshSharePanel === 'function') refreshSharePanel();
         if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
         if(typeof hkNavRenderControls === 'function') hkNavRenderControls();
+        if(typeof renderNavVoiceBtn === 'function') renderNavVoiceBtn(); /* v10.13 voice button follows language */
         if(typeof renderChatCard === 'function') renderChatCard(); /* v2.6: re-translate chat into the new UI language */
         if(typeof hkRenderUpdate === 'function') hkRenderUpdate(); /* v2.7: banner/status follow language */
         if(typeof hkSosRenderSettings === 'function') hkSosRenderSettings(); /* accident alert card follows language */
@@ -2955,28 +2973,91 @@
           return (Math.round(m / 100) / 10) + ' km';
         }
         function fmtDur(mins){ mins=Math.max(0,Math.round(mins||0)); if(mins>=60) return Math.floor(mins/60)+"h "+(mins%60)+"min"; return mins+" min"; }
-        function navDirText(stp){
+        function navDirText(stp, dict){
+          var tt = function(k){ return (dict && dict[k] != null) ? dict[k] : T(k); };
           var man = (stp && stp.maneuver) || {};
           var type = man.type || '', mod = man.modifier || '';
-          if(type === 'arrive') return T('navDirArrive');
-          if(type === 'depart') return T('navDirDepart');
-          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout') return T('navDirRoundabout');
+          if(type === 'arrive') return tt('navDirArrive');
+          if(type === 'depart') return tt('navDirDepart');
+          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout') return tt('navDirRoundabout');
           switch(mod){
-            case 'uturn': return T('navDirUturn');
-            case 'sharp left': return T('navDirSharpLeft');
-            case 'left': return T('navDirLeft');
-            case 'slight left': return T('navDirSlightLeft');
-            case 'straight': return T('navDirStraight');
-            case 'slight right': return T('navDirSlightRight');
-            case 'right': return T('navDirRight');
-            case 'sharp right': return T('navDirSharpRight');
+            case 'uturn': return tt('navDirUturn');
+            case 'sharp left': return tt('navDirSharpLeft');
+            case 'left': return tt('navDirLeft');
+            case 'slight left': return tt('navDirSlightLeft');
+            case 'straight': return tt('navDirStraight');
+            case 'slight right': return tt('navDirSlightRight');
+            case 'right': return tt('navDirRight');
+            case 'sharp right': return tt('navDirSharpRight');
           }
-          if(type === 'continue' || type === 'new name') return T('navDirStraight');
-          return T('navDirTurn');
+          if(type === 'continue' || type === 'new name') return tt('navDirStraight');
+          return tt('navDirTurn');
         }
-        function navStepLabel(stp){
+        function navStepLabel(stp, dict){
           var name = ((stp && stp.name) || '').trim();
-          return navDirText(stp) + (name ? ' · ' + name : '');
+          return navDirText(stp, dict) + (name ? ' · ' + name : '');
+        }
+        /* v10.13 voice navigation (Google-Maps-like): spoken turn
+           directions with distance — far (~3 km), near (~1 km),
+           advance (~200 m), then "now" at the turn. Mute is inside
+           the app only (hk_nav_voice_muted), never the phone. If the
+           app language has no TTS voice on this phone, the same
+           instruction is spoken in English instead of silence. */
+        var navVoiceMuted = false;
+        try{ navVoiceMuted = localStorage.getItem('hk_nav_voice_muted') === '1'; }catch(e){}
+        var navVoiceBand = {};
+        function renderNavVoiceBtn(){
+          var b = document.getElementById('navVoiceBtn');
+          if(b){
+            b.textContent = T(navVoiceMuted ? 'navVoiceOff' : 'navVoiceOn');
+            b.setAttribute('aria-pressed', navVoiceMuted ? 'true' : 'false');
+          }
+        }
+        function cancelNavSpeech(){
+          try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
+          try{ if(window.HKNative && typeof window.HKNative.stopSpeak === 'function') window.HKNative.stopSpeak(); }catch(e){}
+        }
+        function speakNavPair(text, enText){
+          if(navVoiceMuted || !text) return;
+          if(enText && curLang !== 'en' &&
+             !(window.HKNative && typeof window.HKNative.speak === 'function')){
+            var fam = (T('speech') || '').toLowerCase().split('-')[0];
+            var voices = refreshVoices();
+            var hasVoice = voices.some(function(v){
+              return v && v.lang && v.lang.toLowerCase().split('-')[0] === fam;
+            });
+            if(voices.length && !hasVoice){ speakOutText(enText, 'en-US'); return; }
+          }
+          speakOutText(text);
+        }
+        function navSpokenDist(d){
+          if(d < 1000) return { n: Math.max(50, Math.round(d / 50) * 50), km: false };
+          return { n: Math.round(d / 100) / 10, km: true };
+        }
+        function navVoiceInstruction(stp, d, dict){
+          var tt = function(k){ return (dict && dict[k] != null) ? dict[k] : T(k); };
+          var s = navSpokenDist(d);
+          if(((stp && stp.maneuver) || {}).type === 'arrive')
+            return fmt(tt(s.km ? 'navArriveInKm' : 'navArriveInMeters'), { d: s.n });
+          return fmt(tt(s.km ? 'navInKm' : 'navInMeters'),
+                     { d: s.n, dir: navStepLabel(stp, dict) });
+        }
+        function navVoiceBandFor(d){
+          return d <= 50 ? 3 : d <= 220 ? 2 : d <= 1000 ? 1 : d <= 3000 ? 0 : -1;
+        }
+        function navVoiceAnnounce(idx, stp, d){
+          var band = navVoiceBandFor(d);
+          if(band < 0) return;
+          if(navVoiceBand[idx] != null && navVoiceBand[idx] >= band) return;
+          navVoiceBand[idx] = band;
+          if(band === 3){
+            if(((stp && stp.maneuver) || {}).type === 'arrive') return;
+            speakNavPair(fmt(T('navNow'), { dir: navStepLabel(stp) }),
+                         fmt(I18N.en.navNow, { dir: navStepLabel(stp, I18N.en) }));
+            return;
+          }
+          speakNavPair(navVoiceInstruction(stp, d),
+                       navVoiceInstruction(stp, d, I18N.en));
         }
         function showNavCard(){
           var p = document.getElementById('routePanel'); if(p) p.style.display = '';
@@ -3032,7 +3113,15 @@
             .then(function(j){
               if(!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error('no route');
               renderRoute(j.routes);
-              if(isRecalc) setNavBanner(T('navRecalc'));
+              if(isRecalc){
+                setNavBanner(T('navRecalc'));
+                if(navLive && navSteps.length > 1){
+                  var rd = navSteps[0].distance || 0;
+                  speakNavPair(T('navRecalc') + '. ' + navVoiceInstruction(navSteps[1], rd),
+                               I18N.en.navRecalc + '. ' + navVoiceInstruction(navSteps[1], rd, I18N.en));
+                  navVoiceBand[1] = navVoiceBandFor(rd);
+                }
+              }
             })
             .catch(function(){ if(!isRecalc) setNavMsg(T('navError')); });
         }
@@ -3060,7 +3149,7 @@
           setNavMsg('');
           navSteps = (route.legs && route.legs[0] && route.legs[0].steps) || [];
           navStepIdx = navSteps.length > 1 ? 1 : 0;
-          navSpokenFor = -1; navOffRouteCount = 0;
+          navSpokenFor = -1; navOffRouteCount = 0; navVoiceBand = {};
           var box = document.getElementById('navSteps');
           if(box){
             box.innerHTML = '';
@@ -3146,10 +3235,7 @@
           setNavBanner(navStepLabel(stp) + ' — ' + fmtDist(d));
           var sl = document.getElementById('navSpeedLine');
           if(sl && !sl.textContent) sl.textContent = T('navSpeed') + ': 0 km/h';
-          if(d <= 300 && navSpokenFor !== navStepIdx){
-            navSpokenFor = navStepIdx;
-            speakOutText(navStepLabel(stp));
-          }
+          navVoiceAnnounce(navStepIdx, stp, d);
           if(d <= 40 && navStepIdx < navSteps.length - 1) navStepIdx++;
         }
         var navIconCar = false;
@@ -3188,6 +3274,7 @@
             navOffRouteCount++;
             if(navOffRouteCount >= 3 && navDest){
               navOffRouteCount = 0;
+              speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
             }
           } else {
@@ -3202,7 +3289,7 @@
           navWatchId = null; navLive = false;
           if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
           setNavBanner(T('navArrived'));
-          speakOutText(T('navArrived'));
+          speakNavPair(T('navArrived'), I18N.en.navArrived);
           var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
           var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = 'none';
           if(typeof onDelNavArrival === 'function') onDelNavArrival();
@@ -3217,24 +3304,28 @@
           navLive = true;
           if(typeof hkNavActivate === 'function') hkNavActivate();
           navStepIdx = navSteps.length > 1 ? 1 : 0;
-          navSpokenFor = -1; navOffRouteCount = 0; navLastFix = null;
+          navSpokenFor = -1; navOffRouteCount = 0; navLastFix = null; navVoiceBand = {};
           setNavBanner(T('navFollowing'));
           var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
           var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = '';
           var first = navSteps[navStepIdx];
           if(first){
-            var parts = [];
+            var fd = (navSteps[0] && navSteps[0].distance) || 0;
+            var parts = [], enParts = [];
             var sum = document.getElementById('navSummary');
-            if(sum && sum.textContent) parts.push(sum.textContent);
-            parts.push(navStepLabel(first));
-            speakOutText(parts.join('. '));
+            if(sum && sum.textContent){ parts.push(sum.textContent); enParts.push(sum.textContent); }
+            parts.push(navVoiceInstruction(first, fd));
+            enParts.push(navVoiceInstruction(first, fd, I18N.en));
+            speakNavPair(parts.join('. '), enParts.join('. '));
             navSpokenFor = navStepIdx;
+            navVoiceBand[navStepIdx] = navVoiceBandFor(fd);
           }
           navWatchId = navigator.geolocation.watchPosition(onNavPosition,
             function(){ setNavMsg(T('navGeoError')); },
             { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
         }
         function stopLiveNav(){
+          if(navLive) cancelNavSpeech();
           if(navWatchId != null && navigator.geolocation){
             try{ navigator.geolocation.clearWatch(navWatchId); }catch(e){}
           }
@@ -3256,6 +3347,15 @@
           if(sp) sp.addEventListener('click', speakNav);
           var cb = document.getElementById('navCloseBtn');
           if(cb) cb.addEventListener('click', closeRoute);
+          var vb = document.getElementById('navVoiceBtn');
+          if(vb) vb.addEventListener('click', function(){
+            navVoiceMuted = !navVoiceMuted;
+            try{ localStorage.setItem('hk_nav_voice_muted', navVoiceMuted ? '1' : '0'); }catch(e){}
+            renderNavVoiceBtn();
+            if(navVoiceMuted) cancelNavSpeech();
+            else speakOutText(T('navVoiceOn'));
+          });
+          renderNavVoiceBtn();
         })();
       /* ---------- shared locations: the agent auto-saves ----------
          A location opened in / shared to this app (geo: link, Google
@@ -7101,10 +7201,10 @@
         /* Speak any text through the same robust path as speakOutText
            (native bridge first, then guarded web speech). Used by the
            navigation card to read the route summary + first steps. */
-        function speakOutText(text){
+        function speakOutText(text, langOverride){
           if(!text) return;
           var lang = 'en-US';
-          try{ lang = T('speech') || 'en-US'; }catch(e){}
+          try{ lang = langOverride || T('speech') || 'en-US'; }catch(e){}
 
           /* 1) Native bridge FIRST — the Android wrapper's own TextToSpeech
                 engine speaks even where the WebView has no web voices. */
