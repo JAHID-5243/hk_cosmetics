@@ -1621,7 +1621,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 100;
+      var APP_VERSION_CODE = 101;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3048,7 +3048,7 @@
             navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
-              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 6, opacity: 0.9 }).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#9333ea', weight: 5, opacity: 0.95, dashArray: '14 10' }).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -3557,7 +3557,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=106&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=108&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4069,8 +4069,8 @@
             if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#9333ea', weight: 5, opacity: 0.85, dashArray: '8 8' }
-              : { color: '#9333ea', weight: 6, opacity: 0.9 }).addTo(leafletMap);
+              ? { color: '#9333ea', weight: 4, opacity: 0.85, dashArray: '6 8' }
+              : { color: '#9333ea', weight: 5, opacity: 0.95, dashArray: '14 10' }).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -6113,7 +6113,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=106&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=108&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
