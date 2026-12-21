@@ -404,7 +404,7 @@
          its plate. The wrap is exactly the 84x45 van image, inside
          the rotating element, so overlays turn with the van. */
       .hk-van-wrap{position:relative;width:84px;height:84px;line-height:1;}
-      .hk-van-top{position:absolute;left:21px;top:4px;display:block;transform-origin:50% 50%;transition:transform .45s ease;filter:drop-shadow(0 3px 3px rgba(15,23,42,.35));}
+      .hk-van-top{position:absolute;left:18px;top:-2px; /* v10.38 van a bit bigger */display:block;transform-origin:50% 50%;transition:transform .45s ease;filter:drop-shadow(0 3px 3px rgba(15,23,42,.35));}
       .hk-van-photo{position:absolute;left:58px;top:2px;z-index:3;width:21px;height:21px;border-radius:50%;object-fit:cover;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);background:#dfeae8;}
       .hk-van-plate{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);width:max-content;max-width:118px;overflow:visible;white-space:normal;word-break:break-word;text-align:center;background:#fff;color:#111;border:1.5px solid #333;border-radius:3px;padding:1px 5px;font-size:8px;font-weight:900;letter-spacing:.3px;line-height:1.25;box-shadow:0 1px 4px rgba(0,0,0,.45);z-index:3;}
       #osmMap,#osmMap .maplibregl-canvas{touch-action:none;}
@@ -1427,7 +1427,7 @@
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
             } else {
-              var w = Math.max(0.15, Math.min(0.36, dtFix/(dtFix+2200))); /* v10.37 van a bit faster to real speed, still smooth no pulse */
+              var w = Math.max(0.17, Math.min(0.42, dtFix/(dtFix+1700))); /* v10.38 van a bit faster smooth */ /* v10.37 van a bit faster to real speed, still smooth no pulse */
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*(1-w)+iv.lat*w, lng:this._drVel.lng*(1-w)+iv.lng*w }
                 : iv;
@@ -1463,7 +1463,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 520; /* v10.37 van a bit faster, critically damped: smooth, no stick/surge */
+          var tau = 420; /* v10.38 van a bit faster smooth */ /* v10.37 van a bit faster, critically damped: smooth, no stick/surge */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 126; /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 127; /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3773,7 +3773,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=126&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=127&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4008,7 +4008,7 @@
            Rotation callers add +90deg (legacy), _applyRotation
            subtracts it: nose faces along the travel heading /
            road line like Google. Same van app + viewer + panel. */
-        var HK_TRUCK_SVG = '<svg class="hk-van-top" width="42" height="76" viewBox="0 0 42 76" aria-hidden="true"><ellipse cx="21" cy="40" rx="17" ry="34" fill="rgba(15,23,42,.28)"/><rect x="1" y="13" width="6" height="13" rx="2" fill="#1f2937"/><rect x="35" y="13" width="6" height="13" rx="2" fill="#1f2937"/><rect x="1" y="51" width="6" height="13" rx="2" fill="#1f2937"/><rect x="35" y="51" width="6" height="13" rx="2" fill="#1f2937"/><rect x="5" y="3" width="32" height="70" rx="9" fill="#ffffff" stroke="#173a35" stroke-width="2"/><path d="M9 18 Q21 8 33 18 L32 27 L10 27 Z" fill="#263746"/><rect x="8" y="29" width="4" height="18" rx="2" fill="#9fc3cf"/><rect x="30" y="29" width="4" height="18" rx="2" fill="#9fc3cf"/><rect x="10" y="62" width="22" height="6" rx="2" fill="#9fc3cf"/><circle cx="11" cy="7" r="2.4" fill="#ffe58a"/><circle cx="31" cy="7" r="2.4" fill="#ffe58a"/><rect x="8" y="50" width="26" height="4" fill="#0b5fa5"/><text x="21" y="45" font-size="12" font-weight="900" fill="#0b5fa5" text-anchor="middle">HK</text></svg>';
+        var HK_TRUCK_SVG = '<svg class="hk-van-top" width="48" height="87" viewBox="0 0 42 76" aria-hidden="true"><ellipse cx="21" cy="40" rx="17" ry="34" fill="rgba(15,23,42,.28)"/><rect x="1" y="13" width="6" height="13" rx="2" fill="#1f2937"/><rect x="35" y="13" width="6" height="13" rx="2" fill="#1f2937"/><rect x="1" y="51" width="6" height="13" rx="2" fill="#1f2937"/><rect x="35" y="51" width="6" height="13" rx="2" fill="#1f2937"/><rect x="5" y="3" width="32" height="70" rx="9" fill="#ffffff" stroke="#173a35" stroke-width="2"/><path d="M9 18 Q21 8 33 18 L32 27 L10 27 Z" fill="#263746"/><rect x="8" y="29" width="4" height="18" rx="2" fill="#9fc3cf"/><rect x="30" y="29" width="4" height="18" rx="2" fill="#9fc3cf"/><rect x="10" y="62" width="22" height="6" rx="2" fill="#9fc3cf"/><circle cx="11" cy="7" r="2.4" fill="#ffe58a"/><circle cx="31" cy="7" r="2.4" fill="#ffe58a"/><rect x="8" y="50" width="26" height="4" fill="#0b5fa5"/><text x="21" y="45" font-size="12" font-weight="900" fill="#0b5fa5" text-anchor="middle">HK</text></svg>';
         function carIcon(){
           return L.divIcon({
             className: 'nav-dot-wrap',
@@ -6312,8 +6312,8 @@
                 return { lat: Number(q.lat), lng: Number(q.lng) };
               }).filter(function(q){ return isFinite(q.lat) && isFinite(q.lng); });
               if(_pts.length > 1){
-                if(_pts.length > 400){
-                  var _st = Math.ceil(_pts.length / 400), _sl = [];
+                if(_pts.length > 900){ /* v10.38 slimming cut corners: line beside road */
+                  var _st = Math.ceil(_pts.length / 900), _sl = [];
                   for(var _i = 0; _i < _pts.length; _i += _st) _sl.push(_pts[_i]);
                   if(_sl[_sl.length - 1] !== _pts[_pts.length - 1]) _sl.push(_pts[_pts.length - 1]);
                   _pts = _sl;
@@ -6539,7 +6539,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=126&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=127&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
