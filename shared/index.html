@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 128; /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 129; /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3209,12 +3209,19 @@
             fetchRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, dest, false);
           }, function(){ setNavMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
         }
-        var navRouteSeq = 0, navRouteBusy = false, navRouteAt = 0, navRecalcPending = null;
+        var navRouteSeq = 0, navRouteBusy = false, navRouteAt = 0, navRecalcPending = null, navAbortCur = null;
         function fetchRoute(from, to, isRecalc){
-          if(isRecalc && navRouteBusy){ navRecalcPending = { from: from, to: to }; return; } /* v10.33 queue, never drop: line stuck on old road */
+          /* v10.40 instant: a queued recalc waited for the whole
+             stale fetch = line changed late. Abort a stale recalc
+             (>900ms old) and start from HERE now; a fresh one is
+             left to finish (restarting every fix would starve it). */
+          if(isRecalc && navRouteBusy){
+            if(Date.now() - navRouteAt < 900) return;
+            try{ if(navAbortCur) navAbortCur.abort(); }catch(e){}
+          }
           var seq = ++navRouteSeq; navRouteBusy = true; navRouteAt = Date.now();
           var navAbort = null;
-          try{ navAbort = new AbortController();
+          try{ navAbort = new AbortController(); navAbortCur = navAbort;
                setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, isRecalc ? 3500 : 6000);
           }catch(e){} /* v10.33 recalc abort faster: line not stuck */
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
@@ -3253,7 +3260,7 @@
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
               try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = false; }catch(e){} /* v10.32 */
-              routeLine = L.polyline(latlngs, { color: '#0a4fc4', weight: 7, opacity: 1 } /* v10.39 darker clearer blue */).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#0a4fc4', weight: 7, opacity: 1, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth line on road, no crooked simplification */).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -3425,9 +3432,10 @@
             if(_ahead.length) routeLine.setLatLngs([me].concat(_ahead).map(function(q){ return [q.lat, q.lng]; }));
           }
           var _offM = distToRouteM(me);
-          if(_offM > 20){ /* v10.39 other road: line changes suddenly */
+          var _acc = (pos.coords && pos.coords.accuracy) || 0;
+          if(_offM > (_acc > 25 ? 40 : 15)){ /* v10.40 FIRST fix off road = reroute now, no 2-fix wait (poor GPS accuracy keeps 40m guard) */
             navOffRouteCount++;
-            if((_offM > 40 || navOffRouteCount >= 2) && navDest){ /* v10.39 no cap wait on true road change */
+            if(navDest){
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -3800,7 +3808,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=128&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=129&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4313,8 +4321,8 @@
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = true; }catch(e){} /* v10.32 */
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#0a4fc4', weight: 7, opacity: 0.9 } /* v10.39 darker clearer blue */
-              : { color: '#0a4fc4', weight: 7, opacity: 1 } /* v10.39 darker clearer blue */).addTo(leafletMap);
+              ? { color: '#0a4fc4', weight: 7, opacity: 0.9, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth */
+              : { color: '#0a4fc4', weight: 7, opacity: 1, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -4584,6 +4592,7 @@
            is unreachable (the caller labels that honestly, as before).
            Resolves with { order, legs, totalDistance, totalDuration,
            fallback, geometry }; never rejects. */
+        var delTripAbort = null;
         function osrmTripPlan(start, stops){
           return new Promise(function(resolve){
             if(typeof fetch !== 'function'){
@@ -4595,7 +4604,7 @@
             var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
               '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=true'; /* v10.24 steps=true: delivery voice right/left/roundabout */
             var tripAbort = null;
-            try{ tripAbort = new AbortController();
+            try{ tripAbort = new AbortController(); delTripAbort = tripAbort;
                  setTimeout(function(){ try{ tripAbort.abort(); }catch(e){} }, 6000);
             }catch(e){} /* v10.21: hung OSRM must not freeze replan */
             fetch(url, tripAbort ? { signal: tripAbort.signal } : undefined)
@@ -4704,14 +4713,21 @@
           var planIds = emergId ? ids.filter(function(x){ return x !== emergId; }) : ids;
           var stops = planIds.map(pinById).filter(Boolean);
           if(!stops.length) return;
-          if(delReplanning){ delReplanQueued = true; return; }
+          /* v10.40 instant: queued replan waited for the whole
+             stale trip fetch. Abort stale (>900ms), plan from
+             HERE now; fresh fetch left to finish. */
+          if(delReplanning){
+            if(Date.now() - (delRun.lastReplanTs || 0) < 900){ delReplanQueued = true; return; }
+            try{ if(delTripAbort) delTripAbort.abort(); }catch(e){}
+            delReplanSeq++; /* stale answer can never overwrite */
+          }
           delReplanning = true;
           var seq = ++delReplanSeq;
           var idsKey = ids.join(',');
           var fromIdx = delRun.idx;
           delRun.lastReplanTs = Date.now();
           osrmTripPlan(emergId ? (pinById(emergId) || pos) : pos, stops).then(function(plan){
-            delReplanning = false;
+            if(seq === delReplanSeq) delReplanning = false; /* v10.40 aborted stale must not clear new fetch */
             var fresh = (seq === delReplanSeq && delRun && delRun.idx === fromIdx &&
               delRemainingIds().join(',') === idsKey);
             if(!fresh){
@@ -4829,9 +4845,9 @@
           if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
                from anchor; max one replan / 15s (was 700m + 120s) */
-            if(delRun._offD != null && delRun._offD > 20) delRun._offN = (delRun._offN || 0) + 1; /* v10.39 other road suddenly */
+            if(delRun._offD != null && delRun._offD > 15) delRun._offN = (delRun._offN || 0) + 1; /* v10.40 first fix */
             else delRun._offN = 0;
-            if(delRun._offN >= 2 || (delRun._offD != null && delRun._offD > 40) || (navDistM(me, delRun.planAnchor) > 150 &&
+            if(delRun._offN >= 1 || (navDistM(me, delRun.planAnchor) > 150 &&
                (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)){ /* v10.33 true road change bypasses 4s cap: line was stuck, then perfect */
               delRun._offN = 0;
               delReplan(me);
@@ -6261,7 +6277,7 @@
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){
           hkNavSetMode('follow');
-          hkNavUserZoom = 16.45; /* v10.34 live pin/dot tap: slightly more zoom */
+          hkNavUserZoom = 16.9; /* v10.40 live pin/dot tap: more zoom (Jahid: too far up) */
           hkNavApplyCamera(true);
           if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
@@ -6348,8 +6364,8 @@
                 return { lat: Number(q.lat), lng: Number(q.lng) };
               }).filter(function(q){ return isFinite(q.lat) && isFinite(q.lng); });
               if(_pts.length > 1){
-                if(_pts.length > 900){ /* v10.38 slimming cut corners: line beside road */
-                  var _st = Math.ceil(_pts.length / 900), _sl = [];
+                if(_pts.length > 4000){ /* v10.40 keep full road geometry: decimation = crooked line */
+                  var _st = Math.ceil(_pts.length / 4000), _sl = [];
                   for(var _i = 0; _i < _pts.length; _i += _st) _sl.push(_pts[_i]);
                   if(_sl[_sl.length - 1] !== _pts[_pts.length - 1]) _sl.push(_pts[_pts.length - 1]);
                   _pts = _sl;
@@ -6386,7 +6402,7 @@
               if(typeof navDest !== 'undefined' && navDest &&
                  typeof navRouteLatLngs !== 'undefined' && navRouteLatLngs.length > 1){
                 var _np = [me].concat(navRouteLatLngs);
-                if(_np.length > 400){ var _ns = Math.ceil(_np.length/400), _nl = [];
+                if(_np.length > 4000){ var _ns = Math.ceil(_np.length/4000), _nl = [];
                   for(var _ni=0;_ni<_np.length;_ni+=_ns) _nl.push(_np[_ni]);
                   if(_nl[_nl.length-1] !== _np[_np.length-1]) _nl.push(_np[_np.length-1]); _np = _nl; }
                 out.route = _np.map(function(q){ return { lat: Math.round(q.lat*1e6)/1e6, lng: Math.round(q.lng*1e6)/1e6 }; });
@@ -6428,8 +6444,8 @@
               }).filter(Boolean));
               out.fallback = true;
             }
-            if(pts.length > 400){
-              var step = Math.ceil(pts.length / 400), slim = [];
+            if(pts.length > 4000){
+              var step = Math.ceil(pts.length / 4000), slim = [];
               for(var pi = 0; pi < pts.length; pi += step) slim.push(pts[pi]);
               if(slim[slim.length - 1] !== pts[pts.length - 1]) slim.push(pts[pts.length - 1]);
               pts = slim;
@@ -6575,7 +6591,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=128&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=129&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
