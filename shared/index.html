@@ -837,13 +837,20 @@
           this.hkGestureTypes = {}; this.hkUserZoom = null; /* pinch/button zoom the user chose: follow must never restore the old zoom */
           this.hkFollowOff = false; this._hkManualNotified = false; this._hkProgUntil = 0; this._hkGestureBearing = null; /* v9.2 */ /* hand drag/pinch: follow OFF until Live/recenter tap */
           this.hkManualGesture = function(evName){
-            /* v8.1: pinch/button zoom keeps follow - van stays centred
-               at the zoom the hand chose. Only drag/rotate/pitch pause. */
+            /* v10.15: hand pinch latches free like drag/rotate - map
+               stays where the driver put it until dot/live tap. */
             if(evName === 'zoomstart'){
-              this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 1200; /* v9.2 pinch: follow ease must not fight hand */
+              this.hkFollowOff = true;
+              this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 1200;
               if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
               var selfZ = this;
-              this._hkGestureWatchdog = setTimeout(function(){ selfZ.hkGestureTypes={}; selfZ.hkGestureActive=false; selfZ.hkGestureUntil=0; }, 3000);
+              this._hkGestureWatchdog = setTimeout(function(){ selfZ.hkGestureTypes={}; selfZ.hkGestureActive=false; selfZ.hkGestureUntil=0; selfZ._hkManualNotified=false; }, 3000);
+              if(!this._hkManualNotified){
+                this._hkManualNotified = true;
+                if(typeof this.hkOnGesture === 'function'){
+                  try{ this.hkOnGesture(evName); }catch(err){}
+                }
+              }
               return;
             }
             this.hkFollowOff = true;
@@ -1622,7 +1629,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 103;
+      var APP_VERSION_CODE = 104;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3945,7 +3952,7 @@
           /* v10.8: first fix OR a country-size jump (Dubai placeholder/
              cache -> real Bangladesh GPS) recentres street zoom here. */
           var _bigJump = _prevLoc && Math.hypot((me.lat-_prevLoc.lat)*111320,(me.lng-_prevLoc.lng)*111320*Math.cos(_prevLoc.lat*Math.PI/180)) > 50000;
-          if((!liveLocCentered || _bigJump) && !navDest){
+          if((!liveLocCentered || _bigJump) && !navDest && !leafletMap.hkFollowOff && (typeof hkNavMode === 'undefined' || hkNavMode !== 'free')){ /* v10.15 hand-dragged map never yanked */
             liveLocCentered = true;
             try{ leafletMap.setView([me.lat, me.lng], Math.max(leafletMap.getZoom() || 15.8, 15.8)); }catch(e){}
           }
@@ -5756,7 +5763,7 @@
         }
         var rc = document.getElementById('recenterBtn');
         if(rc){
-          rc.style.display = (hkNavMode === 'free' && hkNavActive()) ? 'block' : 'none';
+          rc.style.display = (hkNavMode === 'free') ? 'block' : 'none'; /* v10.15 dot always there to return */
           rc.title = T('recenter');
           rc.setAttribute('aria-label', T('recenter'));
         }
@@ -5778,15 +5785,15 @@
       /* Run/navigation started (or restored): follow by default. */
       function hkNavActivate(){
         if(hkNavMode === 'off') hkNavMode = 'follow';
-        if(leafletMap){ leafletMap.hkFollowOff = false; leafletMap.hkGestureUntil = 0; } /* v8.2 */
+        if(leafletMap && hkNavMode !== 'free'){ leafletMap.hkFollowOff = false; leafletMap.hkGestureUntil = 0; } /* v10.15 free latch survives */
         hkNavRenderControls();
         hkUpdateKeepScreenOn();
         if(hkNavLastPos) hkNavApplyCamera(true);
       }
       function hkNavDeactivate(){
-        /* v10.3: Live/run off must NOT strand the van on a still
-           map. Keep following lower-third nose-up. */
-        if(hkNavMode === 'off' || hkNavMode === 'free') hkNavMode = 'follow';
+        /* v10.15: Live/run off must not undo a hand-dragged map;
+           only dot/live tap returns to follow. */
+        if(hkNavMode === 'off') hkNavMode = 'follow';
         hkNavRenderControls();
         if(hkNavLastPos) hkNavApplyCamera(true);
         hkUpdateKeepScreenOn();
@@ -5929,24 +5936,9 @@
         hkNavLastPos = me; hkNavLastTs = ts;
         if(typeof hkFaceTruckMarkers === 'function') hkFaceTruckMarkers(); /* v2.0 */
         if(hkNavMode === 'off') hkNavActivate(); /* v10.3 van never disappears: follow on any GPS fix, Live/run or not */
-        /* v8.1: hand drag pauses only briefly. While driving, if the
-           van nears the edge (or 10s pass) and he is not pinning/
-           searching, follow resumes by itself - van never disappears. */
-        /* v8.2 Jahid: map must move behind, van must NEVER
-           disappear. Hand drag pauses only while the finger is
-           down + 3.5s after release (pin card open = only real
-           pause); then follow resumes by itself, edge or not. */
-        if(Date.now() < hkSharedPinHoldUntil){ /* v8.3: looking at the WhatsApp pin */ }
-        else if(hkNavMode === 'free' &&
-           !document.getElementById('pinNameInput') &&
-           leafletMap &&
-           ((hkVanNearEdge(me) && Date.now() - hkNavManualAt > 1000) ||
-            (!leafletMap.hkGestureActive && (!hkNavManualAt ||
-             Date.now() - hkNavManualAt > 3500)))){ /* v10.3 edge resume beats stuck gesture */
-          if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo &&
-             typeof clearSearchPlace === 'function') clearSearchPlace();
-          hkNavSetMode('follow');
-        }
+        /* v10.15: hand drag/pinch/rotate stays put. GPS fixes never
+           auto-return to live - only dot/live tap (hkNavSetMode
+           'follow') resumes follow. */
         if(Date.now() >= hkSharedPinHoldUntil &&
            (hkNavMode === 'follow' || hkNavMode === 'north')) hkNavApplyCamera(false);
       }
@@ -5960,8 +5952,6 @@
           if(document.getElementById('pinNameInput')) return;
           if(typeof searchPlaceInfo !== 'undefined' && searchPlaceInfo) return;
           if(hkNavMode === 'off'){ hkNavActivate(); return; }
-          if(hkNavMode === 'free' && hkVanNearEdge(hkNavLastPos) &&
-             Date.now() - hkNavManualAt > 1000){ hkNavSetMode('follow'); return; }
           if(hkNavMode === 'follow' && hkVanNearEdge(hkNavLastPos)) hkNavApplyCamera(true); /* v10.5 parked edge rescue */
         }catch(e){}
       }, 700);
@@ -6308,7 +6298,7 @@
                back to the old place. No resize mid-gesture —
                that dropped the live dot from the top. */
             if(hkNavResumeTimer){ clearTimeout(hkNavResumeTimer); hkNavResumeTimer = null; }
-            if(hkNavMode === 'follow' || hkNavMode === 'north') hkNavSetMode('free');
+            if(hkNavMode !== 'free') hkNavSetMode('free'); /* v10.15 latch from any mode */
           };
           map.hkOnGestureEnd = function(evName){
             /* Keep the pinch zoom the driver chose; do NOT resume
