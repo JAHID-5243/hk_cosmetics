@@ -1453,7 +1453,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 520; /* v10.25 softer spring: Google-smooth, no shake (camera follows same pos) */
+          var tau = 420; /* v10.27 spring tracks constant speed: no shake, no stop-start lag */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1638,7 +1638,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 115; /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 116; /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4761,6 +4761,12 @@
                 for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
+              /* v10.27 erase trail behind: advance past geometry points already passed */
+              for(var _adv=0; _adv<40 && bestI+1<g.length; _adv++){
+                var _ay=(me.lat-g[bestI].lat)*111320, _ax=(me.lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
+                var _ey=(g[bestI+1].lat-g[bestI].lat)*111320, _ex=(g[bestI+1].lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
+                if(Math.hypot(_ax,_ay)>5 && (_ax*_ex+_ay*_ey)>0) bestI++; else break;
+              }
               delRun._lineIdx = bestI; delRun._offD = bestD; /* v10.19 */
               var headPt = (typeof hkGlidePos !== 'undefined' && hkGlidePos) ? hkGlidePos : me;
               linePts = [headPt].concat(g.slice(bestI)); /* v10.26 line head attached to van, never torn/behind */
@@ -5906,12 +5912,14 @@
          near, whatever the speed. */
       function hkZoomForSpeed(kmh, distToNextM){
         var z;
-        if(kmh < 15) z = 14.6; /* v10.7 data drastic */ /* v10.4 data: 1 zoom out = ~4x less tile area, van still lower-third */
-        else if(kmh < 40) z = 14.0;
-        else if(kmh < 70) z = 13.4;
-        else z = 12.7;
+        /* v10.27 Jahid: 300-500m road ahead always (MapLibre zoom
+           ~ Google-1). Was 12.7-14.6 = kilometres ahead, map looked stuck. */
+        if(kmh < 15) z = 16.2;
+        else if(kmh < 40) z = 16.0;
+        else if(kmh < 70) z = 15.7;
+        else z = 15.4;
         if(typeof distToNextM === 'number' && isFinite(distToNextM) && distToNextM < 250)
-          z = Math.max(z, 14.6);
+          z = Math.max(z, 16.2);
         return z;
       }
       function hkNavActive(){
@@ -6027,11 +6035,12 @@
         /* v10.26 turn ahead <=350m: zoom out a little to see the
            right/left/roundabout, then back in on the van after. */
         var turnD = (typeof hkTurnDistM === 'function') ? hkTurnDistM(hkNavLastPos) : null;
-        if(turnD != null && turnD <= 350 && turnD > 35) baseZoom = Math.max(14, baseZoom - 1.5);
+        if(turnD != null && turnD <= 350 && turnD > 35) baseZoom = Math.max(14.8, baseZoom - 1.0); /* v10.27 turn zoom out, back after */
+        baseZoom = Math.max(14.8, Math.min(16.4, baseZoom)); /* v10.27 hand zoom clamp: 300-500m ahead band, follow/map keep moving */
         hkNavCamTarget = (hkNavMode === 'follow')
           ? { zoom: baseZoom,
               bearing: (hkNavHeading == null ? 0 : hkNavHeading), pitch: 20, paddingTop: Math.round(h * 0.44) }
-          : { zoom: Math.min(baseZoom, 14.0),
+          : { zoom: Math.min(baseZoom, 16.2), /* v10.27 north follow same ahead band */
               bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44) };
         if(!instant) return; /* v10.5 glide frames drive camera; no per-fix ease restart */
         hkNavZoomSm = hkNavCamTarget.zoom; hkNavBearingSm = hkNavCamTarget.bearing;
@@ -6047,7 +6056,7 @@
         } else {
           leafletMap.hkEaseCamera({
             lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
-            zoom: (hkNavUserZoom != null ? hkNavUserZoom : Math.min(hkZoomForSpeed(hkNavSpeedKmh, distNext), 14.0)), /* north follow also keeps pinch zoom */
+            zoom: Math.min(baseZoom, 16.2), /* v10.27 north follow same ahead band */
             bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44), /* v10.3 lower-third even north */
             duration: instant ? 600 : 900, linear: true
           });
@@ -6202,7 +6211,7 @@
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){
           hkNavSetMode('follow');
-          hkNavUserZoom = 16.8; /* v10.24 dot tap: ~200-300m on van, map moves with van */
+          hkNavUserZoom = 16.1; /* v10.27 dot tap: 300-500m ahead on van, map moves/rotates with van */
           hkNavApplyCamera(true);
           if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
@@ -6287,6 +6296,12 @@
                 var _gI = -1, _gD = Infinity;
                 for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
+              }
+              /* v10.27 erase trail behind: advance past geometry points already passed */
+              for(var _adv=0; _adv<40 && bestI+1<g.length; _adv++){
+                var _ay=(me.lat-g[bestI].lat)*111320, _ax=(me.lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
+                var _ey=(g[bestI+1].lat-g[bestI].lat)*111320, _ex=(g[bestI+1].lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
+                if(Math.hypot(_ax,_ay)>5 && (_ax*_ex+_ay*_ey)>0) bestI++; else break;
               }
               delRun._lineIdx = bestI;
               pts = [me].concat(g.slice(bestI)); /* v10.26 jam line head at van (drawer glues to smoothed van) */
