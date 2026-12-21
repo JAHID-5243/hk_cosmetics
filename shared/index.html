@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 129; /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 130; /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -1773,7 +1773,7 @@
         delNextIs: "Next: {name}",
         delAllDone: "All deliveries done 🎉",
         delArrivedAt: "You've arrived — {name}",
-        delAutoNote: "✓ {name} — pin closed and delivery done shown automatically after 10 minutes",
+        delAutoNote: "✓ {name} — Delivery Done: pin deleted automatically on arrival",
         delPendingCloseIn: "📍 {name} — arrived. Pin stays open and delivery done is not shown yet; both close/show by themselves in {m} min.",
         delCloseNow: "✓ Close pin & show done now",
         delPlanTitle: "Today's order:",
@@ -2018,7 +2018,7 @@
         delNextIs: "التالي: {name}",
         delAllDone: "اكتملت كل التوصيلات 🎉",
         delArrivedAt: "لقد وصلت — {name}",
-        delAutoNote: "✓ {name} — أُغلق الدبوس وظهر اكتمال التوصيل تلقائيًا بعد 10 دقائق",
+        delAutoNote: "✓ {name} — تم التسليم: حُذف الدبوس تلقائيًا عند الوصول",
         delPendingCloseIn: "📍 {name} — وصلت. يبقى الدبوس مفتوحًا ولا يظهر اكتمال التوصيل بعد؛ سيُغلق ويظهر تلقائيًا خلال {m} دقيقة.",
         delCloseNow: "✓ أغلق الدبوس وأظهر الاكتمال الآن",
         delPlanTitle: "ترتيب اليوم:",
@@ -3257,7 +3257,7 @@
             }
             var coords = (route.geometry && route.geometry.coordinates) || [];
             navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
-            var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
+            var latlngs = (typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts(navRouteLatLngs) : navRouteLatLngs).map(function(q){ return [q.lat, q.lng]; }); /* v10.41 smooth */
             if(latlngs.length){
               try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = false; }catch(e){} /* v10.32 */
               routeLine = L.polyline(latlngs, { color: '#0a4fc4', weight: 7, opacity: 1, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth line on road, no crooked simplification */).addTo(leafletMap);
@@ -3429,7 +3429,7 @@
               if(_d < _bd){ _bd = _d; _bi = _i; }
             }
             var _ahead = navRouteLatLngs.slice(_bi + 1);
-            if(_ahead.length) routeLine.setLatLngs([me].concat(_ahead).map(function(q){ return [q.lat, q.lng]; }));
+            if(_ahead.length) routeLine.setLatLngs((typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts([me].concat(_ahead)) : [me].concat(_ahead)).map(function(q){ return [q.lat, q.lng]; })); /* v10.41 smooth */
           }
           var _offM = distToRouteM(me);
           var _acc = (pos.coords && pos.coords.accuracy) || 0;
@@ -3808,7 +3808,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=129&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=130&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4302,6 +4302,32 @@
           if(leafletMap){ delNumMarkers.forEach(function(mk){ try{ leafletMap.removeLayer(mk); }catch(e){} }); }
           delNumMarkers = [];
         }
+
+        /* v10.41 line smooth, not crooked (Jahid zoom screenshot):
+           road geometry corners are sharp 90-degree chords.
+           Chaikin corner-cutting rounds each corner (cut capped
+           12m, so line stays on the Google road line), endpoints
+           kept. Dense geometry (>1200 pts) already smooth: skip. */
+        function hkSmoothLinePts(pts){
+          if(!pts || pts.length < 3 || pts.length > 1200) return pts;
+          var cur = pts;
+          for(var it = 0; it < 2; it++){
+            var out = [cur[0]];
+            for(var i = 0; i + 1 < cur.length; i++){
+              var a = cur[i], b = cur[i + 1];
+              var dy = (b.lat - a.lat) * 111320;
+              var dx = (b.lng - a.lng) * 111320 * Math.cos(a.lat * Math.PI / 180);
+              var seg = Math.hypot(dx, dy);
+              if(seg < 8){ out.push(b); continue; }
+              var f = Math.min(0.25, 12 / seg);
+              out.push({ lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f });
+              out.push({ lat: b.lat - (b.lat - a.lat) * f, lng: b.lng - (b.lng - a.lng) * f });
+            }
+            out.push(cur[cur.length - 1]);
+            cur = out;
+          }
+          return cur;
+        }
         function drawDelRoute(noFit){
           if(!delRun || !leafletMap || typeof L === 'undefined') return;
           clearDelRoute();
@@ -4318,7 +4344,7 @@
                the plan was computed from. */
             var meNow = (typeof delCurrentPos === 'function') ? delCurrentPos() : null;
             if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
-            var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
+            var latlngs = hkSmoothLinePts(pts).map(function(p){ return [p.lat, p.lng]; }); /* v10.41 smooth */
             try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = true; }catch(e){} /* v10.32 */
             delRouteLine = L.polyline(latlngs, delRun.fallback
               ? { color: '#0a4fc4', weight: 7, opacity: 0.9, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth */
@@ -4704,6 +4730,72 @@
           agentNote('delEmergencyNote', { name: p ? p.name : '' });
           if(pos) delReplan(pos);
         }
+
+        /* v10.41 Jahid: whichever delivery he goes to becomes
+           No.1, all renumber, line changes suddenly. Before:
+           order only re-planned 150m/4s and NEVER while nav
+           live, so going to No.4 left 2,3 behind unchanged.
+           Now every fix: clearly-nearest stop, or the stop he
+           is clearly driving toward while current is behind/
+           away (2 fixes, no turn flicker), is promoted to
+           No.1 at once; rest renumber nearest-chain from it;
+           line redrawn + road replan + nav retarget instantly.
+           Emergency No.1 rule untouched. */
+        var delPromoId = null, delPromoCount = 0, delPromoAt = 0, delPrevMe = null;
+        function delPromoteToFirst(id, me, quiet){
+          var at = delRun.orderIds.indexOf(id);
+          if(at <= delRun.idx) return false;
+          var rest = delRemainingIds().filter(function(x){ return x !== id; });
+          var chain = [id], cur = pinById(id);
+          while(rest.length){
+            var bi = 0, bd = Infinity;
+            rest.forEach(function(x, i){ var q = pinById(x); var d = (q && cur) ? navDistM(cur, q) : Infinity; if(d < bd){ bd = d; bi = i; } });
+            var nid = rest.splice(bi, 1)[0]; chain.push(nid); cur = pinById(nid);
+          }
+          delRun.orderIds = delRun.orderIds.slice(0, delRun.idx).concat(chain);
+          delRun.legs = delRun.legs.slice(0, delRun.idx).concat(delSeqLegs(me, chain));
+          delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
+          delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
+          delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0;
+          delRun.startPos = { lat: me.lat, lng: me.lng };
+          delRun.planAnchor = { lat: me.lat, lng: me.lng };
+          delPromoAt = Date.now(); delPromoId = null; delPromoCount = 0;
+          saveDelRun(); drawDelRoute(true); renderDelivery();
+          if(typeof liveSyncNativeTargets === 'function') liveSyncNativeTargets();
+          var np = pinById(id);
+          if(!quiet && np && (navLive || navDest) && navDest &&
+             (Math.abs(navDest.lat - np.lat) > 1e-7 || Math.abs(navDest.lng - np.lng) > 1e-7)){
+            navDest = { lat: np.lat, lng: np.lng, name: np.name || '' };
+            if(typeof fetchRoute === 'function') fetchRoute(me, navDest, true); /* line suddenly to new No.1 */
+          }
+          if(!quiet) delReplan(me);
+          return true;
+        }
+        function delMaybePromote(me){
+          if(!delRun || delPendingActive()) return;
+          if(delRun.emergencyId && delRemainingIds().indexOf(delRun.emergencyId) !== -1) return;
+          var ids = delRemainingIds(); if(ids.length < 2) return;
+          if(Date.now() - delPromoAt < 8000) return; /* no flip-flop */
+          var curId = ids[0], cur = pinById(curId); if(!cur) return;
+          var curD = navDistM(me, cur);
+          var nearId = null, nearD = Infinity;
+          ids.forEach(function(id){ var q = pinById(id); if(!q) return; var d = navDistM(me, q); if(d < nearD){ nearD = d; nearId = id; } });
+          var cand = null;
+          if(nearId && nearId !== curId && nearD <= curD - 75 && nearD <= curD * 0.75) cand = nearId;
+          if(!cand && delPrevMe && navDistM(me, delPrevMe) >= 8){
+            var kx = 111320 * Math.cos(me.lat * Math.PI / 180);
+            var vx = (me.lng - delPrevMe.lng) * kx, vy = (me.lat - delPrevMe.lat) * 111320;
+            var vl = Math.hypot(vx, vy); vx /= vl; vy /= vl;
+            function align(q){ var ax = (q.lng - me.lng) * kx, ay = (q.lat - me.lat) * 111320; var al = Math.hypot(ax, ay); return al ? (ax * vx + ay * vy) / al : 0; }
+            if(align(cur) < 0.2){
+              var bestA = 0.75;
+              ids.slice(1).forEach(function(id){ var q = pinById(id); if(!q) return; var a = align(q); if(a > bestA && navDistM(me, q) < curD + 1500){ bestA = a; cand = id; } });
+            }
+          }
+          if(!cand){ delPromoId = null; delPromoCount = 0; return; }
+          if(delPromoId === cand) delPromoCount++; else { delPromoId = cand; delPromoCount = 1; }
+          if(delPromoCount >= 2) delPromoteToFirst(cand, me);
+        }
         function delReplan(pos){
           if(!delRun || !pos) return;
           if(delPendingActive()) return; /* v4.4: no reorder while arrival hold runs */
@@ -4781,21 +4873,28 @@
           if(!delRun) return;
           /* v4.4: background timers can be throttled — a GPS fix
              also expires the arrival hold on time. */
-          if(delPendingActive() && Date.now() >= delRun.pendingDone.closeAt){ delDoneCurrent(true); return; }
+          if(delPendingActive()){ delDoneCurrent(true); return; } /* v10.41 old 10-min hold: done now */
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           delVoiceOnFix(me); /* v10.24 */
-          var cur = pinById(delRun.orderIds[delRun.idx]);
-          if(cur){
-            if(navDistM(me, cur) <= 75){
-              if(delNearId === cur.id) delNearCount++;
-              else { delNearId = cur.id; delNearCount = 1; }
-              if(delNearCount >= 2){
-                delNearId = null; delNearCount = 0;
-                delStartArrivalHold(); /* v4.4: pin/done wait 10 min */
-                return;
-              }
-            } else if(delNearId === cur.id){ delNearId = null; delNearCount = 0; }
-          }
+          /* v10.41 reach = pin delete + Delivery Done at once,
+             ANY remaining delivery (before: only No.1, then a
+             10-min hold, so reaching No.4 did nothing). Within
+             40m one fix is enough; 75m needs two (drive-by). */
+          var nearPin = null, nearPinD = Infinity;
+          delRemainingIds().forEach(function(id){ var q = pinById(id); if(!q) return; var d = navDistM(me, q); if(d < nearPinD){ nearPinD = d; nearPin = q; } });
+          if(nearPin && nearPinD <= 75){
+            if(delNearId === nearPin.id) delNearCount++;
+            else { delNearId = nearPin.id; delNearCount = 1; }
+            if(nearPinD <= 40 || delNearCount >= 2){
+              delNearId = null; delNearCount = 0;
+              if(nearPin.id !== delRun.orderIds[delRun.idx]) delPromoteToFirst(nearPin.id, me, true);
+              delDoneCurrent(true); /* pin deleted, Delivery Done, next renumbers */
+              delPrevMe = me;
+              return;
+            }
+          } else { delNearId = null; delNearCount = 0; }
+          delMaybePromote(me); /* v10.41 nearest/toward = No.1, renumber suddenly */
+          delPrevMe = me;
           /* v1.9: keep the purple line starting at the truck on
              every fix (throttled by movement), trimming the part
              of the planned geometry already behind him. Off the
@@ -4840,7 +4939,7 @@
                 .map(function(id){ return pinById(id); }).filter(Boolean));
             }
             if(linePts && linePts.length > 1)
-              delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
+              delRouteLine.setLatLngs(hkSmoothLinePts(linePts).map(function(p){ return [p.lat, p.lng]; })); /* v10.41 smooth */
           }
           if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
@@ -4926,7 +5025,7 @@
         function schedulePendingDone(){
           if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
           if(!delPendingActive()){ renderPendingDone(); return; }
-          var remain = delRun.pendingDone.closeAt - Date.now();
+          var remain = 0; /* v10.41 legacy 10-min hold: complete now, never wait */
           if(remain <= 0){
             /* live vars must exist before completing (load order) */
             if(typeof delLiveTokens === 'undefined' || !delLiveTokens){
@@ -4941,16 +5040,10 @@
           renderPendingDone();
         }
         function delStartArrivalHold(){
+          /* v10.41 Jahid: reach location = pin deletes at once +
+             Delivery Done automatic. 10-min hold abolished. */
           if(!delRun || !delRun.orderIds.length) return false;
-          if(delPendingActive()){ schedulePendingDone(); return true; }
-          var curId = delRun.orderIds[delRun.idx];
-          var cur = pinById(curId);
-          var now = Date.now();
-          delRun.pendingDone = { pinId: curId, arrivedAt: now, closeAt: now + HK_ARRIVAL_HOLD_MS };
-          saveDelRun();
-          schedulePendingDone();
-          renderDelivery();
-          if(cur) speakOutText(fmt(T('delArrivedAt'), { name: cur.name }));
+          delDoneCurrent(true);
           return true;
         }
         function delDoneCurrent(autoArg){
@@ -5053,7 +5146,7 @@
           if(!cur) return;
           if(Math.abs(navDest.lat - cur.lat) > 1e-7 || Math.abs(navDest.lng - cur.lng) > 1e-7) return;
           recordDeliveryLeg(cur);
-          delStartArrivalHold(); /* v4.4: pin/done wait 10 min, manual Done closes earlier */
+          delStartArrivalHold(); /* v10.41 reach = pin delete + Delivery Done now */
         }
         function delStopRun(){
           if(delPendingTimer){ clearTimeout(delPendingTimer); delPendingTimer = null; }
@@ -6591,7 +6684,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=129&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=130&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
