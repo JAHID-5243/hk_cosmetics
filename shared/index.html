@@ -3098,8 +3098,8 @@
           return fmt(tt(s.km ? 'navInKm' : 'navInMeters'),
                      { d: s.n, dir: navStepLabel(stp, dict) });
         }
-        function navVoiceBandFor(d){
-          return d <= 50 ? 4 : d <= 220 ? 3 : d <= 550 ? 2 : d <= 1000 ? 1 : d <= 3000 ? 0 : -1;
+        function navVoiceBandFor(d){ /* v10.24 Jahid: 400m, then 200m, then now */
+          return d <= 60 ? 4 : d <= 220 ? 3 : d <= 450 ? 2 : d <= 1100 ? 1 : d <= 3200 ? 0 : -1;
         }
         /* v10.23 Google-like start speech: total distance, time,
            first turn with distance, then the turn after it
@@ -3139,7 +3139,7 @@
           if(band < 0) return;
           if(navVoiceBand[idx] != null && navVoiceBand[idx] >= band) return;
           navVoiceBand[idx] = band;
-          if(band === 3){
+          if(band === 4){ /* v10.24 now only at the turn; 200m speaks distance */
             if(((stp && stp.maneuver) || {}).type === 'arrive') return;
             speakNavPair(fmt(T('navNow'), { dir: navStepLabel(stp) }),
                          fmt(I18N.en.navNow, { dir: navStepLabel(stp, I18N.en) }));
@@ -3235,7 +3235,7 @@
             navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
-              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 7, opacity: 1 } /* v10.22 blue solid over red/yellow jam, no dots */).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 4, opacity: 1 } /* v10.24 thin blue on road */).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -3755,7 +3755,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=109&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=111&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4267,8 +4267,8 @@
             if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#1a73e8', weight: 6, opacity: 0.9 } /* v10.22 fallback solid blue */
-              : { color: '#1a73e8', weight: 7, opacity: 1 } /* v10.22 blue solid over red/yellow jam, no dots */).addTo(leafletMap);
+              ? { color: '#1a73e8', weight: 4, opacity: 0.9 } /* v10.24 thin */
+              : { color: '#1a73e8', weight: 4, opacity: 1 } /* v10.24 thin blue on road */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -4429,6 +4429,52 @@
           }
           return { order: order, legs: legs, totalDistance: totalD, totalDuration: totalT };
         }
+        /* v10.24 delivery voice: Google-like right/left/roundabout
+           on the delivery run itself (before, voice only existed in
+           Navigate, so a delivery drive was silent). Bands 400m,
+           200m, now. Band memory keyed by maneuver place, so a
+           re-plan never repeats the same announcement. */
+        var delVoiceSteps = [], delVoiceIdx = 1, delVoiceBand = {};
+        function delVoiceSet(steps, speakStart, legDist, legDur){
+          delVoiceSteps = steps || []; delVoiceIdx = delVoiceSteps.length > 1 ? 1 : 0;
+          if(!speakStart || navLive || delVoiceSteps.length < 2) return;
+          var fd = delVoiceSteps[0].distance || 0;
+          var tot = fmt(I18N.en.navSummary, { d: fmtDist(legDist || 0), m: fmtDur(Math.max(1, Math.round((legDur || 0) / 60))) });
+          speakNavPair(tot + '. ' + navVoiceInstruction(delVoiceSteps[1], fd, I18N.en),
+                       tot + '. ' + navVoiceInstruction(delVoiceSteps[1], fd, I18N.en));
+          var loc = delVoiceSteps[1].maneuver.location;
+          if(loc) delVoiceBand[loc[1].toFixed(5) + ',' + loc[0].toFixed(5)] = navVoiceBandFor(fd);
+        }
+        function delVoiceOnFix(me){
+          if(navLive || !delVoiceSteps.length || delVoiceIdx >= delVoiceSteps.length) return;
+          var stp = delVoiceSteps[delVoiceIdx];
+          var loc = stp.maneuver && stp.maneuver.location;
+          if(!loc) return;
+          var d = navDistM(me, { lat: loc[1], lng: loc[0] });
+          var key = loc[1].toFixed(5) + ',' + loc[0].toFixed(5);
+          var band = navVoiceBandFor(d);
+          if(band >= 0 && (delVoiceBand[key] == null || delVoiceBand[key] < band)){
+            delVoiceBand[key] = band;
+            if(band === 4){
+              if(stp.maneuver.type !== 'arrive')
+                speakNavPair(fmt(I18N.en.navNow, { dir: navStepLabel(stp, I18N.en) }),
+                             fmt(I18N.en.navNow, { dir: navStepLabel(stp, I18N.en) }));
+            } else {
+              speakNavPair(navVoiceInstruction(stp, d, I18N.en),
+                           navVoiceInstruction(stp, d, I18N.en));
+            }
+          }
+          if(d <= 40 && delVoiceIdx < delVoiceSteps.length - 1){
+            delVoiceIdx++;
+            var nxt = delVoiceSteps[delVoiceIdx], nl = nxt.maneuver && nxt.maneuver.location;
+            if(nl && nxt.maneuver.type !== 'arrive'){
+              var nd = navDistM(me, { lat: nl[1], lng: nl[0] });
+              delVoiceBand[nl[1].toFixed(5) + ',' + nl[0].toFixed(5)] = navVoiceBandFor(nd);
+              speakNavPair(navVoiceInstruction(nxt, nd, I18N.en),
+                           navVoiceInstruction(nxt, nd, I18N.en));
+            }
+          }
+        }
         function applyDelPlan(start, plan){
           delRun = {
             orderIds: plan.order.map(function(p){ return p.id; }),
@@ -4460,6 +4506,7 @@
           renderDelivery();
           if(typeof hkNavActivate === 'function') hkNavActivate();
           agentNote('agentPlanned', { n: delRun.totalStops, name: (pinById(delRun.orderIds[0]) || {}).name || '' });
+          delVoiceSet(plan.voiceSteps, true, (plan.legs[0] || {}).distance, (plan.legs[0] || {}).duration); /* v10.24 */
         }
         /* v4.8: one planning engine for the first plan AND every live
            re-plan — OSRM Trip from a given start over a given stop
@@ -4476,7 +4523,7 @@
             }
             var coords = [start].concat(stops).map(function(p){ return p.lng + ',' + p.lat; }).join(';');
             var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
-              '?source=first&roundtrip=false&geometries=geojson&overview=simplified&steps=false'; /* v10.21 simplified = line back fast */
+              '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=true'; /* v10.24 steps=true: delivery voice right/left/roundabout */
             var tripAbort = null;
             try{ tripAbort = new AbortController();
                  setTimeout(function(){ try{ tripAbort.abort(); }catch(e){} }, 6000);
@@ -4493,7 +4540,12 @@
                 var legs = (trip.legs || []).map(function(l){ return { distance: l.distance || 0, duration: l.duration || 0 }; });
                 while(legs.length < order.length) legs.push({ distance: 0, duration: 0 });
                 var geom = ((trip.geometry && trip.geometry.coordinates) || []).map(function(c){ return { lat: c[1], lng: c[0] }; });
-                resolve({ order: order, legs: legs, totalDistance: trip.distance || 0, totalDuration: trip.duration || 0, fallback: false, geometry: geom });
+                var vsteps = (((trip.legs || [])[0] || {}).steps || []).map(function(st){
+                  return { name: st.name || '', distance: st.distance || 0,
+                    maneuver: { type: (st.maneuver || {}).type || '', modifier: (st.maneuver || {}).modifier || '',
+                      exit: (st.maneuver || {}).exit || null, location: (st.maneuver || {}).location || null } };
+                });
+                resolve({ order: order, legs: legs, totalDistance: trip.distance || 0, totalDuration: trip.duration || 0, fallback: false, geometry: geom, voiceSteps: vsteps });
               })
               .catch(function(){
                 var nn = nnOrder(start, stops);
@@ -4618,6 +4670,7 @@
             delRun.fallback = plan.fallback;
             delRun.startPos = { lat: pos.lat, lng: pos.lng };
             delRun.geometry = plan.geometry; delRun._lineIdx = 0; /* v10.5 */
+            if(!emergId) delVoiceSet(plan.voiceSteps, false); /* v10.24 */
             delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
             delRun.lastReplanTs = Date.now();
             saveDelRun();
@@ -4644,6 +4697,7 @@
              also expires the arrival hold on time. */
           if(delPendingActive() && Date.now() >= delRun.pendingDone.closeAt){ delDoneCurrent(true); return; }
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          delVoiceOnFix(me); /* v10.24 */
           var cur = pinById(delRun.orderIds[delRun.idx]);
           if(cur){
             if(navDistM(me, cur) <= 75){
@@ -4678,7 +4732,7 @@
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
               delRun._lineIdx = bestI; delRun._offD = bestD; /* v10.19 */
-              linePts = [me].concat(g.slice(bestI));
+              linePts = (bestD <= 60 ? [] : [me]).concat(g.slice(bestI)); /* v10.24 start on road, no shake */
             } else {
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
@@ -6110,6 +6164,8 @@
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){
           hkNavSetMode('follow');
+          hkNavUserZoom = 16.8; /* v10.24 dot tap: ~200-300m on van, map moves with van */
+          hkNavApplyCamera(true);
           if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
         /* Google live traffic: this app page runs from file://, so
@@ -6182,7 +6238,7 @@
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
               delRun._lineIdx = bestI;
-              pts = [me].concat(g.slice(bestI));
+              pts = (bestD <= 60 ? [] : [me]).concat(g.slice(bestI)); /* v10.24 jam line starts on road, no shake */
               out.fallback = !!delRun.fallback;
             } else {
               pts = [me].concat(ids.slice(idx).map(function(id){
@@ -6336,7 +6392,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=109&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=111&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
