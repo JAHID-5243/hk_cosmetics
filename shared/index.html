@@ -375,7 +375,7 @@
       .hk-search-place{pointer-events:none!important;}
       .maplibregl-marker{transition:none !important;}
       .hk-marker .hk-default-pin{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));}
-      .maplibregl-popup-content{border-radius:14px;padding:14px;font-family:inherit;font-size:1rem;}
+      .maplibregl-popup-content{border-radius:12px;padding:9px;font-family:inherit;font-size:.92rem;max-width:min(260px,78vw);} /* v10.16 pin box small */
       .maplibregl-popup-close-button{font-size:1.3rem;padding:2px 8px;}
       #mapFallback{display:none;}
       #mapFallback img{width:100%;height:auto;display:block;}
@@ -1485,7 +1485,7 @@
           if(!this.map || !this.popupHtml) return this;
           var map = this.map;
           map.closePopup();
-          var popup = new maplibregl.Popup({ closeButton: true, maxWidth: '320px', offset: 24 })
+          var popup = new maplibregl.Popup({ closeButton: true, maxWidth: '260px', offset: 18 }) /* v10.16 pin box small */
             .setLngLat([this.latlng.lng, this.latlng.lat])
             .setHTML(this.popupHtml)
             .addTo(map.gl);
@@ -1629,7 +1629,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 104;
+      var APP_VERSION_CODE = 105;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2579,17 +2579,17 @@
           var fallbackLabel = (opts && opts.fallbackLabel) || '';
           if(!draftMarker){ draftMarker = L.marker(latlng).addTo(leafletMap); }
           else { draftMarker.setLatLng(latlng); }
-          var html = '<div style="min-width:180px;">' +
-            '<div style="font-weight:700;margin-bottom:6px;">' + T('pinNewTitle') + '</div>' +
-            '<div id="pinLookupMsg" style="font-size:.88rem;color:#555;margin-bottom:6px;">' + T('pinLookingUp') + '</div>' +
-            '<input id="pinNameInput" type="text" placeholder="' + T('pinNamePlaceholder') + '" style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #bbb;border-radius:8px;font-size:1rem;" />' +
+          var html = '<div style="width:min(230px,72vw);">' + /* v10.16 pin box small, map stays visible */
+            '<div style="font-weight:700;margin-bottom:4px;">' + T('pinNewTitle') + '</div>' +
+            '<div id="pinLookupMsg" style="font-size:.82rem;color:#555;margin-bottom:4px;">' + T('pinLookingUp') + '</div>' +
+            '<input id="pinNameInput" type="text" placeholder="' + T('pinNamePlaceholder') + '" style="width:100%;box-sizing:border-box;padding:6px;border:1px solid #bbb;border-radius:8px;font-size:16px;" />' +
             '<div id="pinFormMsg" style="color:#b03a2e;font-size:.85rem;margin-top:4px;"></div>' +
-            '<div style="margin-top:8px;display:flex;gap:8px;">' +
-            '<button type="button" id="pinSaveBtn" style="flex:1;padding:9px;border:none;border-radius:8px;background:#0b5fa5;color:#fff;font-weight:700;">' + T('pinSave') + '</button>' +
-            '<button type="button" id="pinCancelBtn" style="flex:1;padding:9px;border:1px solid #bbb;border-radius:8px;background:#fff;">' + T('pinCancel') + '</button>' +
+            '<div style="margin-top:6px;display:flex;gap:6px;">' +
+            '<button type="button" id="pinSaveBtn" style="flex:1;padding:7px;min-height:40px;border:none;border-radius:8px;background:#0b5fa5;color:#fff;font-weight:700;">' + T('pinSave') + '</button>' +
+            '<button type="button" id="pinCancelBtn" style="flex:1;padding:7px;min-height:40px;border:1px solid #bbb;border-radius:8px;background:#fff;">' + T('pinCancel') + '</button>' +
             '</div>' +
-            '<div style="margin-top:8px;">' +
-            '<button type="button" id="pinNavBtn" style="width:100%;padding:9px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button>' +
+            '<div style="margin-top:6px;">' +
+            '<button type="button" id="pinNavBtn" style="width:100%;padding:7px;min-height:40px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-weight:700;">' + T('pinNavigate') + '</button>' +
             '</div></div>';
           draftMarker.bindPopup(html).openPopup();
           if(fallbackLabel){
@@ -3666,7 +3666,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=108&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=109&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -6220,15 +6220,14 @@
           mapFullBtn.textContent=on?'✕':'⛶';
           mapFullBtn.setAttribute('aria-pressed',on?'true':'false');
           try{ if(on&&wrap.requestFullscreen) wrap.requestFullscreen().catch(function(){}); else if(!on&&document.fullscreenElement) document.exitFullscreen(); }catch(e){}
-          /* fullscreen = follow van again (base + traffic iframe) */
-          try{ if(typeof hkNavSetMode==='function') hkNavSetMode('follow'); }catch(e){}
-          setTimeout(function(){try{if(leafletMap)leafletMap.invalidateSize();}catch(e){} try{sendTrafficRecenter();}catch(e){}},120);
+          /* v10.16 fullscreen = resize only; manual map stays until live/dot tap */
+          setTimeout(function(){try{if(leafletMap)leafletMap.invalidateSize();}catch(e){} try{ if(typeof hkNavMode==='undefined' || hkNavMode!=='free') sendTrafficRecenter(); }catch(e){}},120);
         });
         if(trafficBtn && trafficFrame) trafficBtn.addEventListener('click', function(){
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=108&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=109&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
