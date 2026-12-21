@@ -581,7 +581,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
-                <button type="button" id="mapVoiceBtn" aria-label="Voice direction off" aria-pressed="false" title="Voice: OFF">🔇</button><!-- v10.18: speaker on the map, OFF for all drivers by default -->
+                <button type="button" id="mapVoiceBtn" aria-label="Voice direction on" aria-pressed="true" title="Voice: ON">🔊</button><!-- v10.19: speaker ON by default; only dong is off -->
                 <button type="button" id="mapFullBtn" aria-label="Full screen map" aria-pressed="false">⛶</button>
                 <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
@@ -605,7 +605,7 @@
                   <button type="button" class="btn-amber" id="navStartBtn" data-i18n="navStart" style="display:none;">▶ Start navigation</button>
                   <button type="button" class="btn-amber" id="navStopBtn" data-i18n="navStop" style="display:none;">⏹ Stop</button>
                   <button type="button" class="btn-amber" id="navSpeakBtn" data-i18n="speakBtn">🔊 Hear it</button>
-                  <button type="button" class="btn-amber" id="navVoiceBtn" aria-pressed="true">🔇 Voice: OFF</button>
+                  <button type="button" class="btn-amber" id="navVoiceBtn" aria-pressed="false">🔊 Voice: ON</button>
                   <button type="button" class="link-btn" id="navCloseBtn" data-i18n="navClose">✖ Close route</button>
                 </div>
               </div>
@@ -1632,7 +1632,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 107;
+      var APP_VERSION_CODE = 108;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3015,8 +3015,9 @@
            the app only (hk_nav_voice_muted), never the phone. If the
            app language has no TTS voice on this phone, the same
            instruction is spoken in English instead of silence. */
-        var navVoiceMuted = true; /* v10.17: app sound OFF for all drivers by default; speaker tap = this session only */
-        try{ localStorage.setItem('hk_nav_voice_muted','1'); }catch(e){}
+        var navVoiceMuted = false; /* v10.19: Jahid - only dong off, speaker voice ON by default */
+        try{ navVoiceMuted = localStorage.getItem('hk_nav_voice_muted_v19') === '1'; }catch(e){}
+        var navLastMe = null; /* v10.19: speak current direction the moment speaker turns ON */
         var navVoiceBand = {};
         function renderNavVoiceBtn(){
           var b = document.getElementById('navVoiceBtn');
@@ -3036,10 +3037,20 @@
         }
         function toggleNavVoice(){
           navVoiceMuted = !navVoiceMuted;
-          /* v10.17: never persist voice ON - session only */ try{ localStorage.setItem('hk_nav_voice_muted','1'); }catch(e){}
+          try{ localStorage.setItem('hk_nav_voice_muted_v19', navVoiceMuted ? '1' : '0'); }catch(e){}
           renderNavVoiceBtn();
           if(navVoiceMuted) cancelNavSpeech();
-          else speakOutText(T('navVoiceOn'));
+          else if(navSteps.length && navStepIdx < navSteps.length){
+            /* v10.19: direction NOW, not silence until next band */
+            var stp0 = navSteps[navStepIdx];
+            var loc0 = (stp0.maneuver && stp0.maneuver.location)
+              ? { lng: stp0.maneuver.location[0], lat: stp0.maneuver.location[1] } : navDest;
+            var d0 = (navLastMe && loc0) ? navDistM(navLastMe, loc0)
+                     : ((navSteps[0] && navSteps[0].distance) || 0);
+            navVoiceBand[navStepIdx] = navVoiceBandFor(d0);
+            speakNavPair(navVoiceInstruction(stp0, d0),
+                         navVoiceInstruction(stp0, d0, I18N.en));
+          } else speakOutText(T('navVoiceOn'));
         }
         function cancelNavSpeech(){
           try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
@@ -3074,6 +3085,7 @@
           return d <= 50 ? 3 : d <= 220 ? 2 : d <= 1000 ? 1 : d <= 3000 ? 0 : -1;
         }
         function navVoiceAnnounce(idx, stp, d){
+          if(navVoiceMuted) return; /* v10.19: muted must not eat the announcement */
           var band = navVoiceBandFor(d);
           if(band < 0) return;
           if(navVoiceBand[idx] != null && navVoiceBand[idx] >= band) return;
@@ -3132,13 +3144,18 @@
             fetchRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, dest, false);
           }, function(){ setNavMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
         }
+        var navRouteSeq = 0, navRouteBusy = false, navRouteAt = 0;
         function fetchRoute(from, to, isRecalc){
+          if(isRecalc && navRouteBusy) return; /* v10.19: one reroute at a time */
+          var seq = ++navRouteSeq; navRouteBusy = true; navRouteAt = Date.now();
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
-            '?overview=full&geometries=geojson&steps=true&alternatives=1' /* v10.4 data */;
+            '?overview=full&geometries=geojson&steps=true&alternatives=' + (isRecalc ? '0' : '1'); /* v10.19: recalc light = line changes fast */
           fetch(url)
             .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function(j){
+              if(seq !== navRouteSeq) return; /* v10.19: stale answer never overwrites newer line */
+              navRouteBusy = false;
               if(!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error('no route');
               renderRoute(j.routes);
               if(isRecalc){
@@ -3151,7 +3168,7 @@
                 }
               }
             })
-            .catch(function(){ if(!isRecalc) setNavMsg(T('navError')); });
+            .catch(function(){ if(seq === navRouteSeq) navRouteBusy = false; if(!isRecalc) setNavMsg(T('navError')); });
         }
         function renderRoute(routes){
           var route = routes[0], altRoute = routes[1] || null;
@@ -3271,6 +3288,7 @@
           if(!navLive) return;
           if(typeof liveFeedFix === 'function') pos = liveFeedFix(pos) || pos;
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          navLastMe = me;
           if(leafletMap){
             if(!navMarker){
               navMarker = L.marker([me.lat, me.lng], { icon: posMarkerIcon(), zIndexOffset: 1000, interactive: false }).addTo(leafletMap);
@@ -3298,9 +3316,9 @@
             finishArrival();
             return;
           }
-          if(distToRouteM(me) > 60){
+          if(distToRouteM(me) > 45){
             navOffRouteCount++;
-            if(navOffRouteCount >= 3 && navDest){
+            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 5000){ /* v10.19 fast reroute */
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -4599,8 +4617,8 @@
                 for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
-              delRun._lineIdx = bestI;
-              linePts = (bestD <= 150) ? [me].concat(g.slice(bestI)) : [me].concat(g.slice(bestI));
+              delRun._lineIdx = bestI; delRun._offD = bestD; /* v10.19 */
+              linePts = [me].concat(g.slice(bestI));
             } else {
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
@@ -4609,7 +4627,13 @@
               delRouteLine.setLatLngs(linePts.map(function(p){ return [p.lat, p.lng]; }));
           }
           if(!navLive && delRun.planAnchor && !delPendingActive()){
-            if(navDistM(me, delRun.planAnchor) > 700 && (Date.now() - (delRun.lastReplanTs || 0)) >= 120000 /* v10.4 data: replan less */){
+            /* v10.19 fast line: off planned road >60m twice, or 300m
+               from anchor; max one replan / 15s (was 700m + 120s) */
+            if(delRun._offD != null && delRun._offD > 60) delRun._offN = (delRun._offN || 0) + 1;
+            else delRun._offN = 0;
+            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 300) &&
+               (Date.now() - (delRun.lastReplanTs || 0)) >= 15000){
+              delRun._offN = 0;
               delReplan(me);
             }
           }
