@@ -21,8 +21,8 @@ android {
         applicationId "com.hongkongcosmetics.delivery"
         minSdk 24
         targetSdk 34
-        versionCode 114
-        versionName "10.25"
+        versionCode 115
+        versionName "10.26"
     }
 
     buildTypes {
