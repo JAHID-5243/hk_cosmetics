@@ -1417,7 +1417,7 @@
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
             } else {
-              var w = Math.max(0.2, Math.min(0.45, dtFix/(dtFix+1800))); /* v10.25 gentler velocity: no surge/stop */
+              var w = Math.max(0.15, Math.min(0.35, dtFix/(dtFix+2400))); /* v10.33 gentler velocity: van no shake */
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*(1-w)+iv.lat*w, lng:this._drVel.lng*(1-w)+iv.lng*w }
                 : iv;
@@ -1453,7 +1453,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 420; /* v10.27 spring tracks constant speed: no shake, no stop-start lag */
+          var tau = 500; /* v10.33 spring gentler: van smooth, no shake */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1638,7 +1638,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 121; /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 122; /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3199,14 +3199,14 @@
             fetchRoute({ lat: pos.coords.latitude, lng: pos.coords.longitude }, dest, false);
           }, function(){ setNavMsg(T('navGeoError')); }, { timeout: 15000, maximumAge: 60000 });
         }
-        var navRouteSeq = 0, navRouteBusy = false, navRouteAt = 0;
+        var navRouteSeq = 0, navRouteBusy = false, navRouteAt = 0, navRecalcPending = null;
         function fetchRoute(from, to, isRecalc){
-          if(isRecalc && navRouteBusy) return; /* v10.19: one reroute at a time */
+          if(isRecalc && navRouteBusy){ navRecalcPending = { from: from, to: to }; return; } /* v10.33 queue, never drop: line stuck on old road */
           var seq = ++navRouteSeq; navRouteBusy = true; navRouteAt = Date.now();
           var navAbort = null;
           try{ navAbort = new AbortController();
-               setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, 6000);
-          }catch(e){} /* v10.21: hung OSRM must not block reroute forever */
+               setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, isRecalc ? 3500 : 6000);
+          }catch(e){} /* v10.33 recalc abort faster: line not stuck */
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
             '?overview=full&geometries=geojson&steps=true&alternatives=' + (isRecalc ? '0' : '1'); /* v10.19: recalc light = line changes fast */
@@ -3227,7 +3227,8 @@
                 }
               }
             })
-            .catch(function(){ if(seq === navRouteSeq) navRouteBusy = false; if(!isRecalc) setNavMsg(T('navError')); });
+            .catch(function(){ if(seq === navRouteSeq) navRouteBusy = false; if(!isRecalc) setNavMsg(T('navError')); })
+            .then(function(){ /* v10.33 run queued recalc from freshest pos */ if(navRecalcPending && navDest){ var _p = navRecalcPending; navRecalcPending = null; fetchRoute(navLastMe || _p.from, navDest, true); } });
         }
         function renderRoute(routes){
           var route = routes[0], altRoute = routes[1] || null;
@@ -3389,7 +3390,7 @@
           }
           if(distToRouteM(me) > 25){ /* v10.28 other road: line changes fast */
             navOffRouteCount++;
-            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 2000){ /* v10.28 faster reroute */
+            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 700){ /* v10.33 road change: line changes at once, not stuck */
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -3762,7 +3763,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=121&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=122&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4784,8 +4785,8 @@
                from anchor; max one replan / 15s (was 700m + 120s) */
             if(delRun._offD != null && delRun._offD > 25) delRun._offN = (delRun._offN || 0) + 1; /* v10.28 */
             else delRun._offN = 0;
-            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 150) &&
-               (Date.now() - (delRun.lastReplanTs || 0)) >= 4000){ /* v10.28 other road: line changes fast */
+            if(delRun._offN >= 2 || (navDistM(me, delRun.planAnchor) > 150 &&
+               (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)){ /* v10.33 true road change bypasses 4s cap: line was stuck, then perfect */
               delRun._offN = 0;
               delReplan(me);
             }
@@ -5916,12 +5917,13 @@
         var z;
         /* v10.27 Jahid: 300-500m road ahead always (MapLibre zoom
            ~ Google-1). Was 12.7-14.6 = kilometres ahead, map looked stuck. */
-        if(kmh < 15) z = 16.2;
-        else if(kmh < 40) z = 16.0;
-        else if(kmh < 70) z = 15.7;
-        else z = 15.4;
+        /* v10.33 Jahid: a bit zoom-in, ~400m ahead on screen */
+        if(kmh < 15) z = 16.4;
+        else if(kmh < 40) z = 16.2;
+        else if(kmh < 70) z = 15.9;
+        else z = 15.6;
         if(typeof distToNextM === 'number' && isFinite(distToNextM) && distToNextM < 250)
-          z = Math.max(z, 16.2);
+          z = Math.max(z, 16.4);
         return z;
       }
       function hkNavActive(){
@@ -6038,11 +6040,11 @@
            right/left/roundabout, then back in on the van after. */
         var turnD = (typeof hkTurnDistM === 'function') ? hkTurnDistM(hkNavLastPos) : null;
         if(turnD != null && turnD <= 350 && turnD > 35) baseZoom = Math.max(14.8, baseZoom - 1.0); /* v10.27 turn zoom out, back after */
-        baseZoom = Math.max(14.8, Math.min(16.4, baseZoom)); /* v10.27 hand zoom clamp: 300-500m ahead band, follow/map keep moving */
+        baseZoom = Math.max(14.8, Math.min(16.6, baseZoom)); /* v10.33 400m ahead band */
         hkNavCamTarget = (hkNavMode === 'follow')
           ? { zoom: baseZoom,
               bearing: (hkNavHeading == null ? 0 : hkNavHeading), pitch: 20, paddingTop: Math.round(h * 0.44) }
-          : { zoom: Math.min(baseZoom, 16.2), /* v10.27 north follow same ahead band */
+          : { zoom: Math.min(baseZoom, 16.4), /* v10.33 north same 400m band */
               bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44) };
         if(!instant) return; /* v10.5 glide frames drive camera; no per-fix ease restart */
         hkNavZoomSm = hkNavCamTarget.zoom; hkNavBearingSm = hkNavCamTarget.bearing;
@@ -6058,7 +6060,7 @@
         } else {
           leafletMap.hkEaseCamera({
             lat: hkNavLastPos.lat, lng: hkNavLastPos.lng,
-            zoom: Math.min(baseZoom, 16.2), /* v10.27 north follow same ahead band */
+            zoom: Math.min(baseZoom, 16.4), /* v10.33 north same 400m band */
             bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44), /* v10.3 lower-third even north */
             duration: instant ? 600 : 900, linear: true
           });
@@ -6213,7 +6215,7 @@
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){
           hkNavSetMode('follow');
-          hkNavUserZoom = 16.1; /* v10.27 dot tap: 300-500m ahead on van, map moves/rotates with van */
+          hkNavUserZoom = 16.2; /* v10.33 dot tap: ~400m ahead on van */
           hkNavApplyCamera(true);
           if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
@@ -6527,7 +6529,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=121&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=122&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
