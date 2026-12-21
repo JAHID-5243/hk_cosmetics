@@ -369,7 +369,9 @@
       #recenterBtn{display:none;background:#1a73e8;color:#fff;font-size:1.2rem;}
       #trafficFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:40;display:none;background:#e8e4e6;touch-action:none;overscroll-behavior:none;}
       .map-wrap.traffic-on .map-search,.map-wrap.traffic-on #mapZoomCtl,.map-wrap.traffic-on #followToggleBtn,.map-wrap.traffic-on #recenterBtn,.map-wrap.traffic-on #speedPill,.map-wrap.traffic-on #osmMap .hk-marker,.map-wrap.traffic-on #osmMap .maplibregl-marker,.map-wrap.traffic-on #osmMap .maplibregl-popup,.map-wrap.traffic-on #osmMap .maplibregl-ctrl{display:none!important;}
-      .map-wrap.traffic-on #mapNavCtl{display:none!important;} /* fs/X live in traffic iframe serial stack: no duplicate, no overlap */
+      .map-wrap.traffic-on #mapNavCtl{z-index:45;} /* v10.18: above jam iframe (z40) so the speaker stays visible/usable in jam view too */
+      .map-wrap.traffic-on #mapNavCtl button{display:none!important;} /* fs/X etc live in traffic iframe serial stack: no duplicate, no overlap */
+      .map-wrap.traffic-on #mapNavCtl #mapVoiceBtn{display:block!important;} /* v10.18: only the speaker stays, bottom-right corner of the jam map */
       #trafficFrame.hk-show{display:block;}
       .hk-marker{position:absolute;left:0;top:0;will-change:transform;transition:none;background:none;border:none;cursor:pointer;}
       .hk-search-place{pointer-events:none!important;}
@@ -579,6 +581,7 @@
                 <button type="button" id="zoomOutBtn" aria-label="Zoom out">−</button>
               </div>
               <div class="map-ctl" id="mapNavCtl">
+                <button type="button" id="mapVoiceBtn" aria-label="Voice direction off" aria-pressed="false" title="Voice: OFF">🔇</button><!-- v10.18: speaker on the map, OFF for all drivers by default -->
                 <button type="button" id="mapFullBtn" aria-label="Full screen map" aria-pressed="false">⛶</button>
                 <button type="button" id="trafficBtn" aria-label="Google live traffic" aria-pressed="false">🚦</button>
                 <button type="button" id="followToggleBtn" aria-label="Follow / north">🧭</button>
@@ -602,7 +605,7 @@
                   <button type="button" class="btn-amber" id="navStartBtn" data-i18n="navStart" style="display:none;">▶ Start navigation</button>
                   <button type="button" class="btn-amber" id="navStopBtn" data-i18n="navStop" style="display:none;">⏹ Stop</button>
                   <button type="button" class="btn-amber" id="navSpeakBtn" data-i18n="speakBtn">🔊 Hear it</button>
-                  <button type="button" class="btn-amber" id="navVoiceBtn" aria-pressed="false">🔊 Voice: ON</button>
+                  <button type="button" class="btn-amber" id="navVoiceBtn" aria-pressed="true">🔇 Voice: OFF</button>
                   <button type="button" class="link-btn" id="navCloseBtn" data-i18n="navClose">✖ Close route</button>
                 </div>
               </div>
@@ -1629,7 +1632,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 106;
+      var APP_VERSION_CODE = 107;
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3021,6 +3024,22 @@
             b.textContent = T(navVoiceMuted ? 'navVoiceOff' : 'navVoiceOn');
             b.setAttribute('aria-pressed', navVoiceMuted ? 'true' : 'false');
           }
+          /* v10.18: map speaker mirrors the same state */
+          var m = document.getElementById('mapVoiceBtn');
+          if(m){
+            m.textContent = navVoiceMuted ? '🔇' : '🔊';
+            m.classList.toggle('ctl-on', !navVoiceMuted);
+            m.setAttribute('aria-pressed', navVoiceMuted ? 'false' : 'true');
+            m.setAttribute('aria-label', navVoiceMuted ? 'Voice direction off' : 'Voice direction on');
+            m.title = T(navVoiceMuted ? 'navVoiceOff' : 'navVoiceOn');
+          }
+        }
+        function toggleNavVoice(){
+          navVoiceMuted = !navVoiceMuted;
+          /* v10.17: never persist voice ON - session only */ try{ localStorage.setItem('hk_nav_voice_muted','1'); }catch(e){}
+          renderNavVoiceBtn();
+          if(navVoiceMuted) cancelNavSpeech();
+          else speakOutText(T('navVoiceOn'));
         }
         function cancelNavSpeech(){
           try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){}
@@ -3357,13 +3376,9 @@
           var cb = document.getElementById('navCloseBtn');
           if(cb) cb.addEventListener('click', closeRoute);
           var vb = document.getElementById('navVoiceBtn');
-          if(vb) vb.addEventListener('click', function(){
-            navVoiceMuted = !navVoiceMuted;
-            /* v10.17: never persist voice ON */ try{ localStorage.setItem('hk_nav_voice_muted','1'); }catch(e){}
-            renderNavVoiceBtn();
-            if(navVoiceMuted) cancelNavSpeech();
-            else speakOutText(T('navVoiceOn'));
-          });
+          if(vb) vb.addEventListener('click', toggleNavVoice);
+          var mvb = document.getElementById('mapVoiceBtn'); /* v10.18 speaker on map */
+          if(mvb) mvb.addEventListener('click', toggleNavVoice);
           renderNavVoiceBtn();
         })();
       /* ---------- shared locations: the agent auto-saves ----------
