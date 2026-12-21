@@ -1638,7 +1638,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 116; /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 117; /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3386,9 +3386,9 @@
             finishArrival();
             return;
           }
-          if(distToRouteM(me) > 35){
+          if(distToRouteM(me) > 25){ /* v10.28 other road: line changes fast */
             navOffRouteCount++;
-            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 3000){ /* v10.21 faster reroute */
+            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 2000){ /* v10.28 faster reroute */
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -4780,10 +4780,10 @@
           if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
                from anchor; max one replan / 15s (was 700m + 120s) */
-            if(delRun._offD != null && delRun._offD > 35) delRun._offN = (delRun._offN || 0) + 1;
+            if(delRun._offD != null && delRun._offD > 25) delRun._offN = (delRun._offN || 0) + 1; /* v10.28 */
             else delRun._offN = 0;
-            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 200) &&
-               (Date.now() - (delRun.lastReplanTs || 0)) >= 8000){ /* v10.21 line change fast */
+            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 150) &&
+               (Date.now() - (delRun.lastReplanTs || 0)) >= 4000){ /* v10.28 other road: line changes fast */
               delRun._offN = 0;
               delReplan(me);
             }
@@ -6277,7 +6277,21 @@
             } else if(typeof delStopIds !== 'undefined' && delStopIds.length){
               ids = delStopIds;
             }
-            if(!ids.length) return out;
+            if(!ids.length){
+              /* v10.28 Navigate line was missing on jam map:
+                 trafficRoute only sent delivery runs, so jam had
+                 NO line while free map showed it. Send nav route. */
+              if(typeof navDest !== 'undefined' && navDest &&
+                 typeof navRouteLatLngs !== 'undefined' && navRouteLatLngs.length > 1){
+                var _np = [me].concat(navRouteLatLngs);
+                if(_np.length > 400){ var _ns = Math.ceil(_np.length/400), _nl = [];
+                  for(var _ni=0;_ni<_np.length;_ni+=_ns) _nl.push(_np[_ni]);
+                  if(_nl[_nl.length-1] !== _np[_np.length-1]) _nl.push(_np[_np.length-1]); _np = _nl; }
+                out.route = _np.map(function(q){ return { lat: Math.round(q.lat*1e6)/1e6, lng: Math.round(q.lng*1e6)/1e6 }; });
+                out.stops = [{ lat: navDest.lat, lng: navDest.lng, n: 1, name: navDest.name || '', done: false }];
+              }
+              return out;
+            }
             ids.forEach(function(id, i){
               var q = (typeof pinById === 'function') ? pinById(id) : null;
               if(q) out.stops.push({ lat: q.lat, lng: q.lng, n: i + 1,
