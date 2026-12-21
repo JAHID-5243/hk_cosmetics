@@ -1638,7 +1638,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 119; /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 120; /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3761,7 +3761,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=119&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=120&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -6271,6 +6271,54 @@
           var out = { route: [], stops: [], fallback: false };
           try{
             var me = { lat: gps.lat, lng: gps.lng };
+            /* v10.31 Jahid: free map line আছে, Jam Map-এ নাই.
+               Mirror EXACTLY the line drawn on the free map
+               (delivery line first, else Navigate line) instead
+               of rebuilding it - reconstruction could return
+               empty (stale ids / throw) while free map showed
+               the line. Same route, always. */
+            var _mirror = null, _mirrorDel = false;
+            try{
+              if(typeof delRouteLine !== 'undefined' && delRouteLine &&
+                 typeof delRouteLine.getLatLngs === 'function'){
+                _mirror = delRouteLine.getLatLngs(); _mirrorDel = true;
+              }
+              if((!_mirror || _mirror.length < 2) &&
+                 typeof routeLine !== 'undefined' && routeLine &&
+                 typeof routeLine.getLatLngs === 'function'){
+                _mirror = routeLine.getLatLngs(); _mirrorDel = false;
+              }
+            }catch(e){ _mirror = null; }
+            if(_mirror && _mirror.length > 1){
+              var _pts = _mirror.map(function(q){
+                return { lat: Number(q.lat), lng: Number(q.lng) };
+              }).filter(function(q){ return isFinite(q.lat) && isFinite(q.lng); });
+              if(_pts.length > 1){
+                if(_pts.length > 400){
+                  var _st = Math.ceil(_pts.length / 400), _sl = [];
+                  for(var _i = 0; _i < _pts.length; _i += _st) _sl.push(_pts[_i]);
+                  if(_sl[_sl.length - 1] !== _pts[_pts.length - 1]) _sl.push(_pts[_pts.length - 1]);
+                  _pts = _sl;
+                }
+                out.route = _pts.map(function(q){
+                  return { lat: Math.round(q.lat * 1e6) / 1e6,
+                           lng: Math.round(q.lng * 1e6) / 1e6 };
+                });
+                if(_mirrorDel && typeof delRun !== 'undefined' && delRun && delRun.orderIds){
+                  var _idx = delRun.idx || 0;
+                  delRun.orderIds.forEach(function(id, i){
+                    var q = (typeof pinById === 'function') ? pinById(id) : null;
+                    if(q) out.stops.push({ lat: q.lat, lng: q.lng, n: i + 1,
+                      name: q.name || '', done: i < _idx });
+                  });
+                  out.fallback = !!delRun.fallback;
+                } else if(typeof navDest !== 'undefined' && navDest){
+                  out.stops = [{ lat: navDest.lat, lng: navDest.lng, n: 1,
+                    name: navDest.name || '', done: false }];
+                }
+                return out;
+              }
+            }
             var ids = [], idx = 0;
             if(typeof delRun !== 'undefined' && delRun && delRun.orderIds.length){
               ids = delRun.orderIds; idx = delRun.idx || 0;
@@ -6473,7 +6521,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=119&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=120&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
