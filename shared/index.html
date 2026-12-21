@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 131; /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 132; /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3189,6 +3189,7 @@
           if(routeLine && leafletMap){ leafletMap.removeLayer(routeLine); }
           if(altRouteLine && leafletMap){ leafletMap.removeLayer(altRouteLine); }
           routeLine = null; altRouteLine = null;
+          try{ if(!window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){} /* v10.43 cleared line must not resurrect on Jam from stale mirror */
         }
         function navigateTo(dest){
           stopLiveNav();
@@ -3248,6 +3249,7 @@
             .then(function(){ /* v10.33 run queued recalc from freshest pos */ if(navRecalcPending && navDest){ var _p = navRecalcPending; navRecalcPending = null; fetchRoute(navLastMe || _p.from, navDest, true); } });
         }
         function renderRoute(routes){
+          navLineCleared = false; /* v10.43 fresh road line landed */
           var route = routes[0], altRoute = routes[1] || null;
           clearRouteLines();
           if(leafletMap){
@@ -3379,11 +3381,13 @@
             }
           }
         }
+        var navOppAt = 0, navLineCleared = false; /* v10.43 heading-opposite instant reroute */
         var navIconCar = false;
         function onNavPosition(pos){
           if(!navLive) return;
           if(typeof liveFeedFix === 'function') pos = liveFeedFix(pos) || pos;
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          var _prevNavMe = navLastMe; /* v10.43 heading vector */
           navLastMe = me;
           if(leafletMap){
             if(!navMarker){
@@ -3417,8 +3421,9 @@
              for off-road distance above). Alt grey line is a
              false line once driving: remove it. */
           if(altRouteLine && leafletMap){ try{ leafletMap.removeLayer(altRouteLine); }catch(e){} altRouteLine = null; }
+          var _navOpp = false;
           if(routeLine && navRouteLatLngs.length > 1 && typeof routeLine.setLatLngs === 'function'){
-            var _kx = 111320 * Math.cos(me.lat * Math.PI / 180), _bd = Infinity, _bi = 0;
+            var _kx = 111320 * Math.cos(me.lat * Math.PI / 180), _bd = Infinity, _bi = 0, _btt = 0;
             for(var _i = 0; _i + 1 < navRouteLatLngs.length; _i++){
               var _a = navRouteLatLngs[_i], _b = navRouteLatLngs[_i + 1];
               var _ax = (_a.lng - me.lng) * _kx, _ay = (_a.lat - me.lat) * 111320;
@@ -3426,14 +3431,38 @@
               var _l2 = _ex * _ex + _ey * _ey;
               var _tt = _l2 ? Math.max(0, Math.min(1, -(_ax * _ex + _ay * _ey) / _l2)) : 0;
               var _d = Math.hypot(_ax + _ex * _tt, _ay + _ey * _tt);
-              if(_d < _bd){ _bd = _d; _bi = _i; }
+              if(_d < _bd){ _bd = _d; _bi = _i; _btt = _tt; }
             }
-            var _ahead = navRouteLatLngs.slice(_bi + 1);
-            if(_ahead.length) routeLine.setLatLngs((typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts([me].concat(_ahead)) : [me].concat(_ahead)).map(function(q){ return [q.lat, q.lng]; })); /* v10.41 smooth */
+            var _sa = navRouteLatLngs[_bi], _sb = navRouteLatLngs[Math.min(_bi + 1, navRouteLatLngs.length - 1)];
+            var _proj = { lat: _sa.lat + (_sb.lat - _sa.lat) * _btt, lng: _sa.lng + (_sb.lng - _sa.lng) * _btt };
+            /* v10.43 Jahid: van nose opposite the route direction
+               (other/ulta road) - old line is BEHIND him and
+               distance-to-route alone never fired on the same
+               road, so line changed late. Clear behind line
+               THIS fix, reroute nose-direction now. */
+            if(_prevNavMe && navDistM(me, _prevNavMe) >= 8){
+              var _mvx = (me.lng - _prevNavMe.lng) * _kx, _mvy = (me.lat - _prevNavMe.lat) * 111320;
+              var _rvx = (_sb.lng - _sa.lng) * _kx, _rvy = (_sb.lat - _sa.lat) * 111320;
+              var _ml = Math.hypot(_mvx, _mvy), _rl = Math.hypot(_rvx, _rvy);
+              if(_ml && _rl && (_mvx * _rvx + _mvy * _rvy) / (_ml * _rl) < -0.35) _navOpp = true;
+            }
+            if(_navOpp){
+              routeLine.setLatLngs([]);
+              try{ if(!window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){}
+              navLineCleared = true;
+              if(navDest && Date.now() - navOppAt > 3000){
+                navOppAt = Date.now();
+                speakNavPair(T('navRerouting'), I18N.en.navRerouting);
+                fetchRoute(me, navDest, true); /* line suddenly van-nose direction */
+              }
+            } else {
+              var _ahead = navRouteLatLngs.slice(_bi + 1);
+              if(_ahead.length) routeLine.setLatLngs((typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts([_bd < 60 ? _proj : me].concat(_ahead)) : [_bd < 60 ? _proj : me].concat(_ahead)).map(function(q){ return [q.lat, q.lng]; })); /* v10.41 smooth, v10.43 projection head, no behind point */
+            }
           }
           var _offM = distToRouteM(me);
           var _acc = (pos.coords && pos.coords.accuracy) || 0;
-          if(_offM > (_acc > 25 ? 40 : 15)){ /* v10.40 FIRST fix off road = reroute now, no 2-fix wait (poor GPS accuracy keeps 40m guard) */
+          if(!_navOpp && _offM > (_acc > 25 ? 40 : 15)){ /* v10.40 FIRST fix off road = reroute now, no 2-fix wait (poor GPS accuracy keeps 40m guard) */
             navOffRouteCount++;
             if(navDest){
               navOffRouteCount = 0;
@@ -3808,7 +3837,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=131&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=132&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4298,6 +4327,7 @@
         function clearDelRoute(){
           if(delRouteLine && leafletMap){ try{ leafletMap.removeLayer(delRouteLine); }catch(e){} }
           delRouteLine = null;
+          try{ if(window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){} /* v10.43 no leftover line resurrecting on Jam */
           delLineAnchorPos = null;
           if(leafletMap){ delNumMarkers.forEach(function(mk){ try{ leafletMap.removeLayer(mk); }catch(e){} }); }
           delNumMarkers = [];
@@ -4333,7 +4363,7 @@
           clearDelRoute();
           var pts = [];
           if(delRun.geometry && delRun.geometry.length > 1){ pts = delRun.geometry; }
-          else if(delRun.startPos){
+          else if(delRun.startPos && !delRun._awaitRoad){ /* v10.43 after done/promote: no straight diagonal through buildings while road replan lands */
             /* v4.8: the straight fallback also starts at the CURRENT
                position (startPos is moved by every re-plan) and runs
                only through the stops still ahead. */
@@ -4351,6 +4381,7 @@
               : { color: '#0a4fc4', weight: 7, opacity: 1, smoothFactor: 0, lineJoin: 'round', lineCap: 'round' } /* v10.40 smooth */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
+          if(pts.length <= 1){ try{ if(window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){} } /* v10.43 */
           delRun.orderIds.forEach(function(id, i){
             var p = pinById(id); if(!p) return;
             var icon = L.divIcon({ className: 'pin-wrap', html: '<div class="pin" style="background:#9333ea;">' + (i + 1) + '</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
@@ -4741,7 +4772,7 @@
            No.1 at once; rest renumber nearest-chain from it;
            line redrawn + road replan + nav retarget instantly.
            Emergency No.1 rule untouched. */
-        var delPromoId = null, delPromoCount = 0, delPromoAt = 0, delPrevMe = null;
+        var delPromoId = null, delPromoCount = 0, delPromoAt = 0, delPrevMe = null, delOppAt = 0; /* v10.43 */
         function delPromoteToFirst(id, me, quiet){
           var at = delRun.orderIds.indexOf(id);
           if(at <= delRun.idx) return false;
@@ -4756,7 +4787,7 @@
           delRun.legs = delRun.legs.slice(0, delRun.idx).concat(delSeqLegs(me, chain));
           delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
           delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
-          delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0;
+          delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; /* v10.43 */
           delRun.startPos = { lat: me.lat, lng: me.lng };
           delRun.planAnchor = { lat: me.lat, lng: me.lng };
           delPromoAt = Date.now(); delPromoId = null; delPromoCount = 0;
@@ -4775,24 +4806,30 @@
           if(!delRun || delPendingActive()) return;
           if(delRun.emergencyId && delRemainingIds().indexOf(delRun.emergencyId) !== -1) return;
           var ids = delRemainingIds(); if(ids.length < 2) return;
-          if(Date.now() - delPromoAt < 8000) return; /* no flip-flop */
           var curId = ids[0], cur = pinById(curId); if(!cur) return;
           var curD = navDistM(me, cur);
           var nearId = null, nearD = Infinity;
           ids.forEach(function(id){ var q = pinById(id); if(!q) return; var d = navDistM(me, q); if(d < nearD){ nearD = d; nearId = id; } });
-          var cand = null;
+          var cand = null, strong = false;
           if(nearId && nearId !== curId && nearD <= curD - 75 && nearD <= curD * 0.75) cand = nearId;
-          if(!cand && delPrevMe && navDistM(me, delPrevMe) >= 8){
+          if(delPrevMe && navDistM(me, delPrevMe) >= 8){
             var kx = 111320 * Math.cos(me.lat * Math.PI / 180);
             var vx = (me.lng - delPrevMe.lng) * kx, vy = (me.lat - delPrevMe.lat) * 111320;
             var vl = Math.hypot(vx, vy); vx /= vl; vy /= vl;
-            function align(q){ var ax = (q.lng - me.lng) * kx, ay = (q.lat - me.lat) * 111320; var al = Math.hypot(ax, ay); return al ? (ax * vx + ay * vy) / al : 0; }
-            if(align(cur) < 0.2){
-              var bestA = 0.75;
-              ids.slice(1).forEach(function(id){ var q = pinById(id); if(!q) return; var a = align(q); if(a > bestA && navDistM(me, q) < curD + 1500){ bestA = a; cand = id; } });
-            }
+            function align(q){ if(!q) return 0; var ax = (q.lng - me.lng) * kx, ay = (q.lat - me.lat) * 111320; var al = Math.hypot(ax, ay); return al ? (ax * vx + ay * vy) / al : 0; }
+            var curA = align(cur);
+            var bestA = 0.75, headCand = null;
+            ids.slice(1).forEach(function(id){ var q = pinById(id); if(!q) return; var a = align(q); if(a > bestA && navDistM(me, q) < curD + 1500){ bestA = a; headCand = id; } });
+            if(curA < 0.2 && headCand && !cand) cand = headCand;
+            /* v10.43 van nose clearly opposite current No.1 and
+               toward another stop: promote THIS fix - no 8s
+               cooldown, no 2-fix wait, line nose-direction now */
+            if(curA < -0.35 && headCand){ cand = headCand; strong = true; }
+            else if(curA < -0.35 && cand && align(pinById(cand)) > 0.5) strong = true;
           }
           if(!cand){ delPromoId = null; delPromoCount = 0; return; }
+          if(strong){ delPromoteToFirst(cand, me); return; }
+          if(Date.now() - delPromoAt < 8000) return; /* no flip-flop */
           if(delPromoId === cand) delPromoCount++; else { delPromoId = cand; delPromoCount = 1; }
           if(delPromoCount >= 2) delPromoteToFirst(cand, me);
         }
@@ -4847,7 +4884,7 @@
             delRun.totalDuration = delRun.legs.reduce(function(s, l){ return s + (l.duration || 0); }, 0);
             delRun.fallback = plan.fallback;
             delRun.startPos = { lat: pos.lat, lng: pos.lng };
-            delRun.geometry = plan.geometry; delRun._lineIdx = 0; /* v10.5 */
+            delRun.geometry = plan.geometry; delRun._lineIdx = 0; delRun._awaitRoad = false; /* v10.5, v10.43 road line landed */
             if(!emergId) delVoiceSet(plan.voiceSteps, !delVoiceStartSpoken, (plan.legs[delRun.idx] || plan.legs[0] || {}).distance, (plan.legs[delRun.idx] || plan.legs[0] || {}).duration); /* v10.25 */
             delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
             delRun.lastReplanTs = Date.now();
@@ -4893,6 +4930,7 @@
               return;
             }
           } else { delNearId = null; delNearCount = 0; }
+          var _prevDelMe = delPrevMe; /* v10.43 heading vector */
           delMaybePromote(me); /* v10.41 nearest/toward = No.1, renumber suddenly */
           delPrevMe = me;
           /* v1.9: keep the purple line starting at the truck on
@@ -4900,17 +4938,17 @@
              of the planned geometry already behind him. Off the
              planned road, the line honestly connects from him back
              to the route instead of floating on the highway. */
+          var _delOpp = false;
           if(delRouteLine && typeof delRouteLine.setLatLngs === 'function' &&
              (!delLineAnchorPos || navDistM(me, delLineAnchorPos) > 5)){ /* v10.26 */
             delLineAnchorPos = { lat: me.lat, lng: me.lng };
             var linePts = null;
-            if(delRun.geometry && delRun.geometry.length > 1){
-              var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity;
+            if(delRun._awaitRoad && !(delRun.geometry && delRun.geometry.length > 1)){
+              linePts = null; /* v10.43 waiting road line: no straight/behind leftover */
+            } else if(delRun.geometry && delRun.geometry.length > 1){
+              var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity, bestT = 0;
               var _lo = Math.max(0, bestI - 3), _hi = Math.min(g.length, bestI + 160);
               for(var gi = _lo; gi < _hi; gi++){ /* v10.5 monotonic window: parallel road cannot steal the line */
-                /* v10.39 segment distance: vertex-only on sparse
-                   highway geometry = _offD wrong, other-road
-                   replan late/false, line stayed behind. */
                 var _ga = g[gi], _gb = g[Math.min(gi + 1, g.length - 1)];
                 var _gkx = 111320 * Math.cos(me.lat * Math.PI / 180);
                 var _gax = (_ga.lng - me.lng) * _gkx, _gay = (_ga.lat - me.lat) * 111320;
@@ -4918,35 +4956,52 @@
                 var _gl2 = _gex * _gex + _gey * _gey;
                 var _gtt = _gl2 ? Math.max(0, Math.min(1, -(_gax * _gex + _gay * _gey) / _gl2)) : 0;
                 var gd = Math.hypot(_gax + _gex * _gtt, _gay + _gey * _gtt);
-                if(gd < bestD){ bestD = gd; bestI = gi; }
+                if(gd < bestD){ bestD = gd; bestI = gi; bestT = _gtt; }
               }
               if(bestD > 150){ /* off route: global rejoin only if truly back on it */
                 var _gI = -1, _gD = Infinity;
                 for(var gj = 0; gj < g.length; gj++){ var gd2 = navDistM(me, g[gj]); if(gd2 < _gD){ _gD = gd2; _gI = gj; } }
-                if(_gD <= 60){ bestI = _gI; bestD = _gD; }
-              }
-              /* v10.27 erase trail behind: advance past geometry points already passed */
-              for(var _adv=0; _adv<40 && bestI+1<g.length; _adv++){
-                var _ay=(me.lat-g[bestI].lat)*111320, _ax=(me.lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
-                var _ey=(g[bestI+1].lat-g[bestI].lat)*111320, _ex=(g[bestI+1].lng-g[bestI].lng)*111320*Math.cos(me.lat*Math.PI/180);
-                if(Math.hypot(_ax,_ay)>5 && (_ax*_ex+_ay*_ey)>0) bestI++; else break;
+                if(_gD <= 60){ bestI = _gI; bestD = _gD; bestT = 0; }
               }
               delRun._lineIdx = bestI; delRun._offD = bestD; /* v10.19 */
-              var headPt = (typeof hkGlidePos !== 'undefined' && hkGlidePos) ? hkGlidePos : me;
-              linePts = [headPt].concat(g.slice(bestI)); /* v10.26 line head attached to van, never torn/behind */
+              var _sa2 = g[bestI], _sb2 = g[Math.min(bestI + 1, g.length - 1)];
+              var _proj2 = { lat: _sa2.lat + (_sb2.lat - _sa2.lat) * bestT, lng: _sa2.lng + (_sb2.lng - _sa2.lng) * bestT };
+              /* v10.43 van nose opposite route direction: old
+                 line behind him, distance alone never fired on
+                 same road. Clear this fix, replan nose-way. */
+              if(_prevDelMe && navDistM(me, _prevDelMe) >= 8){
+                var _kx2 = 111320 * Math.cos(me.lat * Math.PI / 180);
+                var _mvx2 = (me.lng - _prevDelMe.lng) * _kx2, _mvy2 = (me.lat - _prevDelMe.lat) * 111320;
+                var _rvx2 = (_sb2.lng - _sa2.lng) * _kx2, _rvy2 = (_sb2.lat - _sa2.lat) * 111320;
+                var _ml2 = Math.hypot(_mvx2, _mvy2), _rl2 = Math.hypot(_rvx2, _rvy2);
+                if(_ml2 && _rl2 && (_mvx2 * _rvx2 + _mvy2 * _rvy2) / (_ml2 * _rl2) < -0.35) _delOpp = true;
+              }
+              if(_delOpp){
+                linePts = null;
+                delRun._awaitRoad = true; /* clear behind line now, road line nose-direction next */
+              } else {
+                var headPt = (typeof hkGlidePos !== 'undefined' && hkGlidePos) ? hkGlidePos : me;
+                linePts = (bestD < 60 ? [_proj2] : [headPt, _proj2]).concat(g.slice(bestI + 1)); /* v10.43 projection head, no behind point */
+              }
             } else {
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
             }
             if(linePts && linePts.length > 1)
               delRouteLine.setLatLngs(hkSmoothLinePts(linePts).map(function(p){ return [p.lat, p.lng]; })); /* v10.41 smooth */
+            else {
+              delRouteLine.setLatLngs([]);
+              try{ if(window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){}
+            }
           }
-          if(!navLive && delRun.planAnchor && !delPendingActive()){
+          if(_delOpp && !navLive && !delPendingActive() && Date.now() - delOppAt > 3000){
+            delOppAt = Date.now(); delReplan(me); /* v10.43 nose direction now, first fix */
+          } else if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
                from anchor; max one replan / 15s (was 700m + 120s) */
             if(delRun._offD != null && delRun._offD > 15) delRun._offN = (delRun._offN || 0) + 1; /* v10.40 first fix */
             else delRun._offN = 0;
-            if(delRun._offN >= 1 || (navDistM(me, delRun.planAnchor) > 150 &&
+            if((delRun._awaitRoad && !delReplanning) || delRun._offN >= 1 || (navDistM(me, delRun.planAnchor) > 150 &&
                (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)){ /* v10.33 true road change bypasses 4s cap: line was stuck, then perfect */
               delRun._offN = 0;
               delReplan(me);
@@ -5072,6 +5127,8 @@
           if(!delRun) return;
           if(!delRun.orderIds.length){
             clearDelRoute();
+            clearRouteLines();
+            try{ window.__hkJamRoute = []; }catch(e){} /* v10.43 delivery done: NO leftover line anywhere */
             delRun = null;
             if(typeof hkNavDeactivate === 'function') hkNavDeactivate();
             saveDelRun();
@@ -5098,7 +5155,7 @@
              IS — until the fresh plan lands, the line is redrawn
              straight from his current position, not the old start. */
           var cpos = delCurrentPos();
-          if(cpos){ delRun.geometry = null; delRun.startPos = { lat: cpos.lat, lng: cpos.lng }; }
+          if(cpos){ delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; delRun.startPos = { lat: cpos.lat, lng: cpos.lng }; } /* v10.43 no old-geometry leftover */
           drawDelRoute(true);
           renderDelivery();
           if(cpos) delReplan(cpos);
@@ -6493,6 +6550,7 @@
                  trafficRoute only sent delivery runs, so jam had
                  NO line while free map showed it. Send nav route. */
               if(typeof navDest !== 'undefined' && navDest &&
+                 (typeof navLineCleared === 'undefined' || !navLineCleared) && /* v10.43 heading-cleared line must not resurrect */
                  typeof navRouteLatLngs !== 'undefined' && navRouteLatLngs.length > 1){
                 var _np = [me].concat(navRouteLatLngs);
                 if(_np.length > 4000){ var _ns = Math.ceil(_np.length/4000), _nl = [];
@@ -6509,6 +6567,9 @@
                 name: q.name || '', done: i < idx });
             });
             var pts = null;
+            if(typeof delRun !== 'undefined' && delRun && delRun._awaitRoad){
+              return out; /* v10.43 stops only: no straight/behind leftover while road line lands */
+            }
             if(typeof delRun !== 'undefined' && delRun &&
                delRun.geometry && delRun.geometry.length > 1){
               var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity;
@@ -6684,7 +6745,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=131&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=132&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
