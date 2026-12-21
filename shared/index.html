@@ -1427,7 +1427,7 @@
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
             } else {
-              var w = Math.max(0.15, Math.min(0.35, dtFix/(dtFix+2400))); /* v10.33 gentler velocity: van no shake */
+              var w = Math.max(0.12, Math.min(0.28, dtFix/(dtFix+3200))); /* v10.35 velocity steadier: no speed pulse at each fix */
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*(1-w)+iv.lat*w, lng:this._drVel.lng*(1-w)+iv.lng*w }
                 : iv;
@@ -1463,7 +1463,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 500; /* v10.33 spring gentler: van smooth, no shake */
+          var tau = 700; /* v10.35 spring gentler: fix jump bends van speed gradually, no slight stick */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 123; /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 124; /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3773,7 +3773,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=123&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=124&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -6539,7 +6539,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=123&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=124&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
