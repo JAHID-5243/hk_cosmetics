@@ -1413,12 +1413,12 @@
           var spd = dFix/(dtFix/1000); /* m/s */
           if(spd <= 45){ /* ignore GPS teleports */
             var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
-            if(spd < 1.5){
+            if(spd < 1.5 || dFix < 3){ /* v10.25 GPS jitter deadband */
               var decay = Math.exp(-dtFix/500);
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
             } else {
-              var w = Math.max(0.35, Math.min(0.75, dtFix/(dtFix+1200)));
+              var w = Math.max(0.2, Math.min(0.45, dtFix/(dtFix+1800))); /* v10.25 gentler velocity: no surge/stop */
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*(1-w)+iv.lat*w, lng:this._drVel.lng*(1-w)+iv.lng*w }
                 : iv;
@@ -1454,7 +1454,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 300; /* v10.22 tighter spring: glued to road, no lag-off-screen */
+          var tau = 520; /* v10.25 softer spring: Google-smooth, no shake (camera follows same pos) */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1639,7 +1639,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 112; /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 114; /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3060,6 +3060,10 @@
             navVoiceBand[navStepIdx] = navVoiceBandFor(d0);
             speakNavPair(navVoiceInstruction(stp0, d0),
                          navVoiceInstruction(stp0, d0, I18N.en));
+          } else if(typeof delVoiceSpeakStart === 'function' && delVoiceSpeakStart()){
+            /* v10.25 delivery run: total km/time + right/left/
+               roundabout, not only "Voice: ON" (navSteps is empty
+               on a delivery run, so this branch never spoke). */
           } else speakOutText(T('navVoiceOn'));
         }
         function cancelNavSpeech(){
@@ -3068,7 +3072,10 @@
         }
         function speakNavPair(text, enText){
           if(navVoiceMuted || !text) return;
-          cancelNavSpeech(); /* v10.23: newest direction now, no queue backlog */
+          /* v10.25: NO cancel before speak - stopSpeak cleared the
+             pending queue and could kill the direction just queued
+             while TTS was still starting. Native QUEUE_ADD hears
+             total+turn in order; bands are deduped in JS. */
           /* v10.21: phone TTS often has no Bengali/Hindi/Malayalam
              voice - English engine reading that script = silence.
              Direction voice in English unless en/ar/zh. */
@@ -3235,7 +3242,7 @@
             navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
-              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 4, opacity: 1 } /* v10.24 thin blue on road */).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 6, opacity: 1 } /* v10.25 slightly thicker blue */).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -4267,8 +4274,8 @@
             if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#1a73e8', weight: 4, opacity: 0.9 } /* v10.24 thin */
-              : { color: '#1a73e8', weight: 4, opacity: 1 } /* v10.24 thin blue on road */).addTo(leafletMap);
+              ? { color: '#1a73e8', weight: 6, opacity: 0.9 } /* v10.25 slightly thicker */
+              : { color: '#1a73e8', weight: 6, opacity: 1 } /* v10.25 slightly thicker blue */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -4435,17 +4442,41 @@
            200m, now. Band memory keyed by maneuver place, so a
            re-plan never repeats the same announcement. */
         var delVoiceSteps = [], delVoiceIdx = 1, delVoiceBand = {};
+        var delVoiceLegDist = 0, delVoiceLegDur = 0, delVoiceMe = null, delVoiceStartSpoken = false;
+        function delVoiceSpeakStart(){
+          if(navLive || !delVoiceSteps.length) return false;
+          var idx = Math.min(Math.max(delVoiceIdx, 1), delVoiceSteps.length - 1);
+          var stp = delVoiceSteps[idx]; if(!stp) return false;
+          var fd = (delVoiceSteps[idx - 1] && delVoiceSteps[idx - 1].distance) || 0;
+          var loc = stp.maneuver && stp.maneuver.location;
+          if(delVoiceMe && loc) fd = navDistM(delVoiceMe, { lat: loc[1], lng: loc[0] });
+          var tot = fmt(I18N.en.navSummary, { d: fmtDist(delVoiceLegDist || 0), m: fmtDur(Math.max(1, Math.round((delVoiceLegDur || 0) / 60))) });
+          var txt = tot + '. ' + navVoiceInstruction(stp, fd, I18N.en);
+          if(delVoiceSteps[idx + 1])
+            txt += '. Then ' + navVoiceInstruction(delVoiceSteps[idx + 1], stp.distance || 0, I18N.en).replace(/^In /i, 'in ');
+          speakNavPair(txt, txt); /* v10.25 total km + time + right/left/roundabout */
+          if(loc) delVoiceBand[loc[1].toFixed(5) + ',' + loc[0].toFixed(5)] = navVoiceBandFor(fd);
+          delVoiceStartSpoken = true;
+          return true;
+        }
         function delVoiceSet(steps, speakStart, legDist, legDur){
           delVoiceSteps = steps || []; delVoiceIdx = delVoiceSteps.length > 1 ? 1 : 0;
-          if(!speakStart || navLive || delVoiceSteps.length < 2) return;
-          var fd = delVoiceSteps[0].distance || 0;
-          var tot = fmt(I18N.en.navSummary, { d: fmtDist(legDist || 0), m: fmtDur(Math.max(1, Math.round((legDur || 0) / 60))) });
-          speakNavPair(tot + '. ' + navVoiceInstruction(delVoiceSteps[1], fd, I18N.en),
-                       tot + '. ' + navVoiceInstruction(delVoiceSteps[1], fd, I18N.en));
-          var loc = delVoiceSteps[1].maneuver.location;
-          if(loc) delVoiceBand[loc[1].toFixed(5) + ',' + loc[0].toFixed(5)] = navVoiceBandFor(fd);
+          if(legDist != null) delVoiceLegDist = legDist;
+          if(legDur != null) delVoiceLegDur = legDur;
+          if(!speakStart || navLive) return;
+          if(delVoiceSteps.length < 2){
+            /* v10.25 fallback plan has no steps: still speak total */
+            if(delVoiceLegDist > 0){
+              var tot2 = fmt(I18N.en.navSummary, { d: fmtDist(delVoiceLegDist), m: fmtDur(Math.max(1, Math.round((delVoiceLegDur || 0) / 60))) });
+              speakNavPair(tot2 + '. Head to the first delivery.', tot2 + '. Head to the first delivery.');
+              delVoiceStartSpoken = true;
+            }
+            return;
+          }
+          delVoiceSpeakStart();
         }
         function delVoiceOnFix(me){
+          delVoiceMe = me; /* v10.25 speaker tap speaks from here */
           if(navLive || !delVoiceSteps.length || delVoiceIdx >= delVoiceSteps.length) return;
           var stp = delVoiceSteps[delVoiceIdx];
           var loc = stp.maneuver && stp.maneuver.location;
@@ -4670,7 +4701,7 @@
             delRun.fallback = plan.fallback;
             delRun.startPos = { lat: pos.lat, lng: pos.lng };
             delRun.geometry = plan.geometry; delRun._lineIdx = 0; /* v10.5 */
-            if(!emergId) delVoiceSet(plan.voiceSteps, false); /* v10.24 */
+            if(!emergId) delVoiceSet(plan.voiceSteps, !delVoiceStartSpoken, (plan.legs[delRun.idx] || plan.legs[0] || {}).distance, (plan.legs[delRun.idx] || plan.legs[0] || {}).duration); /* v10.25 */
             delRun.planAnchor = { lat: pos.lat, lng: pos.lng };
             delRun.lastReplanTs = Date.now();
             saveDelRun();

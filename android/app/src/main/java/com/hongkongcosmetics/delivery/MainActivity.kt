@@ -909,7 +909,7 @@ class MainActivity : Activity() {
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
         engine.speak(
             text,
-            TextToSpeech.QUEUE_FLUSH, /* v10.24 newest direction heard now */
+            TextToSpeech.QUEUE_ADD, /* v10.25 total+turn heard in order, not flushed silent */
             params,
             "hk-" + System.nanoTime() /* v10.23 unique utterance */
         )
