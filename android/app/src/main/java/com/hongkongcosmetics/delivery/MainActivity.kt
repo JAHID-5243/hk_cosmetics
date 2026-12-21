@@ -12,7 +12,6 @@ import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -110,11 +109,8 @@ class MainActivity : Activity() {
     // allow background mic listening for this; impact + bang
     // monitors in the tracking service cover screen-off).
     private var voiceRecognizer: SpeechRecognizer? = null
-    // v10.21 dong guard: brief mute of SYSTEM/NOTIFICATION beep
-    // streams only around recognizer start, restored on ready or
-    // 800 ms. Volume levels never changed; music/alarm/ring and
-    // speaker voice untouched.
-    private var dongGuardStreams: List<Int> = emptyList()
+    // v10.23: NO dong guard. This app NEVER touches phone
+    // volume/mute/notification/ringtone. On-device recognizer only.
     private var voiceUsingOnDevice = false
     private var voiceWanted = false
     // v10.20 SOUND FIX (Jahid: "sound baraile automatically kome
@@ -126,7 +122,7 @@ class MainActivity : Activity() {
     // to 0 within a third of a second, and speaker voice was
     // silent except for a brief restore of the OLD saved level.
     // FIX: this app NEVER touches the phone volume or mute state
-    // again - no setStreamVolume, no adjustStreamVolume, no
+    // again - no volume or mute calls at all, no
     // mute guard. The recognizer dong is suppressed without
     // volume: on-device recognizer where the phone has one
     // (it plays no dong), prefer-offline + dictation extras,
@@ -173,7 +169,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         prefs = getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE)
-        restoreSoundOnceV20() /* v10.20: undo old mute flags once */
         activeActivity = WeakReference(this)
 
         // If the app was opened from a shared location link, extract
@@ -643,7 +638,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface
         fun voiceSosState(): String = when {
-            !SpeechRecognizer.isRecognitionAvailable(this@MainActivity) -> "unsupported"
+            !onDeviceVoiceAvailable() -> "unsupported"
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED -> "granted"
             else -> "denied"
@@ -660,7 +655,7 @@ class MainActivity : Activity() {
                 mainHandler.post { stopVoiceSos() }
                 return "off"
             }
-            if (!SpeechRecognizer.isRecognitionAvailable(this@MainActivity)) {
+            if (!onDeviceVoiceAvailable()) {
                 return "unsupported"
             }
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
@@ -709,21 +704,31 @@ class MainActivity : Activity() {
     // Accident Alert voice SOS ("Accident, help me, help me")
     // ------------------------------------------------------------------
 
+    /** v10.23: on-device recognizer ONLY (plays no dong).
+     *  No normal-recognizer fallback: that one dongs, and the
+     *  only way to silence it was muting phone streams, which
+     *  Jahid forbids. Phone without on-device = voice SOS off,
+     *  phone sound still never touched. */
+    private fun onDeviceVoiceAvailable(): Boolean =
+        Build.VERSION.SDK_INT >= 31 &&
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+
     private fun startVoiceSos() {
         voiceWanted = true
         AccidentMonitor.setVoiceActive(this, true)
+        if (!onDeviceVoiceAvailable()) {
+            voiceWanted = false
+            AccidentMonitor.setVoiceActive(this, false)
+            return
+        }
         if (voiceRecognizer == null) {
-            // v10.20: on-device recognizer plays no dong and
-            // needs no volume muting; fall back to the normal
-            // recognizer only where on-device is unavailable.
+            voiceUsingOnDevice = true
             voiceRecognizer = try {
-                if (Build.VERSION.SDK_INT >= 31 &&
-                    SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-                ) { voiceUsingOnDevice = true
-                    SpeechRecognizer.createOnDeviceSpeechRecognizer(this) }
-                else SpeechRecognizer.createSpeechRecognizer(this)
+                SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
             } catch (e: Exception) {
-                SpeechRecognizer.createSpeechRecognizer(this)
+                voiceWanted = false
+                AccidentMonitor.setVoiceActive(this, false)
+                return
             }
             voiceRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
@@ -749,17 +754,16 @@ class MainActivity : Activity() {
                     // error (mic busy, permission) backs off longer.
                     // v4.6: longer quiet backoff = fewer restart
                     // cycles (and fewer chances to beep) at night.
-                    restoreDongGuard()
-                    // v10.21: on-device model missing (language not
-                    // downloaded) errors + beeps in a loop - fall
-                    // back to normal recognizer once.
+                    // v10.23: on-device model missing - STOP.
+                    // Never fall back to the normal recognizer
+                    // (it dongs) and never mute phone sound.
                     if (voiceUsingOnDevice &&
                         (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                          error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
-                        voiceUsingOnDevice = false
+                        voiceWanted = false
+                        AccidentMonitor.setVoiceActive(this@MainActivity, false)
                         try { voiceRecognizer?.destroy() } catch (e: Exception) { }
                         voiceRecognizer = null
-                        if (voiceWanted) mainHandler.postDelayed({ startVoiceSos() }, 600)
                         return
                     }
                     val delay = if (error == SpeechRecognizer.ERROR_NO_MATCH ||
@@ -769,7 +773,6 @@ class MainActivity : Activity() {
                 }
 
                 override fun onReadyForSpeech(params: Bundle?) {
-                    restoreDongGuard() /* dong moment passed */
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
@@ -781,60 +784,11 @@ class MainActivity : Activity() {
         listenOnce()
     }
 
-    /**
-     * v10.20 one-time repair: v7.3-v10.19 left stream MUTE
-     * flags on. Clear only the mute flag (never the volume
-     * level Jahid chose), once, then never touch sound again.
-     */
-    private fun restoreSoundOnceV20() {
-        try {
-            if (prefs.getBoolean("hk_soundfix_v20_restored", false)) return
-            prefs.edit().putBoolean("hk_soundfix_v20_restored", true).apply()
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            for (stream in listOf(
-                AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM,
-                AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_ALARM
-            )) {
-                try {
-                    if (am.isStreamMute(stream)) {
-                        am.adjustStreamVolume(
-                            stream, AudioManager.ADJUST_UNMUTE, 0)
-                    }
-                } catch (e: Exception) { }
-            }
-        } catch (e: Exception) { }
-    }
 
-    private fun applyDongGuard() {
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val streams = listOf(
-                AudioManager.STREAM_SYSTEM,
-                AudioManager.STREAM_NOTIFICATION
-            ).filter { !am.isStreamMute(it) }
-            streams.forEach {
-                am.adjustStreamVolume(it, AudioManager.ADJUST_MUTE, 0)
-            }
-            dongGuardStreams = streams
-            mainHandler.postDelayed({ restoreDongGuard() }, 800)
-        } catch (e: Exception) { }
-    }
 
-    private fun restoreDongGuard() {
-        if (dongGuardStreams.isEmpty()) return
-        val streams = dongGuardStreams
-        dongGuardStreams = emptyList()
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            streams.forEach {
-                am.adjustStreamVolume(it, AudioManager.ADJUST_UNMUTE, 0)
-            }
-        } catch (e: Exception) { }
-    }
 
     private fun listenOnce() {
         if (!voiceWanted) return
-        applyDongGuard() /* v10.21: no dong, volume untouched */
         try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
@@ -871,7 +825,6 @@ class MainActivity : Activity() {
     }
 
     private fun stopVoiceSos() {
-        restoreDongGuard()
         voiceWanted = false
         voiceRestartPending = false
         AccidentMonitor.setVoiceActive(this, false)
@@ -924,6 +877,11 @@ class MainActivity : Activity() {
                     copy
                 }
                 queued.forEach { (text, lang) -> speakNow(text, lang) }
+            } else {
+                // v10.23: init failed - clear so next speak retries
+                // instead of voice staying dead forever.
+                tts = null
+                ttsReady = false
             }
         }
     }
@@ -931,14 +889,18 @@ class MainActivity : Activity() {
     private fun speakNow(text: String, lang: String) {
         val engine = tts ?: return
         ttsActiveUtterances++
-        engine.setLanguage(localeFor(engine, lang))
+        val langResult = engine.setLanguage(localeFor(engine, lang))
+        if (langResult == TextToSpeech.LANG_MISSING_DATA ||
+            langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(Locale.US) /* v10.23: never silent */
+        }
         // v10.20: speaker voice at the phone's own volume -
         // navigation-guidance usage, utterance volume 1.0,
         // stream level never raised or lowered by the app.
         try {
             engine.setAudioAttributes(
                 AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setUsage(AudioAttributes.USAGE_MEDIA) /* v10.23 main speaker volume Jahid controls */
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
@@ -949,7 +911,7 @@ class MainActivity : Activity() {
             text,
             TextToSpeech.QUEUE_ADD,
             params,
-            "hk-" + System.currentTimeMillis()
+            "hk-" + System.nanoTime() /* v10.23 unique utterance */
         )
     }
 

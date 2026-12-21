@@ -1639,7 +1639,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 110; /* v10.20 sound fix */
+      var APP_VERSION_CODE = 112; /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -2998,7 +2998,10 @@
           var type = man.type || '', mod = man.modifier || '';
           if(type === 'arrive') return tt('navDirArrive');
           if(type === 'depart') return tt('navDirDepart');
-          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout') return tt('navDirRoundabout');
+          if(type === 'roundabout' || type === 'rotary' || type === 'roundabout turn' || type === 'exit roundabout'){
+            if(man.exit && (!dict || dict === I18N.en)) return 'At the roundabout, take exit ' + man.exit;
+            return tt('navDirRoundabout');
+          }
           switch(mod){
             case 'uturn': return tt('navDirUturn');
             case 'sharp left': return tt('navDirSharpLeft');
@@ -3023,7 +3026,7 @@
            app language has no TTS voice on this phone, the same
            instruction is spoken in English instead of silence. */
         var navVoiceMuted = false; /* v10.19: Jahid - only dong off, speaker voice ON by default */
-        try{ navVoiceMuted = localStorage.getItem('hk_nav_voice_muted_v19') === '1'; }catch(e){}
+        try{ navVoiceMuted = localStorage.getItem('hk_nav_voice_muted_v23') === '1'; }catch(e){}
         var navLastMe = null; /* v10.19: speak current direction the moment speaker turns ON */
         var navVoiceBand = {};
         function renderNavVoiceBtn(){
@@ -3044,7 +3047,7 @@
         }
         function toggleNavVoice(){
           navVoiceMuted = !navVoiceMuted;
-          try{ localStorage.setItem('hk_nav_voice_muted_v19', navVoiceMuted ? '1' : '0'); }catch(e){}
+          try{ localStorage.setItem('hk_nav_voice_muted_v23', navVoiceMuted ? '1' : '0'); }catch(e){}
           renderNavVoiceBtn();
           if(navVoiceMuted) cancelNavSpeech();
           else if(navSteps.length && navStepIdx < navSteps.length){
@@ -3065,6 +3068,7 @@
         }
         function speakNavPair(text, enText){
           if(navVoiceMuted || !text) return;
+          cancelNavSpeech(); /* v10.23: newest direction now, no queue backlog */
           /* v10.21: phone TTS often has no Bengali/Hindi/Malayalam
              voice - English engine reading that script = silence.
              Direction voice in English unless en/ar/zh. */
@@ -3095,7 +3099,39 @@
                      { d: s.n, dir: navStepLabel(stp, dict) });
         }
         function navVoiceBandFor(d){
-          return d <= 50 ? 3 : d <= 220 ? 2 : d <= 1000 ? 1 : d <= 3000 ? 0 : -1;
+          return d <= 50 ? 4 : d <= 220 ? 3 : d <= 550 ? 2 : d <= 1000 ? 1 : d <= 3000 ? 0 : -1;
+        }
+        /* v10.23 Google-like start speech: total distance, time,
+           first turn with distance, then the turn after it
+           (right/left/roundabout). Pure English version built
+           from English labels only - never mixed script, which
+           English TTS read as silence. */
+        var navRouteDistM = 0, navRouteDurMin = 0;
+        function navSpokenTotal(dict){
+          var tt = function(k){ return (dict && dict[k] != null) ? dict[k] : T(k); };
+          var d = navSpokenDist(navRouteDistM);
+          var distTxt = fmt(tt(d.km ? 'navArriveInKm' : 'navArriveInMeters'), { d: d.n })
+            .replace(/^Destination in /i, '').replace(/^In /i, '');
+          return fmt(tt('navSummary'), { d: distTxt, m: fmtDur(navRouteDurMin) });
+        }
+        function navStartSpeech(dict){
+          var parts = [navSpokenTotal(dict)];
+          var idx = navSteps.length > 1 ? 1 : 0;
+          if(navSteps[idx]){
+            var fd = (navSteps[0] && navSteps[0].distance) || 0;
+            parts.push(navVoiceInstruction(navSteps[idx], fd, dict));
+            if(navSteps[idx + 1]){
+              var nd = navSteps[idx].distance || 0;
+              parts.push('Then ' + navVoiceInstruction(navSteps[idx + 1], nd, dict)
+                .replace(/^In /i, 'in '));
+            }
+          }
+          return parts.join('. ');
+        }
+        function speakNavStart(){
+          speakNavPair(navStartSpeech(null), navStartSpeech(I18N.en));
+          var idx = navSteps.length > 1 ? 1 : 0;
+          navVoiceBand[idx] = navVoiceBandFor((navSteps[0] && navSteps[0].distance) || 0);
         }
         function navVoiceAnnounce(idx, stp, d){
           if(navVoiceMuted) return; /* v10.19: muted must not eat the announcement */
@@ -3204,6 +3240,7 @@
             }
           }
           var mins = Math.max(1, Math.round(route.duration / 60));
+          navRouteDistM = route.distance || 0; navRouteDurMin = mins; /* v10.23 */
           var sum = document.getElementById('navSummary');
           if(sum) sum.textContent = fmt(T('navSummary'), { d: fmtDist(route.distance), m: fmtDur(mins) });
           var altEl = document.getElementById('navAlt');
@@ -3230,13 +3267,9 @@
           }
           var sb = document.getElementById('navStartBtn');
           if(sb) sb.style.display = navLive ? 'none' : '';
-          /* v10.21: voice speaks when line is drawn, not only after Start */
-          if(!navLive && navSteps.length > 1){
-            var fd0 = (navSteps[0] && navSteps[0].distance) || 0;
-            speakNavPair(navVoiceInstruction(navSteps[1], fd0),
-                         navVoiceInstruction(navSteps[1], fd0, I18N.en));
-            navVoiceBand[1] = navVoiceBandFor(fd0);
-          }
+          /* v10.23: Google-like - total km + time + first/next
+             turn spoken when line is drawn, not only Start. */
+          if(!navLive && navSteps.length > 1) speakNavStart();
           /* v4.2: a successfully drawn route always surfaces the panel
              under the map; while already driving (off-route recalc) it
              just stays put — no scrolling mid-drive. */
@@ -3246,13 +3279,7 @@
         }
         function speakNav(){
           if(!navSteps.length) return;
-          var parts = [];
-          var sum = document.getElementById('navSummary');
-          if(sum && sum.textContent) parts.push(sum.textContent);
-          navSteps.slice(0, 4).forEach(function(stp){
-            parts.push(navStepLabel(stp) + ' · ' + fmtDist(stp.distance));
-          });
-          speakOutText(parts.join('. '));
+          speakNavStart(); /* v10.23 */
         }
         function closeRoute(){
           stopLiveNav();
@@ -3305,7 +3332,20 @@
           var sl = document.getElementById('navSpeedLine');
           if(sl && !sl.textContent) sl.textContent = T('navSpeed') + ': 0 km/h';
           navVoiceAnnounce(navStepIdx, stp, d);
-          if(d <= 40 && navStepIdx < navSteps.length - 1) navStepIdx++;
+          if(d <= 40 && navStepIdx < navSteps.length - 1){
+            navStepIdx++;
+            /* v10.23: next turn spoken right away with distance */
+            var nxt = navSteps[navStepIdx];
+            var nloc = (nxt.maneuver && nxt.maneuver.location)
+              ? { lng: nxt.maneuver.location[0], lat: nxt.maneuver.location[1] } : navDest;
+            if(nloc){
+              var nd2 = navDistM(me, nloc);
+              navVoiceBand[navStepIdx] = navVoiceBandFor(nd2);
+              if(((nxt.maneuver || {}).type) !== 'arrive')
+                speakNavPair(navVoiceInstruction(nxt, nd2),
+                             navVoiceInstruction(nxt, nd2, I18N.en));
+            }
+          }
         }
         var navIconCar = false;
         function onNavPosition(pos){
@@ -3378,17 +3418,9 @@
           setNavBanner(T('navFollowing'));
           var sb = document.getElementById('navStartBtn'); if(sb) sb.style.display = 'none';
           var pb = document.getElementById('navStopBtn'); if(pb) pb.style.display = '';
-          var first = navSteps[navStepIdx];
-          if(first){
-            var fd = (navSteps[0] && navSteps[0].distance) || 0;
-            var parts = [], enParts = [];
-            var sum = document.getElementById('navSummary');
-            if(sum && sum.textContent){ parts.push(sum.textContent); enParts.push(sum.textContent); }
-            parts.push(navVoiceInstruction(first, fd));
-            enParts.push(navVoiceInstruction(first, fd, I18N.en));
-            speakNavPair(parts.join('. '), enParts.join('. '));
+          if(navSteps[navStepIdx]){
+            speakNavStart(); /* v10.23 total + time + turns */
             navSpokenFor = navStepIdx;
-            navVoiceBand[navStepIdx] = navVoiceBandFor(fd);
           }
           navWatchId = navigator.geolocation.watchPosition(onNavPosition,
             function(){ setNavMsg(T('navGeoError')); },
