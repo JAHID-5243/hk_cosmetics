@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 127; /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 128; /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3253,7 +3253,7 @@
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
               try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = false; }catch(e){} /* v10.32 */
-              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 6, opacity: 1 } /* v10.25 slightly thicker blue */).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#0a4fc4', weight: 7, opacity: 1 } /* v10.39 darker clearer blue */).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -3313,10 +3313,17 @@
 
         /* ----- live navigation: follow the driver ----- */
         function distToRouteM(p){
+          /* v10.39 segment distance, not vertex-only: sparse
+             highway points delayed other-road detection. */
           if(!navRouteLatLngs.length) return Infinity;
-          var best = Infinity;
-          for(var i = 0; i < navRouteLatLngs.length; i++){
-            var d = navDistM(p, navRouteLatLngs[i]);
+          var best = Infinity, kx = 111320 * Math.cos(p.lat * Math.PI / 180);
+          for(var i = 0; i + 1 < navRouteLatLngs.length; i++){
+            var a = navRouteLatLngs[i], b = navRouteLatLngs[i + 1];
+            var ax = (a.lng - p.lng) * kx, ay = (a.lat - p.lat) * 111320;
+            var ex = (b.lng - a.lng) * kx, ey = (b.lat - a.lat) * 111320;
+            var len2 = ex * ex + ey * ey;
+            var tt = len2 ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / len2)) : 0;
+            var d = Math.hypot(ax + ex * tt, ay + ey * tt);
             if(d < best) best = d;
           }
           return best;
@@ -3398,9 +3405,29 @@
             finishArrival();
             return;
           }
-          if(distToRouteM(me) > 25){ /* v10.28 other road: line changes fast */
+          /* v10.39 no behind line on free map: trim drawn nav
+             line to ahead of the van (full geometry kept only
+             for off-road distance above). Alt grey line is a
+             false line once driving: remove it. */
+          if(altRouteLine && leafletMap){ try{ leafletMap.removeLayer(altRouteLine); }catch(e){} altRouteLine = null; }
+          if(routeLine && navRouteLatLngs.length > 1 && typeof routeLine.setLatLngs === 'function'){
+            var _kx = 111320 * Math.cos(me.lat * Math.PI / 180), _bd = Infinity, _bi = 0;
+            for(var _i = 0; _i + 1 < navRouteLatLngs.length; _i++){
+              var _a = navRouteLatLngs[_i], _b = navRouteLatLngs[_i + 1];
+              var _ax = (_a.lng - me.lng) * _kx, _ay = (_a.lat - me.lat) * 111320;
+              var _ex = (_b.lng - _a.lng) * _kx, _ey = (_b.lat - _a.lat) * 111320;
+              var _l2 = _ex * _ex + _ey * _ey;
+              var _tt = _l2 ? Math.max(0, Math.min(1, -(_ax * _ex + _ay * _ey) / _l2)) : 0;
+              var _d = Math.hypot(_ax + _ex * _tt, _ay + _ey * _tt);
+              if(_d < _bd){ _bd = _d; _bi = _i; }
+            }
+            var _ahead = navRouteLatLngs.slice(_bi + 1);
+            if(_ahead.length) routeLine.setLatLngs([me].concat(_ahead).map(function(q){ return [q.lat, q.lng]; }));
+          }
+          var _offM = distToRouteM(me);
+          if(_offM > 20){ /* v10.39 other road: line changes suddenly */
             navOffRouteCount++;
-            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 700){ /* v10.33 road change: line changes at once, not stuck */
+            if((_offM > 40 || navOffRouteCount >= 2) && navDest){ /* v10.39 no cap wait on true road change */
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -3773,7 +3800,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=127&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=128&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4286,8 +4313,8 @@
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             try{ window.__hkJamRoute = latlngs.map(function(q){ return {lat:q[0],lng:q[1]}; }); window.__hkJamRouteDel = true; }catch(e){} /* v10.32 */
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#1a73e8', weight: 6, opacity: 0.9 } /* v10.25 slightly thicker */
-              : { color: '#1a73e8', weight: 6, opacity: 1 } /* v10.25 slightly thicker blue */).addTo(leafletMap);
+              ? { color: '#0a4fc4', weight: 7, opacity: 0.9 } /* v10.39 darker clearer blue */
+              : { color: '#0a4fc4', weight: 7, opacity: 1 } /* v10.39 darker clearer blue */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -4766,7 +4793,16 @@
               var g = delRun.geometry, bestI = delRun._lineIdx || 0, bestD = Infinity;
               var _lo = Math.max(0, bestI - 3), _hi = Math.min(g.length, bestI + 160);
               for(var gi = _lo; gi < _hi; gi++){ /* v10.5 monotonic window: parallel road cannot steal the line */
-                var gd = navDistM(me, g[gi]);
+                /* v10.39 segment distance: vertex-only on sparse
+                   highway geometry = _offD wrong, other-road
+                   replan late/false, line stayed behind. */
+                var _ga = g[gi], _gb = g[Math.min(gi + 1, g.length - 1)];
+                var _gkx = 111320 * Math.cos(me.lat * Math.PI / 180);
+                var _gax = (_ga.lng - me.lng) * _gkx, _gay = (_ga.lat - me.lat) * 111320;
+                var _gex = (_gb.lng - _ga.lng) * _gkx, _gey = (_gb.lat - _ga.lat) * 111320;
+                var _gl2 = _gex * _gex + _gey * _gey;
+                var _gtt = _gl2 ? Math.max(0, Math.min(1, -(_gax * _gex + _gay * _gey) / _gl2)) : 0;
+                var gd = Math.hypot(_gax + _gex * _gtt, _gay + _gey * _gtt);
                 if(gd < bestD){ bestD = gd; bestI = gi; }
               }
               if(bestD > 150){ /* off route: global rejoin only if truly back on it */
@@ -4793,9 +4829,9 @@
           if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
                from anchor; max one replan / 15s (was 700m + 120s) */
-            if(delRun._offD != null && delRun._offD > 25) delRun._offN = (delRun._offN || 0) + 1; /* v10.28 */
+            if(delRun._offD != null && delRun._offD > 20) delRun._offN = (delRun._offN || 0) + 1; /* v10.39 other road suddenly */
             else delRun._offN = 0;
-            if(delRun._offN >= 2 || (navDistM(me, delRun.planAnchor) > 150 &&
+            if(delRun._offN >= 2 || (delRun._offD != null && delRun._offD > 40) || (navDistM(me, delRun.planAnchor) > 150 &&
                (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)){ /* v10.33 true road change bypasses 4s cap: line was stuck, then perfect */
               delRun._offN = 0;
               delReplan(me);
@@ -6539,7 +6575,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=127&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=128&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
