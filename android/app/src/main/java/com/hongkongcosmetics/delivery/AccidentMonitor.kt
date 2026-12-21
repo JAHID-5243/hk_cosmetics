@@ -30,7 +30,8 @@ object AccidentMonitor {
 
     const val IMPACT_G = 4.5f
     private const val COOLDOWN_MS = 300_000L
-    private const val CHANNEL_ID = "hk_accident_alert"
+    private const val CHANNEL_ID = "hk_accident_alert_silent_v2" /* v10.17: no dong */
+    private const val OLD_CHANNEL_ID = "hk_accident_alert"
     private const val NOTIFICATION_ID = 3002
 
     private const val KEY_BANG_ON = "bang_monitor_on"
@@ -160,6 +161,9 @@ object AccidentMonitor {
                     CHANNEL_ID, "Accident alert", NotificationManager.IMPORTANCE_HIGH
                 )
                 channel.description = "Shown when a possible accident is detected"
+                channel.setSound(null, null) /* v10.17: silent, vibration only */
+                channel.enableVibration(true)
+                try { nm.deleteNotificationChannel(OLD_CHANNEL_ID) } catch (e: Exception) { }
                 nm.createNotificationChannel(channel)
             }
             val intent = Intent(context, MainActivity::class.java).apply {
@@ -184,6 +188,8 @@ object AccidentMonitor {
                 .setContentIntent(pending)
                 .setFullScreenIntent(pending, true)
                 .setCategory(Notification.CATEGORY_ALARM)
+                .setSound(null) /* v10.17 */
+                .setDefaults(0)
                 .setAutoCancel(true)
                 .build()
             nm.notify(NOTIFICATION_ID, notification)
