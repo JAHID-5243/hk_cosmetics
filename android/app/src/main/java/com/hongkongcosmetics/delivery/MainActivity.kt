@@ -11,6 +11,7 @@ import android.content.IntentFilter
 import android.content.ClipboardManager
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -110,53 +111,24 @@ class MainActivity : Activity() {
     // monitors in the tracking service cover screen-off).
     private var voiceRecognizer: SpeechRecognizer? = null
     private var voiceWanted = false
-    // v7.3: the recognizer "dong" must be COMPLETELY off.
-    // Root cause of every earlier failure: we unmuted on
-    // onResults/onError (and after a 6s safety timer), but the
-    // recognizer plays its end beep AFTER those callbacks, in
-    // the gap before the next restart — so every quiet-cab
-    // cycle donged once. Now the beep streams stay muted for
-    // the WHOLE voice session (volume forced to 0 as well as
-    // the mute flag, re-asserted on every callback) and are
-    // restored only ~1.8s after listening is cancelled.
-    // Music is temporarily restored only while our own TTS
-    // announcement or the SOS countdown alarm is sounding.
-    private var voiceBeepMutedByUs = false
-    private val voiceStreamWasMuted = mutableMapOf<Int, Boolean>()
-    private val voiceStreamSavedVolume = mutableMapOf<Int, Int>()
-    private var voiceMusicTempUnmuted = false
-    private var ttsActiveUtterances = 0
+    // v10.20 SOUND FIX (Jahid: "sound baraile automatically kome
+    // jai" - raising the volume, it lowered itself again):
+    // ROOT CAUSE was here. v7.3-v10.19 forced EVERY stream
+    // (music/system/notification/alarm/...) to volume 0 + mute
+    // for the whole voice session, and v10.17 re-asserted that
+    // every 300 ms - so any volume Jahid raised was pushed back
+    // to 0 within a third of a second, and speaker voice was
+    // silent except for a brief restore of the OLD saved level.
+    // FIX: this app NEVER touches the phone volume or mute state
+    // again - no setStreamVolume, no adjustStreamVolume, no
+    // mute guard. The recognizer dong is suppressed without
+    // volume: on-device recognizer where the phone has one
+    // (it plays no dong), prefer-offline + dictation extras,
+    // and longer silence windows so restarts (dong chances)
+    // are rare. Speaker TTS plays at the phone's own volume,
+    // exactly as Jahid set it.
     private var voiceRestartPending = false
-    private val voiceUnmuteRunnable = Runnable {
-        if (!voiceWanted) unmuteVoiceBeep()
-    }
-    // v10.17: HONOR/Google recognizer dong came back between
-    // callbacks (system restores a stream / beep after restart).
-    // Re-assert mute every 300 ms for the WHOLE voice session so
-    // no driver ever hears the dong. App sound only - the phone
-    // volume is restored when listening stops (unmuteVoiceBeep).
-    private val voiceMuteGuard = object : Runnable {
-        override fun run() {
-            if (!voiceWanted) return
-            muteVoiceBeep()
-            mainHandler.postDelayed(this, 300)
-        }
-    }
-
-    private fun voiceBeepStreams(): List<Int> {
-        val streams = mutableListOf(
-            AudioManager.STREAM_MUSIC,
-            AudioManager.STREAM_SYSTEM,
-            AudioManager.STREAM_NOTIFICATION,
-            AudioManager.STREAM_ALARM,
-            AudioManager.STREAM_DTMF,
-            7 // STREAM_SYSTEM_ENFORCED (hidden constant, literal id)
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            streams.add(AudioManager.STREAM_ACCESSIBILITY)
-        }
-        return streams
-    }
+    private var ttsActiveUtterances = 0
 
     // TextToSpeech state. The engine initialises asynchronously, so
     // utterances requested before it is ready are queued.
@@ -195,6 +167,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         prefs = getSharedPreferences(Identity.PREFS_NAME, Context.MODE_PRIVATE)
+        restoreSoundOnceV20() /* v10.20: undo old mute flags once */
         activeActivity = WeakReference(this)
 
         // If the app was opened from a shared location link, extract
@@ -714,12 +687,11 @@ class MainActivity : Activity() {
             return "off"
         }
 
-        /** SOS countdown alarm: let our own beep sound (v7.3). */
+        /** SOS countdown alarm (v10.20: nothing is muted any
+         *  more, the page beep sounds at phone volume as-is). */
         @JavascriptInterface
         fun sosAlarmSound(on: Boolean) {
-            mainHandler.post {
-                if (on) tempUnmuteMusicForOwnSound() else endTempUnmuteMusic()
-            }
+            // No-op kept for page compatibility. Never touch volume.
         }
 
         /** Live sound level JSON for the calibration meter. */
@@ -733,16 +705,21 @@ class MainActivity : Activity() {
 
     private fun startVoiceSos() {
         voiceWanted = true
-        mainHandler.removeCallbacks(voiceUnmuteRunnable)
-        muteVoiceBeep()
-        mainHandler.removeCallbacks(voiceMuteGuard)
-        mainHandler.postDelayed(voiceMuteGuard, 300) /* v10.17 dong guard */
         AccidentMonitor.setVoiceActive(this, true)
         if (voiceRecognizer == null) {
-            voiceRecognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            // v10.20: on-device recognizer plays no dong and
+            // needs no volume muting; fall back to the normal
+            // recognizer only where on-device is unavailable.
+            voiceRecognizer = try {
+                if (Build.VERSION.SDK_INT >= 31 &&
+                    SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+                ) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                else SpeechRecognizer.createSpeechRecognizer(this)
+            } catch (e: Exception) {
+                SpeechRecognizer.createSpeechRecognizer(this)
+            }
             voiceRecognizer?.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
-                    muteVoiceBeep() /* v7.3: end beep comes after this — stay muted */
                     val texts = results?.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION
                     )
@@ -751,7 +728,6 @@ class MainActivity : Activity() {
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {
-                    muteVoiceBeep() /* v10.17 */
                     val texts = partialResults?.getStringArrayList(
                         SpeechRecognizer.RESULTS_RECOGNITION
                     )
@@ -761,7 +737,6 @@ class MainActivity : Activity() {
                 }
 
                 override fun onError(error: Int) {
-                    muteVoiceBeep() /* v7.3: end beep comes after this — stay muted */
                     // No-match / timeout are normal in a quiet cab:
                     // keep listening with a small backoff. A hard
                     // error (mic busy, permission) backs off longer.
@@ -773,88 +748,44 @@ class MainActivity : Activity() {
                     restartVoiceSos(delay)
                 }
 
-                override fun onReadyForSpeech(params: Bundle?) { muteVoiceBeep() }
-                override fun onBeginningOfSpeech() { muteVoiceBeep() }
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
-                override fun onEndOfSpeech() { muteVoiceBeep() }
-                override fun onEvent(eventType: Int, params: Bundle?) { muteVoiceBeep() } /* v10.17 */
+                override fun onEndOfSpeech() {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
         listenOnce()
     }
 
-    private fun muteVoiceBeep() {
+    /**
+     * v10.20 one-time repair: v7.3-v10.19 left stream MUTE
+     * flags on. Clear only the mute flag (never the volume
+     * level Jahid chose), once, then never touch sound again.
+     */
+    private fun restoreSoundOnceV20() {
         try {
+            if (prefs.getBoolean("hk_soundfix_v20_restored", false)) return
+            prefs.edit().putBoolean("hk_soundfix_v20_restored", true).apply()
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            for (stream in voiceBeepStreams()) {
-                if (!voiceBeepMutedByUs) {
-                    voiceStreamWasMuted[stream] = am.isStreamMute(stream)
-                    voiceStreamSavedVolume[stream] = am.getStreamVolume(stream)
-                }
-                if (stream == AudioManager.STREAM_MUSIC && voiceMusicTempUnmuted) continue
-                try { am.setStreamVolume(stream, 0, 0) } catch (e: Exception) { }
+            for (stream in listOf(
+                AudioManager.STREAM_MUSIC, AudioManager.STREAM_SYSTEM,
+                AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_ALARM
+            )) {
                 try {
-                    am.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0)
-                } catch (e: Exception) { }
-            }
-            voiceBeepMutedByUs = true
-        } catch (e: Exception) { }
-    }
-
-    private fun unmuteVoiceBeep() {
-        if (!voiceBeepMutedByUs) return
-        voiceBeepMutedByUs = false
-        voiceMusicTempUnmuted = false
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            for (stream in voiceBeepStreams()) {
-                val wasMuted = voiceStreamWasMuted[stream] ?: false
-                val saved = voiceStreamSavedVolume[stream]
-                try {
-                    if (saved != null) am.setStreamVolume(stream, saved, 0)
-                } catch (e: Exception) { }
-                try {
-                    am.adjustStreamVolume(
-                        stream,
-                        if (wasMuted) AudioManager.ADJUST_MUTE
-                        else AudioManager.ADJUST_UNMUTE,
-                        0
-                    )
+                    if (am.isStreamMute(stream)) {
+                        am.adjustStreamVolume(
+                            stream, AudioManager.ADJUST_UNMUTE, 0)
+                    }
                 } catch (e: Exception) { }
             }
         } catch (e: Exception) { }
-        voiceStreamWasMuted.clear()
-        voiceStreamSavedVolume.clear()
-    }
-
-    /** Our own sounds (TTS / SOS alarm) may use the music stream. */
-    private fun tempUnmuteMusicForOwnSound() {
-        if (!voiceBeepMutedByUs) return
-        voiceMusicTempUnmuted = true
-        try {
-            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val saved = voiceStreamSavedVolume[AudioManager.STREAM_MUSIC]
-            if (saved != null && saved > 0) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, saved, 0)
-            }
-            if (voiceStreamWasMuted[AudioManager.STREAM_MUSIC] != true) {
-                am.adjustStreamVolume(
-                    AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0)
-            }
-        } catch (e: Exception) { }
-    }
-
-    private fun endTempUnmuteMusic() {
-        if (!voiceMusicTempUnmuted) return
-        voiceMusicTempUnmuted = false
-        if (voiceWanted) muteVoiceBeep()
     }
 
     private fun listenOnce() {
         if (!voiceWanted) return
         try {
-            muteVoiceBeep() /* v7.3: muted for the whole session */
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -863,11 +794,19 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+                // v10.20 dong off WITHOUT touching phone volume:
+                // prefer offline/on-device, dictation mode, and
+                // longer silence windows = far fewer restarts.
+                // Partial results still catch "help me" at once.
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra("android.speech.extra.DICTATION_MODE", true)
+                putExtra("android.speech.extra.SUPPRESS_BEEP", true)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
             }
             voiceRecognizer?.startListening(intent)
         } catch (e: Exception) {
-            muteVoiceBeep()
             restartVoiceSos(4000)
         }
     }
@@ -883,15 +822,11 @@ class MainActivity : Activity() {
 
     private fun stopVoiceSos() {
         voiceWanted = false
-        mainHandler.removeCallbacks(voiceMuteGuard) /* v10.17 */
         voiceRestartPending = false
         AccidentMonitor.setVoiceActive(this, false)
         try { voiceRecognizer?.stopListening() } catch (e: Exception) { }
         try { voiceRecognizer?.cancel() } catch (e: Exception) { }
-        // v7.3: restore sound only after the recognizer's end
-        // beep window has passed, or that last dong is heard.
-        mainHandler.removeCallbacks(voiceUnmuteRunnable)
-        mainHandler.postDelayed(voiceUnmuteRunnable, 1800)
+        // v10.20: nothing to restore - volume was never touched.
     }
 
     // ------------------------------------------------------------------
@@ -914,13 +849,12 @@ class MainActivity : Activity() {
                 tts?.setOnUtteranceProgressListener(
                     object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
-                            mainHandler.post { tempUnmuteMusicForOwnSound() }
+                            // v10.20: speaks at phone volume as set
                         }
                         override fun onDone(utteranceId: String?) {
                             mainHandler.post {
                                 ttsActiveUtterances =
                                     maxOf(0, ttsActiveUtterances - 1)
-                                if (ttsActiveUtterances == 0) endTempUnmuteMusic()
                             }
                         }
                         @Deprecated("Deprecated in Java")
@@ -928,7 +862,6 @@ class MainActivity : Activity() {
                             mainHandler.post {
                                 ttsActiveUtterances =
                                     maxOf(0, ttsActiveUtterances - 1)
-                                if (ttsActiveUtterances == 0) endTempUnmuteMusic()
                             }
                         }
                     }
@@ -946,20 +879,31 @@ class MainActivity : Activity() {
 
     private fun speakNow(text: String, lang: String) {
         val engine = tts ?: return
-        tempUnmuteMusicForOwnSound()
         ttsActiveUtterances++
         engine.setLanguage(localeFor(engine, lang))
+        // v10.20: speaker voice at the phone's own volume -
+        // navigation-guidance usage, utterance volume 1.0,
+        // stream level never raised or lowered by the app.
+        try {
+            engine.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+        } catch (e: Exception) { }
+        val params = Bundle()
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
         engine.speak(
             text,
             TextToSpeech.QUEUE_ADD,
-            null,
+            params,
             "hk-" + System.currentTimeMillis()
         )
     }
 
     private fun stopSpeaking() {
         ttsActiveUtterances = 0
-        endTempUnmuteMusic() /* v10.17: close dong window at once */
         synchronized(pendingSpeech) { pendingSpeech.clear() }
         try {
             tts?.stop()
