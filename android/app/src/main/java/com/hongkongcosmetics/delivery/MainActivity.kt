@@ -110,6 +110,12 @@ class MainActivity : Activity() {
     // allow background mic listening for this; impact + bang
     // monitors in the tracking service cover screen-off).
     private var voiceRecognizer: SpeechRecognizer? = null
+    // v10.21 dong guard: brief mute of SYSTEM/NOTIFICATION beep
+    // streams only around recognizer start, restored on ready or
+    // 800 ms. Volume levels never changed; music/alarm/ring and
+    // speaker voice untouched.
+    private var dongGuardStreams: List<Int> = emptyList()
+    private var voiceUsingOnDevice = false
     private var voiceWanted = false
     // v10.20 SOUND FIX (Jahid: "sound baraile automatically kome
     // jai" - raising the volume, it lowered itself again):
@@ -713,7 +719,8 @@ class MainActivity : Activity() {
             voiceRecognizer = try {
                 if (Build.VERSION.SDK_INT >= 31 &&
                     SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-                ) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                ) { voiceUsingOnDevice = true
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(this) }
                 else SpeechRecognizer.createSpeechRecognizer(this)
             } catch (e: Exception) {
                 SpeechRecognizer.createSpeechRecognizer(this)
@@ -742,13 +749,28 @@ class MainActivity : Activity() {
                     // error (mic busy, permission) backs off longer.
                     // v4.6: longer quiet backoff = fewer restart
                     // cycles (and fewer chances to beep) at night.
+                    restoreDongGuard()
+                    // v10.21: on-device model missing (language not
+                    // downloaded) errors + beeps in a loop - fall
+                    // back to normal recognizer once.
+                    if (voiceUsingOnDevice &&
+                        (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                         error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+                        voiceUsingOnDevice = false
+                        try { voiceRecognizer?.destroy() } catch (e: Exception) { }
+                        voiceRecognizer = null
+                        if (voiceWanted) mainHandler.postDelayed({ startVoiceSos() }, 600)
+                        return
+                    }
                     val delay = if (error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                    ) 1500L else 4000L
+                    ) 2500L else 4000L
                     restartVoiceSos(delay)
                 }
 
-                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onReadyForSpeech(params: Bundle?) {
+                    restoreDongGuard() /* dong moment passed */
+                }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
@@ -783,8 +805,36 @@ class MainActivity : Activity() {
         } catch (e: Exception) { }
     }
 
+    private fun applyDongGuard() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val streams = listOf(
+                AudioManager.STREAM_SYSTEM,
+                AudioManager.STREAM_NOTIFICATION
+            ).filter { !am.isStreamMute(it) }
+            streams.forEach {
+                am.adjustStreamVolume(it, AudioManager.ADJUST_MUTE, 0)
+            }
+            dongGuardStreams = streams
+            mainHandler.postDelayed({ restoreDongGuard() }, 800)
+        } catch (e: Exception) { }
+    }
+
+    private fun restoreDongGuard() {
+        if (dongGuardStreams.isEmpty()) return
+        val streams = dongGuardStreams
+        dongGuardStreams = emptyList()
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            streams.forEach {
+                am.adjustStreamVolume(it, AudioManager.ADJUST_UNMUTE, 0)
+            }
+        } catch (e: Exception) { }
+    }
+
     private fun listenOnce() {
         if (!voiceWanted) return
+        applyDongGuard() /* v10.21: no dong, volume untouched */
         try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(
@@ -801,9 +851,9 @@ class MainActivity : Activity() {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra("android.speech.extra.DICTATION_MODE", true)
                 putExtra("android.speech.extra.SUPPRESS_BEEP", true)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 5000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 5000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 6000L)
             }
             voiceRecognizer?.startListening(intent)
         } catch (e: Exception) {
@@ -821,6 +871,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopVoiceSos() {
+        restoreDongGuard()
         voiceWanted = false
         voiceRestartPending = false
         AccidentMonitor.setVoiceActive(this, false)
