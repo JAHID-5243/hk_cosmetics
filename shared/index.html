@@ -843,19 +843,17 @@
             /* v10.15: hand pinch latches free like drag/rotate - map
                stays where the driver put it until dot/live tap. */
             if(evName === 'zoomstart'){
-              this.hkFollowOff = true;
+              /* v10.26 pinch/button zoom: follow STAYS, map keeps
+                 moving with the van at the chosen zoom. Only a
+                 single-finger drag pan latches free. */
+              this._hkPinching = true;
               this.hkGestureActive = true; this.hkGestureUntil = Date.now() + 1200;
               if(this._hkGestureWatchdog) clearTimeout(this._hkGestureWatchdog);
               var selfZ = this;
               this._hkGestureWatchdog = setTimeout(function(){ selfZ.hkGestureTypes={}; selfZ.hkGestureActive=false; selfZ.hkGestureUntil=0; selfZ._hkManualNotified=false; }, 3000);
-              if(!this._hkManualNotified){
-                this._hkManualNotified = true;
-                if(typeof this.hkOnGesture === 'function'){
-                  try{ this.hkOnGesture(evName); }catch(err){}
-                }
-              }
-              return;
+              return; /* no hkOnGesture: zoom never sets free mode */
             }
+            if(this._hkPinching) return; /* pinch drag/rotate parts never latch free */
             this.hkFollowOff = true;
             this.hkGestureActive = true;
             this.hkGestureUntil = Date.now() + 4000;
@@ -993,6 +991,7 @@
                 delete self.hkGestureTypes[kind];
                 try{ self.hkUserZoom = self.gl.getZoom(); }catch(err){}
                 self.hkGestureActive = Object.keys(self.hkGestureTypes).length > 0;
+                if(kind === 'zoom'){ var selfP = self; setTimeout(function(){ selfP._hkPinching = false; }, 800); }
                 if(!self.hkGestureActive) self._hkManualNotified = false;
                 self.hkGestureUntil = Date.now() + 300; /* v8.1: camera resumes promptly */
                 if(typeof self.hkOnGestureEnd === 'function'){
@@ -1002,7 +1001,7 @@
             });
           });
           this.gl.on('rotate', function(){
-        if(self.hkGestureActive && !self.hkFollowOff && Date.now() > (self._hkProgUntil || 0) && self._hkGestureBearing != null && Math.abs(((self.hkBearing() - self._hkGestureBearing + 540) % 360) - 180) > 4){ self.hkFollowOff = true; if(!self._hkManualNotified){ self._hkManualNotified = true; if(typeof self.hkOnGesture === 'function'){ try{ self.hkOnGesture('rotatestart'); }catch(err){} } } } /* v9.2 hand rotate: follow must not snap back */
+        if(self.hkGestureActive && !self._hkPinching && !self.hkFollowOff && Date.now() > (self._hkProgUntil || 0) && self._hkGestureBearing != null && Math.abs(((self.hkBearing() - self._hkGestureBearing + 540) % 360) - 180) > 4){ self.hkFollowOff = true; if(!self._hkManualNotified){ self._hkManualNotified = true; if(typeof self.hkOnGesture === 'function'){ try{ self.hkOnGesture('rotatestart'); }catch(err){} } } } /* v9.2 hand rotate: follow must not snap back */
             if(typeof self.hkOnRotate === 'function'){
               try{ self.hkOnRotate(self.hkBearing()); }catch(err){}
             }
@@ -1639,7 +1638,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 114; /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 115; /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -4747,7 +4746,7 @@
              planned road, the line honestly connects from him back
              to the route instead of floating on the highway. */
           if(delRouteLine && typeof delRouteLine.setLatLngs === 'function' &&
-             (!delLineAnchorPos || navDistM(me, delLineAnchorPos) > 10)){
+             (!delLineAnchorPos || navDistM(me, delLineAnchorPos) > 5)){ /* v10.26 */
             delLineAnchorPos = { lat: me.lat, lng: me.lng };
             var linePts = null;
             if(delRun.geometry && delRun.geometry.length > 1){
@@ -4763,7 +4762,8 @@
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
               delRun._lineIdx = bestI; delRun._offD = bestD; /* v10.19 */
-              linePts = (bestD <= 60 ? [] : [me]).concat(g.slice(bestI)); /* v10.24 start on road, no shake */
+              var headPt = (typeof hkGlidePos !== 'undefined' && hkGlidePos) ? hkGlidePos : me;
+              linePts = [headPt].concat(g.slice(bestI)); /* v10.26 line head attached to van, never torn/behind */
             } else {
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
@@ -5983,7 +5983,9 @@
         hkUpdateKeepScreenOn();
       }
       var hkNavCamTarget = null, hkNavZoomSm = null, hkNavBearingSm = null, hkNavCamStepT = 0;
+      var hkGlidePos = null;
       function hkNavCamStep(pos){
+        if(pos) hkGlidePos = pos; /* v10.26 line head = smoothed van */
         if(!leafletMap || !pos || !hkNavCamTarget) return;
         if(hkNavMode !== 'follow' && hkNavMode !== 'north') return;
         if(Date.now() < hkSharedPinHoldUntil || document.getElementById('pinNameInput')) return;
@@ -6021,10 +6023,15 @@
           distNext = navDistM(hkNavLastPos, navDest);
         }
         var h = leafletMap.hkHeight ? leafletMap.hkHeight() : 380;
+        var baseZoom = (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext));
+        /* v10.26 turn ahead <=350m: zoom out a little to see the
+           right/left/roundabout, then back in on the van after. */
+        var turnD = (typeof hkTurnDistM === 'function') ? hkTurnDistM(hkNavLastPos) : null;
+        if(turnD != null && turnD <= 350 && turnD > 35) baseZoom = Math.max(14, baseZoom - 1.5);
         hkNavCamTarget = (hkNavMode === 'follow')
-          ? { zoom: (hkNavUserZoom != null ? hkNavUserZoom : hkZoomForSpeed(hkNavSpeedKmh, distNext)),
+          ? { zoom: baseZoom,
               bearing: (hkNavHeading == null ? 0 : hkNavHeading), pitch: 20, paddingTop: Math.round(h * 0.44) }
-          : { zoom: (hkNavUserZoom != null ? hkNavUserZoom : Math.min(hkZoomForSpeed(hkNavSpeedKmh, distNext), 14.0)),
+          : { zoom: Math.min(baseZoom, 14.0),
               bearing: 0, pitch: 0, paddingTop: Math.round(h * 0.44) };
         if(!instant) return; /* v10.5 glide frames drive camera; no per-fix ease restart */
         hkNavZoomSm = hkNavCamTarget.zoom; hkNavBearingSm = hkNavCamTarget.bearing;
@@ -6238,6 +6245,19 @@
            Start), plus numbered stops. Sent with every GPS update
            so the line follows the van live. Base map route is
            untouched and still drawn underneath. */
+        /* v10.26 distance to next right/left/roundabout (m) */
+        function hkTurnDistM(me){
+          try{
+            var steps = null, idx = 0;
+            if(typeof navLive !== 'undefined' && navLive && typeof navSteps !== 'undefined' && navSteps.length){ steps = navSteps; idx = navStepIdx; }
+            else if(typeof delVoiceSteps !== 'undefined' && delVoiceSteps.length){ steps = delVoiceSteps; idx = delVoiceIdx; }
+            if(!steps || idx >= steps.length) return null;
+            var loc = steps[idx].maneuver && steps[idx].maneuver.location;
+            if(!loc) return null;
+            if(((steps[idx].maneuver || {}).type) === 'arrive') return null;
+            return navDistM(me, { lat: loc[1], lng: loc[0] });
+          }catch(e){ return null; }
+        }
         function trafficRoute(gps){
           var out = { route: [], stops: [], fallback: false };
           try{
@@ -6269,7 +6289,7 @@
                 if(_gD <= 60){ bestI = _gI; bestD = _gD; }
               }
               delRun._lineIdx = bestI;
-              pts = (bestD <= 60 ? [] : [me]).concat(g.slice(bestI)); /* v10.24 jam line starts on road, no shake */
+              pts = [me].concat(g.slice(bestI)); /* v10.26 jam line head at van (drawer glues to smoothed van) */
               out.fallback = !!delRun.fallback;
             } else {
               pts = [me].concat(ids.slice(idx).map(function(id){
@@ -6322,6 +6342,7 @@
           var tr = gps.real ? trafficRoute(gps) : { route: [], stops: [], fallback: false };
           trafficFrame.contentWindow.postMessage(
             { type: 'hk-traffic-gps', real: gps.real, lat: gps.lat, lng: gps.lng,
+              turnDistM: gps.real ? hkTurnDistM({ lat: gps.lat, lng: gps.lng }) : null,
               heading: gps.heading, route: tr.route, stops: tr.stops,
               fallback: tr.fallback, van: trafficVan(),
               speedKmh: trafficSpeed() }, '*');
