@@ -1396,14 +1396,24 @@
       }
       var now=(typeof performance!=='undefined'&&performance.now)?performance.now():Date.now();
       if(onStep) this._glideCb=onStep;
+      var _staleDup = false;
       if(this._drFix && distM(this._drFix,to) < 0.5){
-        /* Repeated stopped fix: decay velocity hard and reset the
-           extrapolation clock, otherwise the van keeps driving
-           past the stop point toward fix+vel*9s. */
-        var ddt = (this._drFixAt != null) ? Math.max(0, now - this._drFixAt) : 0;
-        if(this._drVel){ var dcy = Math.exp(-ddt/450);
-          this._drVel = { lat:this._drVel.lat*dcy, lng:this._drVel.lng*dcy }; }
-        this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now; this._glideTo = to;
+        /* v10.34 Jahid: van stopped 1-2s then moved. Same coords
+           sent again while moving = stale GPS, NOT a stop: hard
+           velocity decay + clock reset here froze the van every
+           gap, then the next real fix surged it. Keep velocity
+           and the extrapolation clock; van rolls continuously.
+           Only a duplicate lasting >=4s is a real stop: then
+           decay gently and settle on the fix. */
+        var _velMs = this._drVel ? Math.sqrt(Math.pow(this._drVel.lat*111320,2)+Math.pow(this._drVel.lng*111320*cosLat,2))*1000 : 0;
+        if(_velMs > 1.5 && this._drFixAt != null && now - this._drFixAt < 4000){
+          _staleDup = true; this._glideTo = to;
+        } else {
+          var ddt = (this._drFixAt != null) ? Math.max(0, now - this._drFixAt) : 0;
+          if(this._drVel){ var dcy = Math.exp(-ddt/800);
+            this._drVel = { lat:this._drVel.lat*dcy, lng:this._drVel.lng*dcy }; }
+          this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now; this._glideTo = to;
+        }
       } else
       if(this._drFix && this._drFixAt != null){
         var dtFix = now - this._drFixAt;
@@ -1413,7 +1423,7 @@
           if(spd <= 45){ /* ignore GPS teleports */
             var iv = { lat:(to.lat-this._drFix.lat)/dtFix, lng:(to.lng-this._drFix.lng)/dtFix };
             if(spd < 1.5 || dFix < 3){ /* v10.25 GPS jitter deadband */
-              var decay = Math.exp(-dtFix/500);
+              var decay = Math.exp(-dtFix/1200); /* v10.34 gentler: brief slow fix must not stop the van */
               this._drVel = this._drVel
                 ? { lat:this._drVel.lat*decay, lng:this._drVel.lng*decay } : iv;
             } else {
@@ -1425,7 +1435,7 @@
           }
         }
       }
-      this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now;
+      if(!_staleDup){ this._drFix = { lat:to.lat, lng:to.lng }; this._drFixAt = now; } /* v10.34 stale duplicate: clock keeps running */
       this._glideTo = to;
       if(!this._drSpringVel) this._drSpringVel = this._drVel
         ? { lat:this._drVel.lat, lng:this._drVel.lng } : { lat:0, lng:0 };
@@ -1638,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 122; /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 123; /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3763,7 +3773,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=122&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=123&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4120,7 +4130,7 @@
           if(b) b.addEventListener('click', function(){
             if(!navLive && liveLocWatchId == null) startLiveLoc(); /* resume the live watch if it is idle */
             var p = (navLive && navLastFix) ? navLastFix : liveLocPos;
-            if(p && leafletMap){ try{ leafletMap.flyTo([p.lat, p.lng], 16, { duration: 0.6 }); }catch(e){}
+            if(p && leafletMap){ try{ leafletMap.flyTo([p.lat, p.lng], 16.4, { duration: 0.6 }) /* v10.34 live pin slightly more zoom */; }catch(e){}
               if(typeof hkNavSetMode === 'function') hkNavSetMode('follow'); }
           });
         })();
@@ -6215,7 +6225,7 @@
         var rc = document.getElementById('recenterBtn');
         if(rc) rc.addEventListener('click', function(){
           hkNavSetMode('follow');
-          hkNavUserZoom = 16.2; /* v10.33 dot tap: ~400m ahead on van */
+          hkNavUserZoom = 16.45; /* v10.34 live pin/dot tap: slightly more zoom */
           hkNavApplyCamera(true);
           if(window.hkTrafficRecenter) window.hkTrafficRecenter();
         });
@@ -6529,7 +6539,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=122&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=123&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
