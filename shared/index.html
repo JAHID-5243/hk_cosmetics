@@ -1365,6 +1365,13 @@
         };
         Marker.prototype.setLatLng = function(latlng){
           this.latlng = Array.isArray(latlng) ? { lat: latlng[0], lng: latlng[1] } : latlng;
+          /* v10.22 van never disappears: style reload can drop the
+             marker element; re-attach it and keep it on top. */
+          if(this.map && (!this.glMarker || (this.el && !this.el.isConnected))){
+            if(this.glMarker){ try{ this.glMarker.remove(); }catch(e){} this.glMarker = null; }
+            this._ensureGl();
+          }
+          if(this.el){ this.el.style.zIndex = '9999'; this.el.style.display = ''; this.el.style.visibility = 'visible'; }
           if(this.glMarker) this.glMarker.setLngLat([this.latlng.lng, this.latlng.lat]);
           return this;
         };
@@ -1436,7 +1443,7 @@
              eases down only if fixes stop arriving — continuous,
              bounded, never a sudden freeze or runaway. */
           var decayF = Math.exp(-age/9000);
-          var ext = Math.min(3000, 9000*(1-decayF)); /* cap invented travel past last fix */
+          var ext = Math.min(6000, 9000*(1-decayF)); /* v10.22 roll through longer GPS gaps, still bounded */
           var want = self._drVel
             ? { lat:self._drFix.lat+self._drVel.lat*ext, lng:self._drFix.lng+self._drVel.lng*ext }
             : self._drFix;
@@ -1447,7 +1454,7 @@
              Feed-forward of target velocity keeps the van glued
              to the predicted path without lag or overshoot. */
           var gapM = distM(cur,want);
-          var tau = 420;
+          var tau = 300; /* v10.22 tighter spring: glued to road, no lag-off-screen */
           var pos = { lat:cur.lat, lng:cur.lng };
           var vel = self._drSpringVel || { lat:0, lng:0 };
           var steps = Math.max(1, Math.ceil(dt/16.7)), h = dt/steps;
@@ -1466,7 +1473,7 @@
           if(self._glideCb) try{ self._glideCb(pos); }catch(e){}
           var remaining = distM(pos,want);
           var springMs = Math.sqrt(Math.pow(vel.lat*111320,2)+Math.pow(vel.lng*111320*cosLat,2))*1000;
-          if(remaining > 0.2 || springMs > 0.25 || (age < 30000 && self._drVel &&
+          if(remaining > 0.2 || springMs > 0.25 || (age < 60000 && self._drVel &&
              Math.sqrt(Math.pow(wantVel.lat*111320,2)+Math.pow(wantVel.lng*111320*cosLat,2))*1000 > 0.8)){
             self._glideId=requestAnimationFrame(step);
           }
@@ -3192,7 +3199,7 @@
             navRouteLatLngs = coords.map(function(c){ return { lat: c[1], lng: c[0] }; });
             var latlngs = coords.map(function(c){ return [c[1], c[0]]; });
             if(latlngs.length){
-              routeLine = L.polyline(latlngs, { color: '#9333ea', weight: 5, opacity: 0.95, dashArray: '14 10' }).addTo(leafletMap);
+              routeLine = L.polyline(latlngs, { color: '#1a73e8', weight: 7, opacity: 1 } /* v10.22 blue solid over red/yellow jam, no dots */).addTo(leafletMap);
               if(!navLive){ try{ leafletMap.fitBounds(routeLine.getBounds().pad(0.12)); }catch(e){} }
             }
           }
@@ -4228,8 +4235,8 @@
             if(meNow && navDistM(meNow, pts[0]) > 25) pts = [meNow].concat(pts);
             var latlngs = pts.map(function(p){ return [p.lat, p.lng]; });
             delRouteLine = L.polyline(latlngs, delRun.fallback
-              ? { color: '#9333ea', weight: 4, opacity: 0.85, dashArray: '6 8' }
-              : { color: '#9333ea', weight: 5, opacity: 0.95, dashArray: '14 10' }).addTo(leafletMap);
+              ? { color: '#1a73e8', weight: 6, opacity: 0.9 } /* v10.22 fallback solid blue */
+              : { color: '#1a73e8', weight: 7, opacity: 1 } /* v10.22 blue solid over red/yellow jam, no dots */).addTo(leafletMap);
             if(!noFit){ try{ leafletMap.fitBounds(delRouteLine.getBounds().pad(0.12)); }catch(e){} }
           }
           delRun.orderIds.forEach(function(id, i){
@@ -5872,6 +5879,16 @@
         if(hkNavBearingSm == null) hkNavBearingSm = hkNavCamTarget.bearing;
         var _bd = ((hkNavCamTarget.bearing - hkNavBearingSm + 540) % 360) - 180;
         hkNavBearingSm = (hkNavBearingSm + _bd * (1 - Math.exp(-dt / 500)) + 360) % 360;
+        /* v10.22: van reaching screen edge in follow/north ->
+           camera takes it back to lower-third this same frame,
+           it can never drive off and disappear. Free/hand mode
+           untouched (returns above), drag latch preserved. */
+        if(!leafletMap.hkFollowOff && typeof hkVanNearEdge === 'function' && hkVanNearEdge(pos)){
+          leafletMap.hkEaseCamera({ lat: pos.lat, lng: pos.lng, smoothFrame: true,
+            zoom: hkNavZoomSm, bearing: hkNavBearingSm,
+            pitch: hkNavCamTarget.pitch, paddingTop: hkNavCamTarget.paddingTop });
+          return;
+        }
         leafletMap.hkEaseCamera({ lat: pos.lat, lng: pos.lng, smoothFrame: true,
           zoom: hkNavZoomSm, bearing: hkNavBearingSm,
           pitch: hkNavCamTarget.pitch, paddingTop: hkNavCamTarget.paddingTop });
