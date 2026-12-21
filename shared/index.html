@@ -1632,7 +1632,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 109; /* v10.20 sound fix */
+      var APP_VERSION_CODE = 110; /* v10.20 sound fix */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3058,6 +3058,12 @@
         }
         function speakNavPair(text, enText){
           if(navVoiceMuted || !text) return;
+          /* v10.21: phone TTS often has no Bengali/Hindi/Malayalam
+             voice - English engine reading that script = silence.
+             Direction voice in English unless en/ar/zh. */
+          if(enText && curLang !== 'en' && curLang !== 'ar' && curLang !== 'zh'){
+            speakOutText(enText, 'en-US'); return;
+          }
           if(enText && curLang !== 'en' &&
              !(window.HKNative && typeof window.HKNative.speak === 'function')){
             var fam = (T('speech') || '').toLowerCase().split('-')[0];
@@ -3148,10 +3154,14 @@
         function fetchRoute(from, to, isRecalc){
           if(isRecalc && navRouteBusy) return; /* v10.19: one reroute at a time */
           var seq = ++navRouteSeq; navRouteBusy = true; navRouteAt = Date.now();
+          var navAbort = null;
+          try{ navAbort = new AbortController();
+               setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, 6000);
+          }catch(e){} /* v10.21: hung OSRM must not block reroute forever */
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
             '?overview=full&geometries=geojson&steps=true&alternatives=' + (isRecalc ? '0' : '1'); /* v10.19: recalc light = line changes fast */
-          fetch(url)
+          fetch(url, navAbort ? { signal: navAbort.signal } : undefined)
             .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
             .then(function(j){
               if(seq !== navRouteSeq) return; /* v10.19: stale answer never overwrites newer line */
@@ -3213,6 +3223,13 @@
           }
           var sb = document.getElementById('navStartBtn');
           if(sb) sb.style.display = navLive ? 'none' : '';
+          /* v10.21: voice speaks when line is drawn, not only after Start */
+          if(!navLive && navSteps.length > 1){
+            var fd0 = (navSteps[0] && navSteps[0].distance) || 0;
+            speakNavPair(navVoiceInstruction(navSteps[1], fd0),
+                         navVoiceInstruction(navSteps[1], fd0, I18N.en));
+            navVoiceBand[1] = navVoiceBandFor(fd0);
+          }
           /* v4.2: a successfully drawn route always surfaces the panel
              under the map; while already driving (off-route recalc) it
              just stays put — no scrolling mid-drive. */
@@ -3316,9 +3333,9 @@
             finishArrival();
             return;
           }
-          if(distToRouteM(me) > 45){
+          if(distToRouteM(me) > 35){
             navOffRouteCount++;
-            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 5000){ /* v10.19 fast reroute */
+            if(navOffRouteCount >= 2 && navDest && Date.now() - navRouteAt >= 3000){ /* v10.21 faster reroute */
               navOffRouteCount = 0;
               speakNavPair(T('navRerouting'), I18N.en.navRerouting);
               fetchRoute(me, navDest, true);
@@ -4420,8 +4437,12 @@
             }
             var coords = [start].concat(stops).map(function(p){ return p.lng + ',' + p.lat; }).join(';');
             var url = 'https://router.project-osrm.org/trip/v1/driving/' + coords +
-              '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=false' /* v10.4 data */;
-            fetch(url)
+              '?source=first&roundtrip=false&geometries=geojson&overview=simplified&steps=false'; /* v10.21 simplified = line back fast */
+            var tripAbort = null;
+            try{ tripAbort = new AbortController();
+                 setTimeout(function(){ try{ tripAbort.abort(); }catch(e){} }, 6000);
+            }catch(e){} /* v10.21: hung OSRM must not freeze replan */
+            fetch(url, tripAbort ? { signal: tripAbort.signal } : undefined)
               .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
               .then(function(j){
                 if(!j || j.code !== 'Ok' || !j.trips || !j.trips.length || !j.waypoints) throw new Error('no trip');
@@ -4629,10 +4650,10 @@
           if(!navLive && delRun.planAnchor && !delPendingActive()){
             /* v10.19 fast line: off planned road >60m twice, or 300m
                from anchor; max one replan / 15s (was 700m + 120s) */
-            if(delRun._offD != null && delRun._offD > 60) delRun._offN = (delRun._offN || 0) + 1;
+            if(delRun._offD != null && delRun._offD > 35) delRun._offN = (delRun._offN || 0) + 1;
             else delRun._offN = 0;
-            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 300) &&
-               (Date.now() - (delRun.lastReplanTs || 0)) >= 15000){
+            if((delRun._offN >= 2 || navDistM(me, delRun.planAnchor) > 200) &&
+               (Date.now() - (delRun.lastReplanTs || 0)) >= 8000){ /* v10.21 line change fast */
               delRun._offN = 0;
               delReplan(me);
             }
