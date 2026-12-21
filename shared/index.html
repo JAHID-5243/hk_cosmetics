@@ -1632,7 +1632,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 108;
+      var APP_VERSION_CODE = 109; /* v10.20 sound fix */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -7291,7 +7291,7 @@
                    the language tag — the engine may resolve one itself. */
                 u.lang = isRetry ? 'en-US' : lang;
               }
-              u.rate = 0.95;
+              u.rate = 0.95; u.volume = 1; /* v10.20 */
               u.onerror = function(ev){
                 try{
                   var err = (ev && ev.error) ? String(ev.error) : '';
