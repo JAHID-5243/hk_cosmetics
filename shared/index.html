@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 132; /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 133; /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3217,13 +3217,18 @@
              (>900ms old) and start from HERE now; a fresh one is
              left to finish (restarting every fix would starve it). */
           if(isRecalc && navRouteBusy){
-            if(Date.now() - navRouteAt < 900) return;
+            /* v10.44 Jahid: other road = line first came then
+               TOTAL line gone. Every fix aborted the in-flight
+               reroute after 900ms and restarted it, so a long
+               route (158km) NEVER landed and the cleared line
+               stayed gone. Let it finish; queue freshest. */
+            if(Date.now() - navRouteAt < 7000){ navRecalcPending = { from: from }; return; }
             try{ if(navAbortCur) navAbortCur.abort(); }catch(e){}
           }
           var seq = ++navRouteSeq; navRouteBusy = true; navRouteAt = Date.now();
           var navAbort = null;
           try{ navAbort = new AbortController(); navAbortCur = navAbort;
-               setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, isRecalc ? 3500 : 6000);
+               setTimeout(function(){ try{ navAbort.abort(); }catch(e){} }, isRecalc ? 8000 : 6000);
           }catch(e){} /* v10.33 recalc abort faster: line not stuck */
           var url = 'https://router.project-osrm.org/route/v1/driving/' +
             from.lng + ',' + from.lat + ';' + to.lng + ',' + to.lat +
@@ -3245,7 +3250,17 @@
                 }
               }
             })
-            .catch(function(){ if(seq === navRouteSeq) navRouteBusy = false; if(!isRecalc) setNavMsg(T('navError')); })
+            .catch(function(){ if(seq === navRouteSeq) navRouteBusy = false;
+              /* v10.44 router fail/timeout must not leave NO line:
+                 put the last road line back, next fix retries */
+              if(isRecalc && navLineCleared){ navLineCleared = false;
+                try{ if(routeLine && navRouteLatLngs.length > 1){
+                  var _rl = navRouteLatLngs.map(function(q){ return [q.lat, q.lng]; });
+                  routeLine.setLatLngs(_rl);
+                  if(!window.__hkJamRouteDel) window.__hkJamRoute = navRouteLatLngs.slice();
+                } }catch(e){}
+              }
+              if(!isRecalc) setNavMsg(T('navError')); })
             .then(function(){ /* v10.33 run queued recalc from freshest pos */ if(navRecalcPending && navDest){ var _p = navRecalcPending; navRecalcPending = null; fetchRoute(navLastMe || _p.from, navDest, true); } });
         }
         function renderRoute(routes){
@@ -3837,7 +3852,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=132&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=133&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4662,7 +4677,7 @@
               '?source=first&roundtrip=false&geometries=geojson&overview=full&steps=true'; /* v10.24 steps=true: delivery voice right/left/roundabout */
             var tripAbort = null;
             try{ tripAbort = new AbortController(); delTripAbort = tripAbort;
-                 setTimeout(function(){ try{ tripAbort.abort(); }catch(e){} }, 6000);
+                 setTimeout(function(){ try{ tripAbort.abort(); }catch(e){} }, 10000); /* v10.44 long route needs time */
             }catch(e){} /* v10.21: hung OSRM must not freeze replan */
             fetch(url, tripAbort ? { signal: tripAbort.signal } : undefined)
               .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); })
@@ -4787,7 +4802,7 @@
           delRun.legs = delRun.legs.slice(0, delRun.idx).concat(delSeqLegs(me, chain));
           delRun.totalDistance = delRun.legs.reduce(function(sm,l){ return sm + (l.distance||0); }, 0);
           delRun.totalDuration = delRun.legs.reduce(function(sm,l){ return sm + (l.duration||0); }, 0);
-          delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; /* v10.43 */
+          delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; delRun._awaitAt = Date.now(); /* v10.43 */
           delRun.startPos = { lat: me.lat, lng: me.lng };
           delRun.planAnchor = { lat: me.lat, lng: me.lng };
           delPromoAt = Date.now(); delPromoId = null; delPromoCount = 0;
@@ -4846,7 +4861,11 @@
              stale trip fetch. Abort stale (>900ms), plan from
              HERE now; fresh fetch left to finish. */
           if(delReplanning){
-            if(Date.now() - (delRun.lastReplanTs || 0) < 900){ delReplanQueued = true; return; }
+            /* v10.44 same abort-starvation: off-road fix every
+               ~1s aborted the trip plan before it could land,
+               _awaitRoad stayed true, Jam got stops only =
+               total line gone. Let plan finish, queue fresh. */
+            if(Date.now() - (delRun.lastReplanTs || 0) < 9000){ delReplanQueued = true; return; }
             try{ if(delTripAbort) delTripAbort.abort(); }catch(e){}
             delReplanSeq++; /* stale answer can never overwrite */
           }
@@ -4978,7 +4997,7 @@
               }
               if(_delOpp){
                 linePts = null;
-                delRun._awaitRoad = true; /* clear behind line now, road line nose-direction next */
+                delRun._awaitRoad = true; delRun._awaitAt = Date.now(); /* clear behind line now, road line nose-direction next */
               } else {
                 var headPt = (typeof hkGlidePos !== 'undefined' && hkGlidePos) ? hkGlidePos : me;
                 linePts = (bestD < 60 ? [_proj2] : [headPt, _proj2]).concat(g.slice(bestI + 1)); /* v10.43 projection head, no behind point */
@@ -5001,8 +5020,17 @@
                from anchor; max one replan / 15s (was 700m + 120s) */
             if(delRun._offD != null && delRun._offD > 15) delRun._offN = (delRun._offN || 0) + 1; /* v10.40 first fix */
             else delRun._offN = 0;
-            if((delRun._awaitRoad && !delReplanning) || delRun._offN >= 1 || (navDistM(me, delRun.planAnchor) > 150 &&
-               (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)){ /* v10.33 true road change bypasses 4s cap: line was stuck, then perfect */
+            /* v10.44 line must NEVER stay gone: road plan not
+               landed in 12s (router dead) = fallback line to
+               stops shows + replan keeps retrying */
+            if(delRun._awaitRoad && !(delRun.geometry && delRun.geometry.length > 1) &&
+               delRun._awaitAt && Date.now() - delRun._awaitAt > 12000){
+              delRun._awaitRoad = false; delRun.startPos = { lat: me.lat, lng: me.lng };
+              drawDelRoute(true);
+            }
+            if(((delRun._awaitRoad && !delReplanning) || delRun._offN >= 1 || (navDistM(me, delRun.planAnchor) > 150 &&
+               (Date.now() - (delRun.lastReplanTs || 0)) >= 4000)) &&
+               Date.now() - (delRun.lastReplanTs || 0) >= 4000){ /* v10.44 first replan instant, then 4s cap: no abort-restart starvation */
               delRun._offN = 0;
               delReplan(me);
             }
@@ -5155,7 +5183,7 @@
              IS — until the fresh plan lands, the line is redrawn
              straight from his current position, not the old start. */
           var cpos = delCurrentPos();
-          if(cpos){ delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; delRun.startPos = { lat: cpos.lat, lng: cpos.lng }; } /* v10.43 no old-geometry leftover */
+          if(cpos){ delRun.geometry = null; delRun._lineIdx = 0; delRun._offD = null; delRun._offN = 0; delRun._awaitRoad = true; delRun._awaitAt = Date.now(); delRun.startPos = { lat: cpos.lat, lng: cpos.lng }; } /* v10.43 no old-geometry leftover */
           drawDelRoute(true);
           renderDelivery();
           if(cpos) delReplan(cpos);
@@ -6745,7 +6773,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=132&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=133&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
