@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 133; /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 134; /* v10.45 Jam no line behind van */ /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3472,7 +3472,9 @@
               }
             } else {
               var _ahead = navRouteLatLngs.slice(_bi + 1);
-              if(_ahead.length) routeLine.setLatLngs((typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts([_bd < 60 ? _proj : me].concat(_ahead)) : [_bd < 60 ? _proj : me].concat(_ahead)).map(function(q){ return [q.lat, q.lng]; })); /* v10.41 smooth, v10.43 projection head, no behind point */
+              if(_ahead.length){ var _navTrim = (typeof hkSmoothLinePts === 'function' ? hkSmoothLinePts([_bd < 60 ? _proj : me].concat(_ahead)) : [_bd < 60 ? _proj : me].concat(_ahead));
+                routeLine.setLatLngs(_navTrim.map(function(q){ return [q.lat, q.lng]; })); /* v10.41 smooth, v10.43 projection head, no behind point */
+                try{ if(!window.__hkJamRouteDel) window.__hkJamRoute = _navTrim.map(function(q){ return {lat:q.lat,lng:q.lng}; }); }catch(e){} /* v10.45 mirror trimmed, no behind on Jam */ }
             }
           }
           var _offM = distToRouteM(me);
@@ -3852,7 +3854,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=133&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=134&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -5006,8 +5008,14 @@
               linePts = [me].concat(delRun.orderIds.slice(delRun.idx)
                 .map(function(id){ return pinById(id); }).filter(Boolean));
             }
-            if(linePts && linePts.length > 1)
-              delRouteLine.setLatLngs(hkSmoothLinePts(linePts).map(function(p){ return [p.lat, p.lng]; })); /* v10.41 smooth */
+            if(linePts && linePts.length > 1){
+              var _trimmed = hkSmoothLinePts(linePts);
+              delRouteLine.setLatLngs(_trimmed.map(function(p){ return [p.lat, p.lng]; })); /* v10.41 smooth */
+              /* v10.45 Jam mirror was the FULL untrimmed line from
+                 drawDelRoute: if Jam fell back to the mirror, the
+                 part behind the van came back. Mirror = trimmed. */
+              try{ window.__hkJamRoute = _trimmed.map(function(q){ return {lat:q.lat,lng:q.lng}; }); window.__hkJamRouteDel = true; }catch(e){}
+            }
             else {
               delRouteLine.setLatLngs([]);
               try{ if(window.__hkJamRouteDel) window.__hkJamRoute = []; }catch(e){}
@@ -6773,7 +6781,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=133&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=134&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
