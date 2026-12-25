@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 141; /* v10.52 lane change line stays */ /* v10.51 first customer real ETA, no +15 */ /* v10.49 no line behind van, lighten kept */ /* v10.48 Jam line stays + van smooth */ /* v10.46 line ahead no cutting */ /* v10.45 Jam no line behind van */ /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 142; /* v10.53 arrived only at pinpoint */ /* v10.52 lane change line stays */ /* v10.51 first customer real ETA, no +15 */ /* v10.49 no line behind van, lighten kept */ /* v10.48 Jam line stays + van smooth */ /* v10.46 line ahead no cutting */ /* v10.45 Jam no line behind van */ /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3397,6 +3397,7 @@
           }
         }
         var navOppAt = 0, navLineCleared = false; /* v10.43 heading-opposite instant reroute */
+        var navArriveCount = 0, navArriveTs = 0; /* v10.53 pinpoint arrival confirm */
         var navIconCar = false;
         function onNavPosition(pos){
           if(!navLive) return;
@@ -3427,10 +3428,25 @@
             } /* follow/north: hkNavOnFix eases the camera; free: the driver's hands win */
           }
           updateNavSpeed(pos);
-          if(navDest && navDistM(me, navDest) <= 40){
-            finishArrival();
-            return;
-          }
+          /* v10.53 Jahid: Arrived fired BEFORE the pinpoint and
+             closed the location. Old gate was ONE fix within 40m
+             (delivery: 75m x2 / 40m x1) - a GPS jump, weak signal
+             or passing the nearby road closed it early. Now
+             pinpoint only: <=25m on 2 separate fixes, accuracy
+             not worse than 45m, and not flying past at speed
+             (<=15m exempt); or parked/stopped <=35m on 3 fixes
+             (pin inside the shop, van on the road). */
+          var _arrD = navDest ? navDistM(me, navDest) : Infinity;
+          var _arrAcc = (pos.coords && pos.coords.accuracy) || 0;
+          var _arrSpd = pos.coords ? pos.coords.speed : null;
+          var _arrTs = (typeof pos.timestamp === 'number') ? pos.timestamp : 0;
+          var _arrPin = navDest && _arrAcc <= 45 &&
+            ((_arrD <= 25 && (_arrSpd == null || !isFinite(_arrSpd) || _arrSpd <= 8 || _arrD <= 15)) ||
+             (_arrD <= 35 && _arrSpd != null && isFinite(_arrSpd) && _arrSpd <= 2));
+          if(_arrPin){
+            if(!_arrTs || _arrTs !== navArriveTs){ navArriveTs = _arrTs; navArriveCount++; }
+            if(navArriveCount >= (_arrD <= 25 ? 2 : 3)){ navArriveCount = 0; finishArrival(); return; }
+          } else navArriveCount = 0;
           /* v10.39 no behind line on free map: trim drawn nav
              line to ahead of the van (full geometry kept only
              for off-road distance above). Alt grey line is a
@@ -3854,7 +3870,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=141&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=142&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4721,10 +4737,10 @@
              live targets are re-synced so customer pages follow the
              new order. Live navigation (▶ Start) suppresses the
              movement trigger: it recalculates its own route already.
-           - ARRIVAL: two consecutive fixes within 75 m of the NEXT
-             stop complete it through the exact manual-✓ path. Only
-             the next stop can auto-complete — passing near a later
-             stop completes nothing. */
+           - ARRIVAL (v10.53 pinpoint): <=25 m on two separate
+             fixes (or stopped <=35 m on three) completes it
+             through the exact manual-✓ path. Passing near a
+             stop at speed / on a nearby road completes nothing. */
         var delReplanSeq = 0, delReplanning = false, delReplanQueued = false;
         var delNearId = null, delNearCount = 0, delFixTsSeen = 0;
         function delCurrentPos(){
@@ -4935,15 +4951,22 @@
           var me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
           delVoiceOnFix(me); /* v10.24 */
           /* v10.41 reach = pin delete + Delivery Done at once,
-             ANY remaining delivery (before: only No.1, then a
-             10-min hold, so reaching No.4 did nothing). Within
-             40m one fix is enough; 75m needs two (drive-by). */
+             ANY remaining delivery. v10.53: pinpoint only -
+             <=25m on 2 separate fixes (accuracy <=45m, not
+             flying past at speed unless <=15m), or stopped
+             <=35m on 3 fixes. Old 75m x2 / 40m x1 closed the
+             location before he reached the pin. */
           var nearPin = null, nearPinD = Infinity;
           delRemainingIds().forEach(function(id){ var q = pinById(id); if(!q) return; var d = navDistM(me, q); if(d < nearPinD){ nearPinD = d; nearPin = q; } });
-          if(nearPin && nearPinD <= 75){
+          var _dAcc = (pos.coords && pos.coords.accuracy) || 0;
+          var _dSpd = pos.coords ? pos.coords.speed : null;
+          var _dPin = nearPin && _dAcc <= 45 &&
+            ((nearPinD <= 25 && (_dSpd == null || !isFinite(_dSpd) || _dSpd <= 8 || nearPinD <= 15)) ||
+             (nearPinD <= 35 && _dSpd != null && isFinite(_dSpd) && _dSpd <= 2));
+          if(_dPin){
             if(delNearId === nearPin.id) delNearCount++;
             else { delNearId = nearPin.id; delNearCount = 1; }
-            if(nearPinD <= 40 || delNearCount >= 2){
+            if(delNearCount >= (nearPinD <= 25 ? 2 : 3)){
               delNearId = null; delNearCount = 0;
               if(nearPin.id !== delRun.orderIds[delRun.idx]) delPromoteToFirst(nearPin.id, me, true);
               delDoneCurrent(true); /* pin deleted, Delivery Done, next renumbers */
@@ -6781,7 +6804,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=141&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=142&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
