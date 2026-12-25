@@ -1648,7 +1648,7 @@
          hk-live must be bumped (versionCode + apkUrl) at EVERY
          release — see RELEASE_CHECKLIST.md. Drivers on older
          builds then see a one-tap update banner. */
-      var APP_VERSION_CODE = 140; /* v10.51 first customer real ETA, no +15 */ /* v10.49 no line behind van, lighten kept */ /* v10.48 Jam line stays + van smooth */ /* v10.46 line ahead no cutting */ /* v10.45 Jam no line behind van */ /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
+      var APP_VERSION_CODE = 141; /* v10.52 lane change line stays */ /* v10.51 first customer real ETA, no +15 */ /* v10.49 no line behind van, lighten kept */ /* v10.48 Jam line stays + van smooth */ /* v10.46 line ahead no cutting */ /* v10.45 Jam no line behind van */ /* v10.44 Jam line never disappears other road */ /* v10.43 no leftover line after done + heading line instant */ /* v10.42 Jam live pin slightly more zoom */ /* v10.41 auto done + nearest No.1 renumber + smooth line */ /* v10.40 instant line + live zoom + smooth line */ /* v10.39 line suddenly changes, no behind, darker blue */ /* v10.38 line on road + van faster/bigger */ /* v10.37 jam on top of blue line + van faster smooth */ /* v10.36 zoom after rotate + line stable + jam minutes */ /* v10.35 van fully smooth, no slight stick */ /* v10.34 van no stop-start + live pin zoom */ /* v10.33 stable line + smooth van + 400m zoom */ /* v10.32 jam blue line + hand rotate */ /* v10.31 jam line = free line */ /* v10.30 jam search line */ /* v10.29 jam rotate */ /* v10.28 jam map like free */ /* v10.27 map move */ /* v10.26 van follow */ /* v10.23 final sound + voice */
       var HK_VERSION_URL = 'https://jahid-5243.github.io/hk-live/version.json';
       var I18N = {
         en: {
@@ -3459,7 +3459,7 @@
               var _mvx = (me.lng - _prevNavMe.lng) * _kx, _mvy = (me.lat - _prevNavMe.lat) * 111320;
               var _rvx = (_sb.lng - _sa.lng) * _kx, _rvy = (_sb.lat - _sa.lat) * 111320;
               var _ml = Math.hypot(_mvx, _mvy), _rl = Math.hypot(_rvx, _rvy);
-              if(_ml && _rl && (_mvx * _rvx + _mvy * _rvy) / (_ml * _rl) < -0.35) _navOpp = true;
+              if(_ml && _rl >= 12 && (_mvx * _rvx + _mvy * _rvy) / (_ml * _rl) < -0.7) _navOpp = true; /* v10.52 lane change: diagonal/jitter heading falsely cleared line; only clearly-opposite (>134deg) clears */
             }
             if(_navOpp){
               routeLine.setLatLngs([]);
@@ -3854,7 +3854,7 @@
           if(!HK_PLACES_FRAME){
             HK_PLACES_FRAME=document.createElement('iframe');
             HK_PLACES_FRAME.style.display='none';
-            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=140&places=1';
+            HK_PLACES_FRAME.src='https://jahid-5243.github.io/hk-live/traffic/?v=141&places=1';
             document.body.appendChild(HK_PLACES_FRAME);
           }
           var id=++HK_PLACES_SEQ,done=false;
@@ -4841,8 +4841,8 @@
             /* v10.43 van nose clearly opposite current No.1 and
                toward another stop: promote THIS fix - no 8s
                cooldown, no 2-fix wait, line nose-direction now */
-            if(curA < -0.35 && headCand){ cand = headCand; strong = true; }
-            else if(curA < -0.35 && cand && align(pinById(cand)) > 0.5) strong = true;
+            if(curA < -0.7 /* v10.52 lane change no instant promote/clear */ && headCand){ cand = headCand; strong = true; }
+            else if(curA < -0.7 /* v10.52 lane change no instant promote/clear */ && cand && align(pinById(cand)) > 0.5) strong = true;
           }
           if(!cand){ delPromoId = null; delPromoCount = 0; return; }
           if(strong){ delPromoteToFirst(cand, me); return; }
@@ -4995,7 +4995,7 @@
                 var _mvx2 = (me.lng - _prevDelMe.lng) * _kx2, _mvy2 = (me.lat - _prevDelMe.lat) * 111320;
                 var _rvx2 = (_sb2.lng - _sa2.lng) * _kx2, _rvy2 = (_sb2.lat - _sa2.lat) * 111320;
                 var _ml2 = Math.hypot(_mvx2, _mvy2), _rl2 = Math.hypot(_rvx2, _rvy2);
-                if(_ml2 && _rl2 && (_mvx2 * _rvx2 + _mvy2 * _rvy2) / (_ml2 * _rl2) < -0.35) _delOpp = true;
+                if(_ml2 && _rl2 >= 12 && (_mvx2 * _rvx2 + _mvy2 * _rvy2) / (_ml2 * _rl2) < -0.7) _delOpp = true; /* v10.52 lane change must not clear line */
               }
               if(_delOpp){
                 linePts = null;
@@ -6781,7 +6781,7 @@
           var gps = trafficGps();
           var show = !trafficFrame.classList.contains('hk-show');
           if(show && !trafficFrame.getAttribute('src')){
-            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=140&real=' + (gps.real ? '1' : '0') + '&lat=' +
+            trafficFrame.src = 'https://jahid-5243.github.io/hk-live/traffic/?v=141&real=' + (gps.real ? '1' : '0') + '&lat=' +
               encodeURIComponent(gps.lat) + '&lng=' + encodeURIComponent(gps.lng) +
               '&zoom=' + encodeURIComponent(gps.zoom) +
               '&heading=' + encodeURIComponent(gps.heading);
